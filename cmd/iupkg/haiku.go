@@ -12,9 +12,22 @@ import (
 	"github.com/gen2brain/iup-go/cmd/iupkg/internal/icon"
 )
 
+type haikuArch struct {
+	pkgArch uint64
+	name    string
+	cc, cxx string
+	suffix  string
+}
+
+var haikuArchs = map[string]haikuArch{
+	"amd64": {pkgArch: hpkg.ArchX86_64, name: "x86_64", cc: "haiku-x86_64-cc", cxx: "haiku-x86_64-cxx"},
+	"386":   {pkgArch: hpkg.ArchX86Gcc2, name: "x86_gcc2", cc: "haiku-x86-cc", cxx: "haiku-x86-cxx", suffix: "_x86"},
+}
+
 func packageHaiku(c *config) error {
-	if c.goarch != "amd64" {
-		return fmt.Errorf("unsupported haiku arch %q (amd64)", c.goarch)
+	arch, ok := haikuArchs[c.goarch]
+	if !ok {
+		return fmt.Errorf("unsupported haiku arch %q (amd64, 386)", c.goarch)
 	}
 	version, err := hpkg.ParseVersion(c.version)
 	if err != nil {
@@ -24,17 +37,17 @@ func packageHaiku(c *config) error {
 		return fmt.Errorf("--build must be at least 1 for haiku")
 	}
 
-	env := []string{"GOOS=haiku", "GOARCH=amd64", "CGO_ENABLED=1"}
+	env := []string{"GOOS=haiku", "GOARCH=" + c.goarch, "CGO_ENABLED=1"}
 	goCmd := "go"
 	if v := os.Getenv("GOHAIKU"); v != "" {
 		goCmd = v
 	}
 	if runtime.GOOS != "haiku" {
 		if os.Getenv("CC") == "" {
-			if _, err := exec.LookPath("haiku-x86_64-cc"); err != nil {
-				return fmt.Errorf("haiku-x86_64-cc not found; set CC to the Haiku cross compiler")
+			if _, err := exec.LookPath(arch.cc); err != nil {
+				return fmt.Errorf("%s not found; set CC to the Haiku cross compiler", arch.cc)
 			}
-			env = append(env, "CC=haiku-x86_64-cc", "CXX=haiku-x86_64-cxx")
+			env = append(env, "CC="+arch.cc, "CXX="+arch.cxx)
 		}
 	}
 
@@ -68,17 +81,18 @@ func packageHaiku(c *config) error {
 	if copyright == "" {
 		copyright = c.name
 	}
-	name := hpkg.PackageName(c.exe)
+	base := hpkg.PackageName(c.exe)
+	name := base + arch.suffix
 	info := hpkg.Info{
 		Name: name, Version: version, Revision: uint32(c.build),
 		Summary: c.name, Description: c.name, Vendor: c.vendor, Packager: "iupkg",
 		Copyright: copyright, License: c.license,
-		Provides: []string{name, "app:" + name},
-		Requires: []string{"haiku", "lib:libstdc++"},
+		Provides: []string{name, "app:" + base},
+		Requires: []string{"haiku" + arch.suffix, "lib:libstdc++" + arch.suffix},
 	}
 
 	root := &hpkg.Entry{Dir: true}
-	root.Add(&hpkg.Entry{Name: ".PackageInfo", Data: hpkg.InfoText(info, "x86_64")})
+	root.Add(&hpkg.Entry{Name: ".PackageInfo", Data: hpkg.InfoText(info, arch.name)})
 	apps := root.Add(&hpkg.Entry{Name: "apps", Dir: true})
 	app := apps.Add(&hpkg.Entry{Name: c.name, Dir: true})
 	app.Add(&hpkg.Entry{Name: c.exe, Mode: 0o755, Data: exe, Attrs: []hpkg.FileAttr{
@@ -116,11 +130,11 @@ func packageHaiku(c *config) error {
 		Add(&hpkg.Entry{Name: "Applications", Dir: true})
 	menu.Add(&hpkg.Entry{Name: c.name, Link: "../../../../apps/" + c.name + "/" + c.exe})
 
-	data, err := hpkg.Write(root, info, hpkg.ArchX86_64)
+	data, err := hpkg.Write(root, info, arch.pkgArch)
 	if err != nil {
 		return err
 	}
-	out := filepath.Join(c.out, fmt.Sprintf("%s-%s-%d-x86_64.hpkg", name, hpkg.VersionString(version), c.build))
+	out := filepath.Join(c.out, fmt.Sprintf("%s-%s-%d-%s.hpkg", name, hpkg.VersionString(version), c.build, arch.name))
 	if err := os.WriteFile(out, data, 0o644); err != nil {
 		return err
 	}

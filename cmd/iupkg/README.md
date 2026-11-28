@@ -168,8 +168,10 @@ iupkg serve myapp
 `<name>-<version>-<build>-x86_64.hpkg` holding `apps/<Name>/<exe>` with the application signature, type and bitmap icons as file attributes, a Deskbar menu entry and the `.PackageInfo`.
 Copy it into `/boot/home/config/packages` and it is active; remove it to uninstall. `--id` sets the signature the application runs with (default `application/x-vnd.iup-Application`), prefixed with `application/x-vnd.` unless it starts with `application/`;
 `--version` must be `major[.minor[.micro]]` and `--build` is the package revision.
+`--arch 386` builds for 32-bit Haiku: `<name>_x86-<version>-<build>-x86_gcc2.hpkg`,
+requiring the `haiku_x86` secondary architecture.
 
-The Go used is `GOHAIKU` if set, else `go`. Cross-building needs the Haiku Go port and the `haiku-x86_64-cc` wrapper on `PATH` (or `CC`/`CXX`).
+The Go used is `GOHAIKU` if set, else `go`. Cross-building needs the Haiku Go port and the `haiku-x86_64-cc` wrapper (`haiku-x86-cc` for 386) on `PATH` (or `CC`/`CXX`).
 
 ```sh
 GOHAIKU=/opt/haiku-go/bin/go iupkg package --os haiku --name "My App" --version 1.0 ./cmd/myapp

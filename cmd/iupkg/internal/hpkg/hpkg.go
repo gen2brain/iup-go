@@ -49,6 +49,7 @@ const (
 	MimeString    = 0x4D494D53
 	LargeIconType = 0x49434F4E
 	MiniIconType  = 0x4D49434E
+	ArchX86Gcc2   = 2
 	ArchX86_64    = 4
 )
 
