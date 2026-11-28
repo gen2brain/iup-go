@@ -2667,6 +2667,7 @@ static int gtk4TableFollowPos(int cur, int pos, int delta, int count)
 IUP_SDK_API void iupdrvTableSetNumLin(Ihandle* ih, int num_lin)
 {
   Igtk4TableData* gtk_data = IGTK4_TABLE_DATA(ih);
+  int old_row;
 
   if (!gtk_data)
     return;
@@ -2687,10 +2688,12 @@ IUP_SDK_API void iupdrvTableSetNumLin(Ihandle* ih, int num_lin)
       iup_table_virtual_model_truncate(IUP_TABLE_VIRTUAL_MODEL(gtk_data->model), num_lin);
       g_list_model_items_changed(gtk_data->model, (guint)num_lin, old_count - (guint)num_lin, 0);
     }
+    old_row = gtk_data->current_row;
     gtk_data->current_row = gtk4TableFollowPos(gtk_data->current_row, num_lin + 1, 0, num_lin);
     if (gtk_data->current_row >= 1)
       gtk4TableNotifyRow(gtk_data, gtk_data->current_row);
-    gtk4TableSyncCursor(gtk_data);
+    if (gtk_data->current_row != old_row)
+      gtk4TableSyncCursor(gtk_data);
     return;
   }
 
@@ -2713,10 +2716,12 @@ IUP_SDK_API void iupdrvTableSetNumLin(Ihandle* ih, int num_lin)
     g_list_store_splice(store, num_lin, current_rows - num_lin, NULL, 0);
   }
 
+  old_row = gtk_data->current_row;
   gtk_data->current_row = gtk4TableFollowPos(gtk_data->current_row, num_lin + 1, 0, num_lin);
   if (gtk_data->current_row >= 1)
     gtk4TableNotifyRow(gtk_data, gtk_data->current_row);
-  gtk4TableSyncCursor(gtk_data);
+  if (gtk_data->current_row != old_row)
+    gtk4TableSyncCursor(gtk_data);
 }
 
 IUP_SDK_API void iupdrvTableAddCol(Ihandle* ih, int pos)
@@ -2774,6 +2779,8 @@ IUP_SDK_API void iupdrvTableDelLin(Ihandle* ih, int pos)
   if (pos < 1 || pos > ih->data->num_lin)
     return;
 
+  int focus_deleted = gtk_data->current_row == pos;
+
   if (gtk_data->is_virtual)
   {
     ih->data->num_lin--;
@@ -2781,7 +2788,8 @@ IUP_SDK_API void iupdrvTableDelLin(Ihandle* ih, int pos)
     g_list_model_items_changed(gtk_data->model, (guint)(pos - 1), 1, 0);
     gtk_data->current_row = gtk4TableFollowPos(gtk_data->current_row, pos, -1, ih->data->num_lin);
     iup_table_virtual_model_refresh(IUP_TABLE_VIRTUAL_MODEL(gtk_data->model));
-    gtk4TableSyncCursor(gtk_data);
+    if (focus_deleted)
+      gtk4TableSyncCursor(gtk_data);
     return;
   }
 
@@ -2791,7 +2799,8 @@ IUP_SDK_API void iupdrvTableDelLin(Ihandle* ih, int pos)
   ih->data->num_lin--;
   gtk_data->current_row = gtk4TableFollowPos(gtk_data->current_row, pos, -1, ih->data->num_lin);
   gtk4TableReindexRows(gtk_data);
-  gtk4TableSyncCursor(gtk_data);
+  if (focus_deleted)
+    gtk4TableSyncCursor(gtk_data);
 }
 
 /* ========================================================================= */

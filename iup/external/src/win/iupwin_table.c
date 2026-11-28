@@ -1514,7 +1514,7 @@ IUP_SDK_API void iupdrvTableSetNumLin(Ihandle* ih, int num_lin)
   int* selected = iupStrBoolean(virtualmode) ? iupdrvTableGetSelectedLins(ih, &sel_count) : NULL;
   if (iupStrBoolean(virtualmode))
   {
-    ListView_SetItemCountEx(list_view, num_lin, LVSICF_NOINVALIDATEALL);
+    ListView_SetItemCountEx(list_view, num_lin, LVSICF_NOINVALIDATEALL | LVSICF_NOSCROLL);
   }
   else
   {
@@ -1690,7 +1690,7 @@ IUP_SDK_API void iupdrvTableAddLin(Ihandle* ih, int pos)
   int* selected = iupStrBoolean(virtualmode) ? iupdrvTableGetSelectedLins(ih, &sel_count) : NULL;
   if (iupStrBoolean(virtualmode))
   {
-    ListView_SetItemCountEx(list_view, ih->data->num_lin + 1, LVSICF_NOINVALIDATEALL);
+    ListView_SetItemCountEx(list_view, ih->data->num_lin + 1, LVSICF_NOINVALIDATEALL | LVSICF_NOSCROLL);
   }
   else
   {
@@ -1751,7 +1751,7 @@ IUP_SDK_API void iupdrvTableDelLin(Ihandle* ih, int pos)
   int* selected = iupStrBoolean(virtualmode) ? iupdrvTableGetSelectedLins(ih, &sel_count) : NULL;
   if (iupStrBoolean(virtualmode))
   {
-    ListView_SetItemCountEx(list_view, ih->data->num_lin - 1, LVSICF_NOINVALIDATEALL);
+    ListView_SetItemCountEx(list_view, ih->data->num_lin - 1, LVSICF_NOINVALIDATEALL | LVSICF_NOSCROLL);
   }
   else
   {
