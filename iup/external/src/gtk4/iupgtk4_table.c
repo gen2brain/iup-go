@@ -236,7 +236,6 @@ static guint iup_table_virtual_model_get_n_items(GListModel* list)
 static void iup_table_virtual_model_load_row(IupTableVirtualModel* model, IupTableRow* row)
 {
   Ihandle* ih = model->ih;
-  sIFnii value_cb = (sIFnii)IupGetCallback(ih, "VALUE_CB");
   gint col;
 
   for (col = 0; col < row->num_cols; col++)
@@ -253,7 +252,7 @@ static void iup_table_virtual_model_load_row(IupTableVirtualModel* model, IupTab
 
   for (col = 0; col < row->num_cols; col++)
   {
-    char* value = value_cb ? value_cb(ih, row->row_index, col + 1) : NULL;
+    char* value = iupTableGetCellValueCb(ih, row->row_index, col + 1);
     row->values[col] = g_strdup(value ? value : "");
   }
 

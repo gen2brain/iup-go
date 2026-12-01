@@ -853,12 +853,7 @@ IUP_SDK_API char* iupdrvTableGetCellValue(Ihandle* ih, int lin, int col)
 
   char* virtualmode = iupAttribGet(ih, "VIRTUALMODE");
   if (iupStrBoolean(virtualmode))
-  {
-    sIFnii value_cb = (sIFnii)IupGetCallback(ih, "VALUE_CB");
-    if (value_cb)
-      return value_cb(ih, lin, col);
-    return NULL;
-  }
+    return iupTableGetCellValueCb(ih, lin, col);
   else
   {
     return data->cell_values[lin-1][col-1];

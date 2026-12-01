@@ -163,10 +163,9 @@ public:
   {
     if (isVirtual())
     {
-      auto value_cb = reinterpret_cast<sIFnii>(IupGetCallback(ih, "VALUE_CB"));
-      if (value_cb)
+      if (IupGetCallback(ih, "VALUE_CB"))
       {
-        char* value = value_cb(ih, lin, col);
+        char* value = iupTableGetCellValueCb(ih, lin, col);
         return QString::fromUtf8(value ? value : "");
       }
       return {};

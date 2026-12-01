@@ -422,13 +422,8 @@ static UICollectionViewLayout* cocoaTouchTableMakeLayout(IupCocoaTouchTableContr
 {
 	if (_ihandle && iupAttribGetBoolean(_ihandle, "VIRTUALMODE"))
 	{
-		sIFnii cb = (sIFnii)IupGetCallback(_ihandle, "VALUE_CB");
-		if (cb)
-		{
-			char* v = cb(_ihandle, (int)lin, (int)col);
-			return v ? iupCocoaTouchStrToNSString(v) : @"";
-		}
-		return @"";
+		char* v = iupTableGetCellValueCb(_ihandle, (int)lin, (int)col);
+		return v ? iupCocoaTouchStrToNSString(v) : @"";
 	}
 	if (lin < 1 || (NSUInteger)(lin - 1) >= [_cells count]) return @"";
 	NSMutableArray* row = [_cells objectAtIndex:(NSUInteger)(lin - 1)];
@@ -440,13 +435,8 @@ static UICollectionViewLayout* cocoaTouchTableMakeLayout(IupCocoaTouchTableContr
 {
 	if (_ihandle && iupAttribGetBoolean(_ihandle, "VIRTUALMODE"))
 	{
-		sIFnii cb = (sIFnii)IupGetCallback(_ihandle, "IMAGE_CB");
-		if (cb)
-		{
-			char* v = cb(_ihandle, (int)lin, (int)col);
-			return v ? iupCocoaTouchStrToNSString(v) : nil;
-		}
-		return nil;
+		char* v = iupTableGetCellImageCb(_ihandle, (int)lin, (int)col);
+		return v ? iupCocoaTouchStrToNSString(v) : nil;
 	}
 	if (lin < 1 || (NSUInteger)(lin - 1) >= [_images count]) return nil;
 	NSMutableArray* row = [_images objectAtIndex:(NSUInteger)(lin - 1)];

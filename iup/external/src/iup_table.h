@@ -37,6 +37,8 @@ struct _IcontrolData
   int cells_lin2, cells_col2;
   int cells_last[4];           /* range last reported to CELLSELECTION_CB */
 
+  int in_data_cb;
+
   void* native_data;
 };
 
@@ -45,7 +47,9 @@ struct _IcontrolData
 /* ========================================================================= */
 
 int iupTableCheckCellPos(Ihandle* ih, int lin, int col);
+char* iupTableGetCellValueCb(Ihandle* ih, int lin, int col);
 char* iupTableGetCellImageCb(Ihandle* ih, int lin, int col);
+int iupTableGetCellColorCb(Ihandle* ih, const char* cb_name, int lin, int col, int* r, int* g, int* b);
 char* iupTableGetCellBgColor(Ihandle* ih, int lin, int col);  /* BGCOLOR_CB in VIRTUALMODE, then L:C, 0:C, L:0 */
 char* iupTableGetCellFgColor(Ihandle* ih, int lin, int col);
 

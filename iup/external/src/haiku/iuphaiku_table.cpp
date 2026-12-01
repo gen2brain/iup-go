@@ -1129,8 +1129,7 @@ void IupHaikuTableView::StartEdit(int lin, int col)
   const char* value = nullptr;
   if (fIsVirtual)
   {
-    auto vcb = reinterpret_cast<sIFnii>(IupGetCallback(fIhandle, "VALUE_CB"));
-    if (vcb) value = vcb(fIhandle, lin, col);
+    value = iupTableGetCellValueCb(fIhandle, lin, col);
   }
   else
   {
@@ -1519,8 +1518,7 @@ public:
     BBitmap* virt_icon = nullptr;
     if (virt)
     {
-      auto vcb = reinterpret_cast<sIFnii>(IupGetCallback(fIhandle, "VALUE_CB"));
-      if (vcb) virt_str = vcb(fIhandle, lin, col);
+      virt_str = iupTableGetCellValueCb(fIhandle, lin, col);
       char* iname = iupTableGetCellImageCb(fIhandle, lin, col);
       if (iname) virt_icon = haikuTableBitmapByName(fIhandle, iname);
     }
@@ -1700,7 +1698,6 @@ static void haikuTableAutoSizeColumn(Ihandle* ih, IupHaikuTableView* tv, int i)
   float w = header_font.StringWidth(name.String()) + 16.0f;
   if (sortable) w += 11.0f;
 
-  sIFnii vcb = tv->IsVirtual() ? reinterpret_cast<sIFnii>(IupGetCallback(ih, "VALUE_CB")) : nullptr;
   int col = c->LogicalFieldNum() + 1;
 
   for (int lin = 0; lin < max_rows; lin++)
@@ -1709,7 +1706,7 @@ static void haikuTableAutoSizeColumn(Ihandle* ih, IupHaikuTableView* tv, int i)
     bool icon;
     if (tv->IsVirtual())
     {
-      s = vcb ? vcb(ih, lin + 1, col) : nullptr;
+      s = iupTableGetCellValueCb(ih, lin + 1, col);
       icon = iupTableGetCellImageCb(ih, lin + 1, col) != nullptr;
     }
     else
@@ -2206,8 +2203,7 @@ extern "C" IUP_SDK_API char* iupdrvTableGetCellValue(Ihandle* ih, int lin, int c
   if (!tv) return nullptr;
   if (tv->IsVirtual())
   {
-    auto vcb = reinterpret_cast<sIFnii>(IupGetCallback(ih, "VALUE_CB"));
-    return vcb ? iupStrReturnStr(vcb(ih, lin, col)) : nullptr;
+    return iupStrReturnStr(iupTableGetCellValueCb(ih, lin, col));
   }
   IupHaikuTableField* f = haikuTableGetField(tv, lin, col);
   if (!f) return nullptr;

@@ -541,10 +541,9 @@ static NSString* cocoaTableGetCellValue(Ihandle* ih, int lin, int col)
 
   if (table_data->is_virtual_mode)
   {
-    sIFnii value_cb = (sIFnii)IupGetCallback(ih, "VALUE_CB");
-    if (value_cb)
+    if (IupGetCallback(ih, "VALUE_CB"))
     {
-      char* value = value_cb(ih, lin + 1, col + 1);
+      char* value = iupTableGetCellValueCb(ih, lin + 1, col + 1);
       if (value)
         return iupcocoaStrToNSString(value);
       return @"";

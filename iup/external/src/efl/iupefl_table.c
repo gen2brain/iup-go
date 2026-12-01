@@ -340,18 +340,9 @@ static void eflTableUpdateFocusCell(Ihandle* ih)
 static char* eflTableGetCellText(Ihandle* ih, int lin, int col)
 {
   char name[50];
-  char* value;
-  sIFnii value_cb;
-
-  value_cb = (sIFnii)IupGetCallback(ih, "VALUE_CB");
-  if (value_cb)
-  {
-    value = value_cb(ih, lin, col);
-    if (value)
-    {
-      return value;
-    }
-  }
+  char* value = iupTableGetCellValueCb(ih, lin, col);
+  if (value)
+    return value;
 
   snprintf(name, sizeof(name), "CELLVALUE%d:%d", lin, col);
   value = iupAttribGet(ih, name);
@@ -2465,7 +2456,6 @@ static void eflTableRebuildVirtualCells(Ihandle* ih)
   char* text;
   Evas_Object* bg;
   Evas_Object* label;
-  sIFnii value_cb;
 
   if (!data || !data->table)
     return;
@@ -2571,8 +2561,6 @@ static void eflTableRebuildVirtualCells(Ihandle* ih)
   }
   data->alloc_num_lin = visible_rows;
 
-  value_cb = (sIFnii)IupGetCallback(ih, "VALUE_CB");
-
   {
     Evas_Object* spacer = efl_add(EFL_CANVAS_RECTANGLE_CLASS, evas_object_evas_get(table));
     efl_gfx_color_set(spacer, 0, 0, 0, 0);
@@ -2607,9 +2595,7 @@ static void eflTableRebuildVirtualCells(Ihandle* ih)
         elm_table_pack(table, bg, col - 1, table_row, 1, 1);
         data->cell_bgs[idx] = bg;
 
-        text = NULL;
-        if (value_cb)
-          text = value_cb(ih, lin, col);
+        text = iupTableGetCellValueCb(ih, lin, col);
 
         label = eflTableCreateCellWidget(ih, table, text, 0, lin, col);
 
@@ -2737,7 +2723,6 @@ static void eflTableUpdateVisibleRows(Ihandle* ih, int force)
   int num_lin = ih->data->num_lin;
   int first_data_row;
   int pool_row, col;
-  sIFnii value_cb;
   int row_height;
   int row_pad;
   int scroll_y = 0;
@@ -2751,7 +2736,6 @@ static void eflTableUpdateVisibleRows(Ihandle* ih, int force)
   if (!data->cell_labels || !data->cell_bgs)
     return;
 
-  value_cb = (sIFnii)IupGetCallback(ih, "VALUE_CB");
   row_height = data->row_height > 0 ? data->row_height : DEFAULT_ROW_HEIGHT;
   {
     Evas_Coord pad_h = 0, pad_v = 0;
@@ -2810,8 +2794,7 @@ static void eflTableUpdateVisibleRows(Ihandle* ih, int force)
       if (!entry)
         continue;
 
-      if (value_cb)
-        text = value_cb(ih, data_row, col);
+      text = iupTableGetCellValueCb(ih, data_row, col);
 
       eflTableApplyCellText(ih, entry, data_row, col, text, 0);
 

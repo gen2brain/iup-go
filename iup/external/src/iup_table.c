@@ -287,6 +287,9 @@ static char* iTableGetNumLinAttrib(Ihandle* ih)
 static int iTableSetNumLinAttrib(Ihandle* ih, const char* value)
 {
   int num_lin;
+  if (ih->data->in_data_cb)
+    return 0;
+
   if (iupStrToInt(value, &num_lin))
   {
     if (num_lin < 0)
@@ -313,6 +316,9 @@ static char* iTableGetNumColAttrib(Ihandle* ih)
 static int iTableSetNumColAttrib(Ihandle* ih, const char* value)
 {
   int num_col;
+  if (ih->data->in_data_cb)
+    return 0;
+
   if (iupStrToInt(value, &num_col))
   {
     if (num_col < 0)
@@ -343,7 +349,7 @@ static char* iTableGetCountAttrib(Ihandle* ih)
 static int iTableSetAddLinAttrib(Ihandle* ih, const char* value)
 {
   int pos = 0;
-  if (!ih->handle)
+  if (!ih->handle || ih->data->in_data_cb)
     return 0;
 
   if (iupStrToInt(value, &pos))
@@ -366,7 +372,7 @@ static int iTableSetAddLinAttrib(Ihandle* ih, const char* value)
 static int iTableSetDelLinAttrib(Ihandle* ih, const char* value)
 {
   int pos = 0;
-  if (!ih->handle)
+  if (!ih->handle || ih->data->in_data_cb)
     return 0;
 
   if (iupStrToInt(value, &pos))
@@ -387,7 +393,7 @@ static int iTableSetDelLinAttrib(Ihandle* ih, const char* value)
 static int iTableSetAddColAttrib(Ihandle* ih, const char* value)
 {
   int pos = 0, sort_col, sign;
-  if (!ih->handle)
+  if (!ih->handle || ih->data->in_data_cb)
     return 0;
 
   if (iupStrToInt(value, &pos))
@@ -412,7 +418,7 @@ static int iTableSetAddColAttrib(Ihandle* ih, const char* value)
 static int iTableSetDelColAttrib(Ihandle* ih, const char* value)
 {
   int pos = 0, sort_col, sign;
-  if (!ih->handle)
+  if (!ih->handle || ih->data->in_data_cb)
     return 0;
 
   if (iupStrToInt(value, &pos))
@@ -437,13 +443,29 @@ static int iTableSetDelColAttrib(Ihandle* ih, const char* value)
 /* Cell Value Attributes (L:C notation)                                     */
 /* ========================================================================= */
 
+static void iTableDataCbEnd(Ihandle* ih)
+{
+  if (iupObjectCheck(ih))
+    ih->data->in_data_cb--;
+}
+
+char* iupTableGetCellValueCb(Ihandle* ih, int lin, int col)
+{
+  sIFnii value_cb = (sIFnii)IupGetCallback(ih, "VALUE_CB");
+  char* value = NULL;
+  if (value_cb)
+  {
+    ih->data->in_data_cb++;
+    value = value_cb(ih, lin, col);
+    iTableDataCbEnd(ih);
+  }
+  return value;
+}
+
 static char* iTableGetCellValue(Ihandle* ih, int lin, int col)
 {
   if (iupAttribGetBoolean(ih, "VIRTUALMODE"))
-  {
-    sIFnii value_cb = (sIFnii)IupGetCallback(ih, "VALUE_CB");
-    return value_cb ? value_cb(ih, lin, col) : NULL;
-  }
+    return iupTableGetCellValueCb(ih, lin, col);
 
   return iupdrvTableGetCellValue(ih, lin, col);
 }
@@ -475,19 +497,28 @@ static int iTableSetIdValueAttrib(Ihandle* ih, int lin, int col, const char* val
 /* Image Support                                                             */
 /* ========================================================================= */
 
+int iupTableGetCellColorCb(Ihandle* ih, const char* cb_name, int lin, int col, int* r, int* g, int* b)
+{
+  IFniiIII cb = (IFniiIII)IupGetCallback(ih, cb_name);
+  int ret;
+  if (!cb)
+    return 0;
+
+  ih->data->in_data_cb++;
+  ret = cb(ih, lin, col, r, g, b);
+  iTableDataCbEnd(ih);
+  return ret == IUP_DEFAULT;
+}
+
 static char* iTableGetCellColor(Ihandle* ih, const char* name, const char* cb_name, int lin, int col)
 {
   char* color;
 
   if (lin > 0 && col > 0 && iupAttribGetBoolean(ih, "VIRTUALMODE"))
   {
-    IFniiIII cb = (IFniiIII)IupGetCallback(ih, cb_name);
-    if (cb)
-    {
-      int r = 0, g = 0, b = 0;
-      if (cb(ih, lin, col, &r, &g, &b) == IUP_DEFAULT)
-        return iupStrReturnRGB((unsigned char)r, (unsigned char)g, (unsigned char)b);
-    }
+    int r = 0, g = 0, b = 0;
+    if (iupTableGetCellColorCb(ih, cb_name, lin, col, &r, &g, &b))
+      return iupStrReturnRGB((unsigned char)r, (unsigned char)g, (unsigned char)b);
   }
 
   color = iupAttribGetId2(ih, name, lin, col);
@@ -511,9 +542,14 @@ char* iupTableGetCellFgColor(Ihandle* ih, int lin, int col)
 char* iupTableGetCellImageCb(Ihandle* ih, int lin, int col)
 {
   sIFnii image_cb = (sIFnii)IupGetCallback(ih, "IMAGE_CB");
+  char* image = NULL;
   if (image_cb)
-    return image_cb(ih, lin, col);
-  return NULL;
+  {
+    ih->data->in_data_cb++;
+    image = image_cb(ih, lin, col);
+    iTableDataCbEnd(ih);
+  }
+  return image;
 }
 
 static char* iTableGetShowImageAttrib(Ihandle* ih)

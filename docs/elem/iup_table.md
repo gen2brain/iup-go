@@ -408,6 +408,7 @@ The returned color takes precedence over the BGCOLOR attributes; the selection c
 Column and line indices are 1-based throughout the IupTable API.
 
 In virtual mode the table calls VALUE_CB, and IMAGE_CB, BGCOLOR_CB and FGCOLOR_CB when defined, to retrieve the data; the application maintains the data.
+NUMLIN, NUMCOL, ADDLIN, DELLIN, ADDCOL and DELCOL are ignored inside these callbacks.
 
 ### Examples
 

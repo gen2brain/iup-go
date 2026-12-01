@@ -484,13 +484,9 @@ protected:
         const char* text = "";
         if (is_virtual)
         {
-          auto value_cb = reinterpret_cast<sIFnii>(IupGetCallback(iup_handle, "VALUE_CB"));
-          if (value_cb)
-          {
-            char* val = value_cb(iup_handle, iup_lin, iup_col);
-            if (val)
-              text = val;
-          }
+          char* val = iupTableGetCellValueCb(iup_handle, iup_lin, iup_col);
+          if (val)
+            text = val;
         }
         else
         {
@@ -747,12 +743,8 @@ protected:
               const char* text = "";
               if (is_virtual)
               {
-                auto value_cb = reinterpret_cast<sIFnii>(IupGetCallback(iup_handle, "VALUE_CB"));
-                if (value_cb)
-                {
-                  char* val = value_cb(iup_handle, R + 1, C + 1);
-                  if (val) text = val;
-                }
+                char* val = iupTableGetCellValueCb(iup_handle, R + 1, C + 1);
+                if (val) text = val;
               }
               else if (R >= 0 && R < static_cast<int>(cells.size()) && C >= 0 && C < static_cast<int>(cells[R].size()))
               {
@@ -1346,9 +1338,8 @@ static void fltkTableAutoColumnWidth(Ihandle* ih, IupFltkTable* table, int c)
 
     if (table->is_virtual)
     {
-      auto value_cb = reinterpret_cast<sIFnii>(IupGetCallback(ih, "VALUE_CB"));
-      if (value_cb)
-        text = value_cb(ih, r + 1, iup_col);
+      if (IupGetCallback(ih, "VALUE_CB"))
+        text = iupTableGetCellValueCb(ih, r + 1, iup_col);
     }
     else if (r < static_cast<int>(table->cells.size()) && c < static_cast<int>(table->cells[r].size()))
       text = table->cells[r][c].c_str();
@@ -1947,14 +1938,8 @@ extern "C" IUP_SDK_API char* iupdrvTableGetCellValue(Ihandle* ih, int lin, int c
 
   if (table->is_virtual)
   {
-    auto value_cb = reinterpret_cast<sIFnii>(IupGetCallback(ih, "VALUE_CB"));
-    if (value_cb)
-    {
-      char* val = value_cb(ih, lin, col);
-      if (val)
-        return iupStrReturnStr(val);
-    }
-    return nullptr;
+    char* val = iupTableGetCellValueCb(ih, lin, col);
+    return val ? iupStrReturnStr(val) : nullptr;
   }
 
   int r = lin - 1;

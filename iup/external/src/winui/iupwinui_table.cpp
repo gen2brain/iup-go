@@ -661,8 +661,7 @@ static void winuiTablePopulateVirtualRow(Ihandle* ih, int lin, Grid rowGrid)
   if (!rowGrid)
     return;
 
-  auto value_cb = reinterpret_cast<sIFnii>(IupGetCallback(ih, "VALUE_CB"));
-  if (!value_cb)
+  if (!IupGetCallback(ih, "VALUE_CB"))
     return;
 
   for (int col = 1; col <= ih->data->num_col; col++)
@@ -670,7 +669,7 @@ static void winuiTablePopulateVirtualRow(Ihandle* ih, int lin, Grid rowGrid)
     TextBlock tb = winuiTableGetCellTextBlock(rowGrid, col - 1);
     if (tb)
     {
-      char* value = value_cb(ih, lin, col);
+      char* value = iupTableGetCellValueCb(ih, lin, col);
       tb.Text(iupwinuiStringToHString(value ? value : ""));
     }
   }
@@ -1912,10 +1911,7 @@ extern "C" IUP_SDK_API char* iupdrvTableGetCellValue(Ihandle* ih, int lin, int c
   char* virtualmode = iupAttribGet(ih, "VIRTUALMODE");
   if (iupStrBoolean(virtualmode))
   {
-    auto value_cb = reinterpret_cast<sIFnii>(IupGetCallback(ih, "VALUE_CB"));
-    if (value_cb)
-      return value_cb(ih, lin, col);
-    return nullptr;
+    return iupTableGetCellValueCb(ih, lin, col);
   }
 
   if (aux->cell_values)

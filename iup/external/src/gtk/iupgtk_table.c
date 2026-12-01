@@ -182,18 +182,8 @@ static void iup_gtk_virtual_model_get_value(GtkTreeModel* tree_model, GtkTreeIte
   gint iup_col = model->ih->data->show_image ? (column / 2) : column;
 
   /* Query data via VALUE_CB (row and column are 1-based for IUP) */
-  sIFnii value_cb = (sIFnii)IupGetCallback(model->ih, "VALUE_CB");
-  if (value_cb)
-  {
-    char* cell_value = value_cb(model->ih, row + 1, iup_col + 1);
-    if (cell_value)
-    {
-      g_value_set_string(value, cell_value);
-      return;
-    }
-  }
-
-  g_value_set_string(value, "");
+  char* cell_value = iupTableGetCellValueCb(model->ih, row + 1, iup_col + 1);
+  g_value_set_string(value, cell_value ? cell_value : "");
 }
 
 static gboolean iup_gtk_virtual_model_iter_next(GtkTreeModel* tree_model, GtkTreeIter* iter)

@@ -151,9 +151,7 @@ IUP_SDK_API char* iupdrvTableGetCellValue(Ihandle* ih, int lin, int col)
 {
   if (iupAttribGetBoolean(ih, "VIRTUALMODE"))
   {
-    sIFnii cb = (sIFnii)IupGetCallback(ih, "VALUE_CB");
-    if (!cb) return NULL;
-    char* v = cb(ih, lin, col);
+    char* v = iupTableGetCellValueCb(ih, lin, col);
     return v ? iupStrReturnStr(v) : NULL;
   }
   if (!ih->handle) return NULL;
@@ -680,6 +678,21 @@ void iupAndroidTableNotifyScroll(Ihandle* ih)
 void iupAndroidTableScrollDone(Ihandle* ih)
 {
   iupTableScrollDone(ih);
+}
+
+char* iupAndroidTableCellValue(Ihandle* ih, int lin, int col)
+{
+  return iupTableGetCellValueCb(ih, lin, col);
+}
+
+char* iupAndroidTableCellImage(Ihandle* ih, int lin, int col)
+{
+  return iupTableGetCellImageCb(ih, lin, col);
+}
+
+int iupAndroidTableCellColor(Ihandle* ih, const char* cb_name, int lin, int col, int* r, int* g, int* b)
+{
+  return iupTableGetCellColorCb(ih, cb_name, lin, col, r, g, b);
 }
 
 void iupAndroidTableCellsCollapse(Ihandle* ih)

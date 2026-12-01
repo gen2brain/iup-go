@@ -339,11 +339,8 @@ static char* motTableGetCellValueInternal(Ihandle* ih, int lin, int col)
     return NULL;
 
   /* Virtual mode: Query data via VALUE_CB callback (row and column are 1-based for IUP) */
-  sIFnii value_cb = (sIFnii)IupGetCallback(ih, "VALUE_CB");
-  if (value_cb)
-  {
-    return value_cb(ih, lin, col);
-  }
+  if (IupGetCallback(ih, "VALUE_CB"))
+    return iupTableGetCellValueCb(ih, lin, col);
 
   if (!mot_data || !mot_data->cells)
     return NULL;
@@ -1394,10 +1391,6 @@ static void motTableEndCellEdit(Ihandle* ih, int apply)
 
     motTableSetCellValueInternal(ih, lin, col, text);
 
-    IFniis value_cb = (IFniis)IupGetCallback(ih, "VALUE_CB");
-    if (value_cb)
-      value_cb(ih, lin, col, text);
-
     int text_changed = 0;
     if (!old_text && text && *text)
       text_changed = 1;
@@ -1863,10 +1856,6 @@ static void motTableKeyPressCallback(Widget w, XtPointer client_data, XEvent* ev
           char* old_text = old_text_ptr ? iupStrDup(old_text_ptr) : NULL;
 
           motTableSetCellValueInternal(ih, mot_data->current_row, mot_data->current_col, text);
-
-          IFniis value_cb = (IFniis)IupGetCallback(ih, "VALUE_CB");
-          if (value_cb)
-            value_cb(ih, mot_data->current_row, mot_data->current_col, text);
 
           int text_changed = 0;
           if (!old_text && text && *text)

@@ -357,8 +357,7 @@ public:
     if (!iupStrBoolean(virtualmode))
       return;
 
-    auto value_cb = reinterpret_cast<sIFnii>(IupGetCallback(ih, "VALUE_CB"));
-    if (!value_cb)
+    if (!IupGetCallback(ih, "VALUE_CB"))
       return;
 
     bool wasBlocked = signalsBlocked();
@@ -377,7 +376,7 @@ public:
           setItem(row, col, existingItem);
         }
 
-        char* value = value_cb(ih, row + 1, col + 1);
+        char* value = iupTableGetCellValueCb(ih, row + 1, col + 1);
         if (value)
         {
           existingItem->setText(QString::fromUtf8(value));

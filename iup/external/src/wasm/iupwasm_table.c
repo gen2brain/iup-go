@@ -258,7 +258,6 @@ EMSCRIPTEN_KEEPALIVE void iupwasmTableVRows(int id, int from, int to, int gen)
   Ihandle* ih = iupwasmHandleFromId(id);
   int lin, col, numCol, showImage;
   char bgcss[20], fgcss[20], fontcss[256];
-  sIFnii value_cb, image_cb;
 
   if (!ih || !iupAttribGetBoolean(ih, "VIRTUALMODE"))
     return;
@@ -267,8 +266,6 @@ EMSCRIPTEN_KEEPALIVE void iupwasmTableVRows(int id, int from, int to, int gen)
   if (to > ih->data->num_lin)
     to = ih->data->num_lin;
 
-  value_cb = (sIFnii)IupGetCallback(ih, "VALUE_CB");
-  image_cb = (sIFnii)IupGetCallback(ih, "IMAGE_CB");
   showImage = ih->data->show_image;
 
   iupwasmJsTableVRowsBegin();
@@ -278,14 +275,14 @@ EMSCRIPTEN_KEEPALIVE void iupwasmTableVRows(int id, int from, int to, int gen)
     {
       char* v;
       int imgId = 0;
-      if (showImage && image_cb)
+      if (showImage)
       {
-        char* name = image_cb(ih, lin, col);
+        char* name = iupTableGetCellImageCb(ih, lin, col);
         if (name && name[0])
           imgId = (int)(intptr_t)iupImageGetImage(name, ih, 0, NULL);
       }
       wasmTableCellCss(ih, lin, col, bgcss, fgcss, fontcss);
-      v = value_cb ? value_cb(ih, lin, col) : NULL;  /* must be the last string dispatch before use: result lives in a single recycled slot */
+      v = iupTableGetCellValueCb(ih, lin, col);  /* must be the last string dispatch before use: result lives in a single recycled slot */
       iupwasmJsTableVRowsCell(v ? v : "", imgId, bgcss, fgcss, fontcss);
     }
     iupwasmJsTableVRowsRow(iupAttribGetId(ih, "_IUPWASM_TABLESEL", lin) != NULL);
@@ -728,10 +725,7 @@ static void wasmTableRenderCell(Ihandle* ih, int lin, int col)
 static char* wasmTableCellText(Ihandle* ih, int lin, int col)
 {
   if (iupAttribGetBoolean(ih, "VIRTUALMODE"))
-  {
-    sIFnii value_cb = (sIFnii)IupGetCallback(ih, "VALUE_CB");
-    return value_cb ? value_cb(ih, lin, col) : NULL;
-  }
+    return iupTableGetCellValueCb(ih, lin, col);
   return iupdrvTableGetCellValue(ih, lin, col);
 }
 
