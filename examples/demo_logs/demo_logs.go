@@ -43,7 +43,7 @@ func main() {
 
 	generate()
 
-	table := iup.Table().SetAttributes(`EXPAND=YES, NUMCOL=5, VIRTUALMODE=YES, USERRESIZE=YES,
+	table := iup.Table().SetAttributes(`EXPAND=YES, NUMCOL=5, VIRTUALMODE=YES, USERRESIZE=YES, VISIBLELINES=15,
 		STRETCHLAST=YES, ALTERNATEROWS=YES, SHOWGRID=NO, FOCUSFEEDBACK=NO`).SetHandle("log_table")
 	table.SetAttributes(map[string]string{
 		"TITLE1": "#", "TITLE2": "Time", "TITLE3": "Level", "TITLE4": "Source", "TITLE5": "Message",
@@ -255,7 +255,7 @@ func updateStatus() {
 }
 
 func button(title string, action func()) iup.Ihandle {
-	b := iup.Button(title)
+	b := iup.Button(title).SetAttributes("PADDING=10x4")
 	b.SetCallback("ACTION", iup.ActionFunc(func(iup.Ihandle) int {
 		action()
 		return iup.DEFAULT
