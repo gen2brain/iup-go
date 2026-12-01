@@ -3464,6 +3464,8 @@ static void eflTableApplyOrigin(Ihandle* ih, int lin, int col)
   if (!data || !data->scroller || !data->table)
     return;
 
+  evas_smart_objects_calculate(evas_object_evas_get(data->scroller));
+
   step = eflTableRowStep(ih, data, &ref_lin, &ref_top);
   if (lin > 0 && lin <= ih->data->num_lin && step > 0)
   {
@@ -3488,6 +3490,8 @@ static void eflTableApplyShow(Ihandle* ih, int lin, int col)
 
   if (!data || !data->scroller || !data->table)
     return;
+
+  evas_smart_objects_calculate(evas_object_evas_get(data->scroller));
 
   elm_scroller_region_get(data->scroller, &rx, &ry, &rw, &rh);
 

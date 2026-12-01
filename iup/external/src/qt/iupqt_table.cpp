@@ -335,6 +335,8 @@ private:
   QPoint press_pos;  /* drag hotspot, viewport-relative */
 
 public:
+  using QTableWidget::executeDelayedItemsLayout;
+
   explicit IupQtTableWidget(Ihandle* ih_param, QWidget* parent = nullptr)
     : QTableWidget(parent), ih(ih_param), firstShow(true), click_ignored(false)
   {
@@ -1145,9 +1147,6 @@ static void qtTableLayoutUpdateMethod(Ihandle* ih)
   QWidget* parent = table->parentWidget();
   if (parent)
     iupqtSetPosSize(parent, table, ih->x, ih->y, ih->currentwidth, ih->currentheight);
-
-  table->horizontalScrollBar()->setValue(0);
-  table->verticalScrollBar()->setValue(0);
 }
 
 static void qtTableSortRows(Ihandle* ih, QTableWidget* table, int col, int ascending)
@@ -1941,6 +1940,7 @@ static void qtTableApplyShow(Ihandle* ih, int lin, int col)
   if (qt_row >= 0 && qt_row < table->rowCount() &&
       qt_col >= 0 && qt_col < table->columnCount())
   {
+    static_cast<IupQtTableWidget*>(table)->executeDelayedItemsLayout();
     qtTableEnsureItem(table, qt_row, qt_col);
     QTableWidgetItem* item = table->item(qt_row, qt_col);
     if (item)
@@ -1979,6 +1979,7 @@ static void qtTableApplyOrigin(Ihandle* ih, int lin, int col)
   if (!table)
     return;
 
+  static_cast<IupQtTableWidget*>(table)->executeDelayedItemsLayout();
   if (lin > 0 && lin <= table->rowCount())
     qtTableScrollToSection(table->verticalScrollMode(), table->verticalHeader(), table->verticalScrollBar(), lin - 1);
   if (col > 0 && col <= table->columnCount())

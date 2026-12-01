@@ -399,6 +399,8 @@ typedef struct _Igtk4TableData
   int current_col;  /* Current focused column (1-based, 0=none) */
   int has_focus;
   double saved_scroll;
+  guint laid_items;
+  gulong layout_handler;
   GtkWidget* drop_highlight_row;
 } Igtk4TableData;
 
@@ -2615,6 +2617,7 @@ static void gtk4TableUnMapMethod(Ihandle* ih)
 
   if (gtk_data)
   {
+    g_object_set_data(G_OBJECT(gtk_data->column_view), "_IUPGTK4_TABLE", NULL);
     if (gtk_data->focus_controller)
       g_signal_handlers_disconnect_by_data(gtk_data->focus_controller, ih);
     if (gtk_data->key_controller)
@@ -2664,6 +2667,38 @@ static int gtk4TableFollowPos(int cur, int pos, int delta, int count)
   return cur;
 }
 
+static void gtk4TableClockLayout(GdkFrameClock* clock, GtkWidget* column_view)
+{
+  Ihandle* ih = (Ihandle*)g_object_get_data(G_OBJECT(column_view), "_IUPGTK4_TABLE");
+  Igtk4TableData* gtk_data;
+
+  if (!iupObjectCheck(ih) || !IGTK4_TABLE_DATA(ih))
+    return;
+
+  gtk_data = IGTK4_TABLE_DATA(ih);
+  g_signal_handler_disconnect(clock, gtk_data->layout_handler);
+  gtk_data->layout_handler = 0;
+  gtk4TableAdjustmentChanged(gtk_scrolled_window_get_vadjustment(GTK_SCROLLED_WINDOW(gtk_data->scrolled_win)), ih);
+}
+
+static void gtk4TableItemsChanging(Ihandle* ih)
+{
+  Igtk4TableData* gtk_data = IGTK4_TABLE_DATA(ih);
+  GdkFrameClock* clock;
+
+  if (gtk_data->layout_handler || !gtk_widget_get_mapped(gtk_data->column_view))
+    return;
+
+  clock = gtk_widget_get_frame_clock(gtk_data->column_view);
+  if (!clock)
+    return;
+
+  g_object_set_data(G_OBJECT(gtk_data->column_view), "_IUPGTK4_TABLE", ih);
+  gtk_data->laid_items = g_list_model_get_n_items(G_LIST_MODEL(gtk_data->selection_model));
+  gtk_data->layout_handler = g_signal_connect_object(clock, "layout", G_CALLBACK(gtk4TableClockLayout), gtk_data->column_view, G_CONNECT_AFTER);
+  gdk_frame_clock_request_phase(clock, GDK_FRAME_CLOCK_PHASE_LAYOUT);
+}
+
 IUP_SDK_API void iupdrvTableSetNumLin(Ihandle* ih, int num_lin)
 {
   Igtk4TableData* gtk_data = IGTK4_TABLE_DATA(ih);
@@ -2674,6 +2709,8 @@ IUP_SDK_API void iupdrvTableSetNumLin(Ihandle* ih, int num_lin)
 
   if (num_lin < 0)
     num_lin = 0;
+
+  gtk4TableItemsChanging(ih);
 
   if (gtk_data->is_virtual)
   {
@@ -2745,6 +2782,8 @@ IUP_SDK_API void iupdrvTableAddLin(Ihandle* ih, int pos)
   if (!gtk_data)
     return;
 
+  gtk4TableItemsChanging(ih);
+
   if (gtk_data->is_virtual)
   {
     ih->data->num_lin++;
@@ -2780,6 +2819,8 @@ IUP_SDK_API void iupdrvTableDelLin(Ihandle* ih, int pos)
     return;
 
   int focus_deleted = gtk_data->current_row == pos;
+
+  gtk4TableItemsChanging(ih);
 
   if (gtk_data->is_virtual)
   {
@@ -3207,7 +3248,7 @@ IUP_SDK_API int* iupdrvTableGetSelectedLins(Ihandle* ih, int* count)
 
 static double gtk4TableRowStep(Igtk4TableData* gtk_data, GtkAdjustment* vadj)
 {
-  guint n_items = g_list_model_get_n_items(G_LIST_MODEL(gtk_data->selection_model));
+  guint n_items = gtk_data->layout_handler ? gtk_data->laid_items : g_list_model_get_n_items(G_LIST_MODEL(gtk_data->selection_model));
   double upper = gtk_adjustment_get_upper(vadj);
   if (n_items == 0 || upper <= 0)
     return 0;
@@ -3310,7 +3351,7 @@ static void gtk4TableApplyShow(Ihandle* ih, int lin, int col)
 static int gtk4TableLaidOut(Ihandle* ih)
 {
   Igtk4TableData* gtk_data = IGTK4_TABLE_DATA(ih);
-  return gtk_adjustment_get_page_size(gtk_scrolled_window_get_vadjustment(GTK_SCROLLED_WINDOW(gtk_data->scrolled_win))) > 0;
+  return !gtk_data->layout_handler && gtk_adjustment_get_page_size(gtk_scrolled_window_get_vadjustment(GTK_SCROLLED_WINDOW(gtk_data->scrolled_win))) > 0;
 }
 
 static void gtk4TableDropPending(Ihandle* ih)

@@ -2991,7 +2991,22 @@ static void gtkTableApplyOrigin(Ihandle* ih, int lin, int col)
 static int gtkTableLaidOut(Ihandle* ih)
 {
   IgtkTableData* gtk_data = IGTK_TABLE_DATA(ih);
-  return gtk_adjustment_get_page_size(gtk_scrolled_window_get_vadjustment(GTK_SCROLLED_WINDOW(gtk_data->scrolled_win))) > 0;
+  GtkTreeView* tree_view = GTK_TREE_VIEW(gtk_data->tree_view);
+  GtkAdjustment* vadj = gtk_scrolled_window_get_vadjustment(GTK_SCROLLED_WINDOW(gtk_data->scrolled_win));
+  GdkRectangle rect;
+  GtkTreePath* path;
+  int tx, ty;
+
+  if (gtk_adjustment_get_page_size(vadj) <= 0)
+    return 0;
+  if (ih->data->num_lin < 1)
+    return 1;
+
+  path = gtk_tree_path_new_from_indices(ih->data->num_lin - 1, -1);
+  gtk_tree_view_get_background_area(tree_view, path, NULL, &rect);
+  gtk_tree_path_free(path);
+  gtk_tree_view_convert_bin_window_to_tree_coords(tree_view, rect.x, rect.y, &tx, &ty);
+  return ty + rect.height <= gtk_adjustment_get_upper(vadj);
 }
 
 static void gtkTableDropPending(Ihandle* ih)
