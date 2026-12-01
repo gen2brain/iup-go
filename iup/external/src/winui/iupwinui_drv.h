@@ -526,6 +526,7 @@ struct IupWinUITableAux
   bool editing;
   bool isVirtual;
   int data_gen;
+  int next_item{0};
   bool show_grid;
   bool suppress_callbacks;
   bool click_ignored;

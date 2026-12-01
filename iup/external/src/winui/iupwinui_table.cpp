@@ -12,6 +12,7 @@
 #include <cmath>
 #include <algorithm>
 #include <cstdio>
+#include <unordered_set>
 #include <vector>
 #include <string>
 
@@ -33,6 +34,7 @@ extern "C" {
 #include "iupwinui_drv.h"
 
 #include <winrt/Microsoft.UI.Xaml.Automation.h>
+#include <winrt/Microsoft.UI.Xaml.Data.h>
 #include <winrt/Windows.ApplicationModel.DataTransfer.h>
 
 using namespace winrt;
@@ -91,31 +93,53 @@ static void winuiTableSetRowAutomationName(Ihandle* ih, int lin, DependencyObjec
   Automation::AutomationProperties::SetName(container, iupwinuiStringToHString(name.c_str()));
 }
 
-static void winuiTableResetVirtualItems(ListView listView, int count)
+static std::vector<IInspectable> winuiTableCopyItems(Windows::Foundation::Collections::IVector<IInspectable> const& source, uint32_t count)
+{
+  std::vector<IInspectable> items(count);
+  if (count)
+    source.GetMany(0, items);
+  return items;
+}
+
+static void winuiTableResetVirtualItems(IupWinUITableAux* aux, ListView listView, int count)
 {
   std::vector<IInspectable> items(count);
   for (int i = 0; i < count; i++)
-    items[i] = box_value(i);
+    items[i] = box_value(aux->next_item++);
   listView.ItemsSource(winrt::single_threaded_observable_vector<IInspectable>(std::move(items)));
 }
 
-static void winuiTableSetVirtualItems(ListView listView, int count)
+static bool winuiTableSetVirtualItems(IupWinUITableAux* aux, ListView listView, int num_lin)
 {
-  auto items = listView.ItemsSource().try_as<Windows::Foundation::Collections::IObservableVector<IInspectable>>();
-  if (!items)
+  auto source = listView.ItemsSource().try_as<Windows::Foundation::Collections::IObservableVector<IInspectable>>();
+  if (!source)
   {
-    winuiTableResetVirtualItems(listView, count);
-    return;
+    winuiTableResetVirtualItems(aux, listView, num_lin);
+    return true;
   }
 
-  uint32_t size = items.Size();
-  while (size > static_cast<uint32_t>(count))
+  uint32_t size = source.Size();
+  uint32_t count = static_cast<uint32_t>(num_lin);
+  auto panel = listView.ItemsPanelRoot().try_as<ItemsStackPanel>();
+  uint32_t realized = panel ? static_cast<uint32_t>(panel.LastCacheIndex() - panel.FirstCacheIndex() + 1) : 0;
+
+  if ((size > count ? size - count : count - size) > realized)
   {
-    items.RemoveAtEnd();
+    auto items = winuiTableCopyItems(source, std::min(size, count));
+    while (items.size() < count)
+      items.push_back(box_value(aux->next_item++));
+    source.ReplaceAll(items);
+    return true;
+  }
+
+  while (size > count)
+  {
+    source.RemoveAtEnd();
     size--;
   }
-  while (size < static_cast<uint32_t>(count))
-    items.Append(box_value(static_cast<int>(size++)));
+  while (size++ < count)
+    source.Append(box_value(aux->next_item++));
+  return false;
 }
 
 static StackPanel winuiTableGetHeader(Ihandle* ih)
@@ -301,6 +325,10 @@ static bool winuiTableIsRowSelected(Ihandle* ih, int lin)
   auto index = static_cast<uint32_t>(lin - 1);
   if (index >= listView.Items().Size())
     return false;
+
+  auto container = listView.ContainerFromIndex(lin - 1).try_as<Primitives::SelectorItem>();
+  if (container)
+    return container.IsSelected();
 
   auto item = listView.Items().GetAt(index);
   uint32_t sel_idx;
@@ -1041,7 +1069,7 @@ static void winuiTableRebuildListViewItems(Ihandle* ih)
 
   if (aux->isVirtual)
   {
-    winuiTableSetVirtualItems(listView, ih->data->num_lin);
+    winuiTableSetVirtualItems(aux, listView, ih->data->num_lin);
     winuiTableRefreshVirtualRows(ih, listView);
     return;
   }
@@ -1354,7 +1382,7 @@ void winuiTableUpdateDpi(Ihandle* ih)
   IupWinUITableAux* aux = winuiTableGetAux(ih);
   ListView listView = winuiTableGetListView(ih);
   if (aux && aux->isVirtual && listView)
-    winuiTableResetVirtualItems(listView, ih->data->num_lin);
+    winuiTableResetVirtualItems(aux, listView, ih->data->num_lin);
 
   winuiTableRebuildListViewItems(ih);
 }
@@ -2048,11 +2076,19 @@ static double winuiTableColumnLeft(Ihandle* ih, int col)
   return x;
 }
 
+static void winuiTableUpdateLayout(Ihandle* ih, ListView listView)
+{
+  Grid containerGrid = winuiGetHandle<Grid>(ih);
+  if (containerGrid && !std::isnan(containerGrid.Height()))
+    listView.UpdateLayout();
+}
+
 static bool winuiTableChangeView(Ihandle* ih, double x, double y)
 {
   IupWinUITableAux* aux = winuiTableGetAux(ih);
   ScrollViewer sv = aux->scrollViewer;
 
+  winuiTableUpdateLayout(ih, winuiTableGetListView(ih));
   x = std::max(0.0, std::min(x, sv.ScrollableWidth()));
   y = std::max(0.0, std::min(y, sv.ScrollableHeight()));
   if (std::fabs(x - sv.HorizontalOffset()) < 0.5 && std::fabs(y - sv.VerticalOffset()) < 0.5)
@@ -2147,6 +2183,8 @@ static void winuiTableAttachScrollViewer(Ihandle* ih)
   aux->scrollViewer = iupwinuiFindScrollViewer(listView);
   if (!aux->scrollViewer)
     return;
+
+  aux->scrollViewer.BringIntoViewOnFocusChange(false);
 
   aux->viewChangingToken = aux->scrollViewer.ViewChanging([ih](IInspectable const&, ScrollViewerViewChangingEventArgs const& args) {
     winuiTableSyncHeader(ih, args.NextView().HorizontalOffset());
@@ -2273,14 +2311,11 @@ extern "C" IUP_SDK_API void iupdrvTableSelectLin(Ihandle* ih, int lin, int selec
     return;
   }
 
-  auto item = listView.Items().GetAt(index);
-  uint32_t sel_idx;
-  bool selected = listView.SelectedItems().IndexOf(item, sel_idx);
-
-  if (select && !selected)
-    listView.SelectedItems().Append(item);
-  else if (!select && selected)
-    listView.SelectedItems().RemoveAt(sel_idx);
+  Data::ItemIndexRange range(static_cast<int>(index), 1);
+  if (select)
+    listView.SelectRange(range);
+  else
+    listView.DeselectRange(range);
 }
 
 extern "C" IUP_SDK_API int* iupdrvTableGetSelectedLins(Ihandle* ih, int* count)
@@ -2306,23 +2341,33 @@ extern "C" IUP_SDK_API int* iupdrvTableGetSelectedLins(Ihandle* ih, int* count)
     return single;
   }
 
-  auto items = listView.Items();
   auto selected = listView.SelectedItems();
   uint32_t total = selected.Size();
   if (total == 0)
     return nullptr;
 
-  int* lins = static_cast<int*>(malloc(sizeof(int) * total));
-  int i = 0;
-
-  for (uint32_t lin = 0; lin < items.Size(); lin++)
+  IupWinUITableAux* aux = winuiTableGetAux(ih);
+  auto items = winuiTableCopyItems(listView.Items(), listView.Items().Size());
+  std::unordered_set<void*> row_set;
+  std::unordered_set<int> item_set;
+  for (auto const& item : selected)
   {
-    uint32_t sel_idx;
-    if (selected.IndexOf(items.GetAt(lin), sel_idx))
+    if (aux->isVirtual)
+      item_set.insert(unbox_value<int>(item));
+    else
+      row_set.insert(get_abi(item.as<Grid>()));
+  }
+
+  int* lins = static_cast<int*>(malloc(sizeof(int) * total));
+  uint32_t i = 0;
+
+  for (size_t lin = 0; lin < items.size() && i < total; lin++)
+  {
+    if (aux->isVirtual ? item_set.count(unbox_value<int>(items[lin])) : row_set.count(get_abi(items[lin].as<Grid>())))
       lins[i++] = static_cast<int>(lin) + 1;
   }
 
-  *count = i;
+  *count = static_cast<int>(i);
   return lins;
 }
 
@@ -2388,13 +2433,6 @@ extern "C" IUP_SDK_API void iupdrvTableSetOrigin(Ihandle* ih, int lin, int col)
  * Display
  ****************************************************************************/
 
-static void winuiTableUpdateLayout(Ihandle* ih, ListView listView)
-{
-  Grid containerGrid = winuiGetHandle<Grid>(ih);
-  if (containerGrid && !std::isnan(containerGrid.Height()))
-    listView.UpdateLayout();
-}
-
 extern "C" IUP_SDK_API void iupdrvTableRedraw(Ihandle* ih)
 {
   IupWinUITableAux* aux = winuiTableGetAux(ih);
@@ -2405,7 +2443,7 @@ extern "C" IUP_SDK_API void iupdrvTableRedraw(Ihandle* ih)
   if (aux->isVirtual)
   {
     aux->data_gen++;
-    winuiTableSetVirtualItems(listView, ih->data->num_lin);
+    winuiTableSetVirtualItems(aux, listView, ih->data->num_lin);
     winuiTableRefreshStaleVisibleRows(ih, listView);
     return;
   }
@@ -2611,8 +2649,19 @@ extern "C" IUP_SDK_API void iupdrvTableSetNumLin(Ihandle* ih, int num_lin)
 
   if (aux->isVirtual)
   {
+    ScrollViewer sv = aux->scrollViewer;
+    if (sv && num_lin < old_num_lin)
+    {
+      double first_top;
+      double row_height = winuiTableRowHeight(ih, sv, &first_top);
+      double last_page = std::max(0.0, first_top + num_lin * row_height - sv.ViewportHeight());
+      if (sv.VerticalOffset() > last_page)
+        winuiTableChangeView(ih, sv.HorizontalOffset(), last_page);
+    }
+
     ih->data->num_lin = num_lin;
-    winuiTableSetVirtualItems(listView, num_lin);
+    if (winuiTableSetVirtualItems(aux, listView, num_lin) && sv)
+      winuiTableUpdateLayout(ih, listView);
     winuiTableFollowFocus(ih, winuiTableFollowPos(aux->current_row, num_lin + 1, 0, num_lin), aux->current_col);
     return;
   }
@@ -2829,7 +2878,7 @@ extern "C" IUP_SDK_API void iupdrvTableAddLin(Ihandle* ih, int pos)
   if (aux->isVirtual)
   {
     auto source = listView.ItemsSource().as<Collections::IVector<IInspectable>>();
-    source.InsertAt(pos, box_value(pos));
+    source.InsertAt(pos, box_value(aux->next_item++));
     ih->data->num_lin++;
     winuiTableFollowFocus(ih, winuiTableFollowPos(aux->current_row, pos + 1, 1, ih->data->num_lin), aux->current_col);
     return;
@@ -3589,6 +3638,7 @@ static int winuiTableMapMethod(Ihandle* ih)
   itemStyle.Setters().Append(Setter{FrameworkElement::MarginProperty(), box_value(Thickness{0, 0, 0, 0})});
   itemStyle.Setters().Append(Setter{Control::HorizontalContentAlignmentProperty(), box_value(HorizontalAlignment::Stretch)});
   listView.ItemContainerStyle(itemStyle);
+  listView.ItemContainerTransitions(nullptr);
 
   if (is_virtual)
   {
@@ -3598,7 +3648,7 @@ static int winuiTableMapMethod(Ihandle* ih)
       LR"(<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'><ContentPresenter HorizontalContentAlignment='Stretch'/></DataTemplate>)")).as<DataTemplate>();
     listView.ItemTemplate(dt);
 
-    winuiTableSetVirtualItems(listView, num_lin);
+    winuiTableSetVirtualItems(aux, listView, num_lin);
 
     aux->containerContentChangingToken = listView.ContainerContentChanging(
       [ih](ListViewBase const&, ContainerContentChangingEventArgs const& args) {
