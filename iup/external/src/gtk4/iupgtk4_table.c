@@ -39,6 +39,7 @@ struct _IupTableRow
   gint num_cols;
   gint row_index;  /* 1-based row index for IUP callbacks */
   guint update_count;  /* Incremented whenever any value changes */
+  gint update_col;  /* Column of the pending notify, -1 for the whole row */
   GHashTable* cache;
 };
 
@@ -108,6 +109,7 @@ static void iup_table_row_init(IupTableRow* row)
   row->num_cols = 0;
   row->row_index = 0;
   row->update_count = 0;
+  row->update_col = -1;
   row->cache = NULL;
 }
 
@@ -147,7 +149,9 @@ static void iup_table_row_set_value(IupTableRow* row, gint col_index, const char
   row->values[col_index] = g_strdup(value ? value : "");
 
   row->update_count++;
+  row->update_col = col_index;
   g_object_notify_by_pspec(G_OBJECT(row), row_props[PROP_UPDATE]);
+  row->update_col = -1;
 }
 
 static void iup_table_row_set_image(IupTableRow* row, gint col_index, GdkPaintable* paintable)
@@ -166,7 +170,9 @@ static void iup_table_row_set_image(IupTableRow* row, gint col_index, GdkPaintab
     g_object_ref(paintable);
 
   row->update_count++;
+  row->update_col = col_index;
   g_object_notify_by_pspec(G_OBJECT(row), row_props[PROP_UPDATE]);
+  row->update_col = -1;
 }
 
 /* ========================================================================= */
@@ -1181,7 +1187,7 @@ static void on_row_update(IupTableRow* row, GParamSpec* pspec, gpointer user_dat
     return;
 
   gint col = data->col_index;
-  if (col >= row->num_cols)
+  if (col >= row->num_cols || (row->update_col >= 0 && row->update_col != col))
     return;
 
   g_object_set_data(G_OBJECT(box), "iup-row-index", GINT_TO_POINTER(row->row_index));
@@ -2583,6 +2589,7 @@ static int gtk4TableMapMethod(Ihandle* ih)
   if (!gtk_data->is_virtual && ih->data->num_lin > 0 && ih->data->num_col > 0)
   {
     GListStore* store = G_LIST_STORE(gtk_data->model);
+    gpointer* rows = g_new(gpointer, ih->data->num_lin);
 
     for (int lin = 1; lin <= ih->data->num_lin; lin++)
     {
@@ -2598,9 +2605,14 @@ static int gtk4TableMapMethod(Ihandle* ih)
         }
       }
 
-      g_list_store_append(store, row);
-      g_object_unref(row);
+      rows[lin - 1] = row;
     }
+
+    g_list_store_splice(store, 0, 0, rows, ih->data->num_lin);
+
+    for (int lin = 0; lin < ih->data->num_lin; lin++)
+      g_object_unref(rows[lin]);
+    g_free(rows);
   }
 
   iupgtk4AddToParent(ih);
@@ -2740,12 +2752,17 @@ IUP_SDK_API void iupdrvTableSetNumLin(Ihandle* ih, int num_lin)
 
   if (num_lin > (int)current_rows)
   {
-    for (int i = current_rows; i < num_lin; i++)
-    {
-      IupTableRow* row = iup_table_row_new(ih->data->num_col, i + 1);
-      g_list_store_append(store, row);
-      g_object_unref(row);
-    }
+    guint n = (guint)num_lin - current_rows;
+    gpointer* rows = g_new(gpointer, n);
+
+    for (guint i = 0; i < n; i++)
+      rows[i] = iup_table_row_new(ih->data->num_col, (gint)(current_rows + i) + 1);
+
+    g_list_store_splice(store, current_rows, 0, rows, n);
+
+    for (guint i = 0; i < n; i++)
+      g_object_unref(rows[i]);
+    g_free(rows);
   }
   else if (num_lin < (int)current_rows)
   {
