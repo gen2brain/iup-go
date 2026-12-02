@@ -1065,22 +1065,13 @@ static void gtk4DialogLayoutUpdateMethod(Ihandle* ih)
       gtk4DialogSetDefaultSize(ih, width, height, !has_csd);
   }
 
+  if (!iupAttribGetBoolean(ih, "RESIZE"))
   {
-    int min_w, min_h;
+    int min_w = ih->currentwidth - 2 * border;
+    int min_h = ih->currentheight - 2 * border - caption;
 
-    if (!iupAttribGetBoolean(ih, "RESIZE"))
-    {
-      min_w = ih->currentwidth - 2 * border;
-      min_h = ih->currentheight - 2 * border - caption;
-
-      if (min_w <= 0) min_w = 1;
-      if (min_h <= 0) min_h = 1;
-    }
-    else
-    {
-      min_w = (ih->userwidth <= 0 && ih->naturalwidth > 0) ? ih->naturalwidth - 2 * border : -1;
-      min_h = (ih->userheight <= 0 && ih->naturalheight > 0) ? ih->naturalheight - 2 * border - caption : -1;
-    }
+    if (min_w <= 0) min_w = 1;
+    if (min_h <= 0) min_h = 1;
 
     if (min_w != iupAttribGetInt(ih, "_IUPGTK4_LAST_MINW")
         || min_h != iupAttribGetInt(ih, "_IUPGTK4_LAST_MINH"))
