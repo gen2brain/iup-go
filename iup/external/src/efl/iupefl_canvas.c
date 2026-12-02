@@ -109,6 +109,9 @@ static void eflCanvasLayoutJob(void* data)
 
 static void eflCanvasSetScrollBarVisible(Ihandle* ih, Eo* sb, Eina_Bool visible)
 {
+  if (iupAttribGet(ih, "_IUPEFL_HIDDEN"))
+    visible = EINA_FALSE;
+
   if (efl_gfx_entity_visible_get(sb) == visible)
     return;
 
