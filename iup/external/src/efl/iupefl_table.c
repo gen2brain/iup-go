@@ -30,13 +30,13 @@ typedef struct _IeflTableData
   Evas_Object* box;
   Evas_Object* header_scroller;
   Evas_Object* header_table;
-  Evas_Object* scroller;       /* elm_scroller - main scrollable container (normal mode) */
-  Evas_Object* table;          /* elm_table - grid layout (normal mode) */
-  Evas_Object* top_spacer;     /* Spacer above visible cells (virtual mode) */
-  Evas_Object* bottom_spacer;  /* Spacer below visible cells (virtual mode) */
+  Evas_Object* scroller;       /* elm_scroller - main scrollable container */
+  Evas_Object* table;          /* elm_table - grid layout of the pooled rows */
+  Evas_Object* top_spacer;     /* Spacer above visible cells */
+  Evas_Object* bottom_spacer;  /* Spacer below visible cells */
   Evas_Object** header_labels;
   Evas_Object** header_bgs;    /* Background rectangles for headers (drive column width) */
-  Evas_Object** cell_labels;   /* 2D array (flattened): [(lin-1) * num_col + (col-1)] */
+  Evas_Object** cell_labels;   /* 2D array (flattened): [(pool_lin-1) * num_col + (col-1)] */
   Evas_Object** cell_bgs;
   Evas_Object** cell_images;   /* Image widgets per cell (only when show_image) */
   Evas_Object** cell_containers; /* Box containers per cell (only when show_image, packed into table) */
@@ -46,7 +46,7 @@ typedef struct _IeflTableData
   int row_height;
   int* col_widths;
   int alloc_num_col;           /* Allocated size of header_labels and col_widths */
-  int alloc_num_lin;           /* Allocated rows for cell_labels/cell_bgs */
+  int alloc_num_lin;           /* Pooled rows in cell_labels/cell_bgs */
   int selected_lin;            /* Currently selected row (1-based, 0 = none) */
   int selected_col;            /* Currently selected column (1-based, 0 = none) */
   char* row_selected;          /* [num_lin] selection flags */
@@ -58,7 +58,7 @@ typedef struct _IeflTableData
   int editing_lin;             /* Row being edited (1-based, 0 = not editing) */
   int editing_col;             /* Column being edited (1-based, 0 = not editing) */
   char* original_value;        /* Value before editing started (for cancel) */
-  int first_visible_row;       /* First visible row (1-based) in virtual mode */
+  int first_visible_row;       /* Data row (1-based) shown by the first pooled row */
   int visible_row_count;
   Ecore_Job* scroll_job;
   Ecore_Job* colsync_job;
@@ -76,10 +76,8 @@ typedef struct _IeflTableData
 #define MIN_COL_WIDTH 20
 
 static void eflTableUpdateVisibleRows(Ihandle* ih, int force);
-static void eflTableRebuildVirtualCells(Ihandle* ih);
 static void eflTableUpdateSortIndicators(Ihandle* ih);
 static void eflTableSortRows(Ihandle* ih, int col, int ascending);
-static void eflTableRefreshCells(Ihandle* ih);
 static void eflTableRefreshHeaders(Ihandle* ih);
 static void eflTableDoSort(Ihandle* ih, int col);
 static int eflTableFindTargetColumn(Ihandle* ih, int x);
@@ -205,7 +203,7 @@ static void eflTableGetCellFgColor(Ihandle* ih, int lin, int col, unsigned char*
 
 static int eflTablePoolRow(IeflTableData* data, int lin)
 {
-  int pool_lin = data->is_virtual ? (lin - data->first_visible_row + 1) : lin;
+  int pool_lin = lin - data->first_visible_row + 1;
   if (pool_lin < 1 || pool_lin > data->alloc_num_lin)
     return -1;
   return pool_lin;
@@ -617,36 +615,6 @@ static void eflTableUpdateCellLabel(Ihandle* ih, int lin, int col)
   }
 }
 
-static void eflTableRefreshCells(Ihandle* ih)
-{
-  IeflTableData* data = IEFL_TABLE_DATA(ih);
-  int lin, col;
-  int num_lin = ih->data->num_lin;
-  int num_col = ih->data->num_col;
-
-  if (!data || !data->cell_labels)
-    return;
-
-  for (lin = 1; lin <= num_lin; lin++)
-  {
-    for (col = 1; col <= num_col; col++)
-    {
-      eflTableUpdateCellLabel(ih, lin, col);
-    }
-
-    if (!data->is_virtual && data->table)
-    {
-      Evas_Object* dummy = elm_table_child_get(data->table, num_col, lin);
-      if (dummy)
-      {
-        unsigned char r, g, b;
-        eflTableGetCellBgColor(ih, lin, num_col + 1, &r, &g, &b);
-        efl_gfx_color_set(dummy, r, g, b, 255);
-      }
-    }
-  }
-}
-
 static void eflTableSortRows(Ihandle* ih, int col, int ascending)
 {
   IeflTableData* data = IEFL_TABLE_DATA(ih);
@@ -711,7 +679,7 @@ static void eflTableSortRows(Ihandle* ih, int col, int ascending)
   free(order);
   free(new_pos);
 
-  eflTableRefreshCells(ih);
+  eflTableUpdateVisibleRows(ih, 1);
   eflTableUpdateFocusCell(ih);
 }
 
@@ -1088,14 +1056,7 @@ static void eflTableDragPointerUp(void* cb_data, const Efl_Event* ev)
 
     eflTableMoveColumn(ih, source, target, 1);
 
-    if (data)
-    {
-      if (data->is_virtual)
-        eflTableUpdateVisibleRows(ih, 1);
-      else
-        eflTableRefreshCells(ih);
-    }
-
+    eflTableUpdateVisibleRows(ih, 1);
     eflTableRefreshHeaders(ih);
   }
   else if (!is_dragging && source >= 1)
@@ -1113,14 +1074,17 @@ static int eflTableFindTargetRow(Ihandle* ih, int y)
   IeflTableData* data = IEFL_TABLE_DATA(ih);
   int num_lin = ih->data->num_lin;
   int num_col = ih->data->num_col;
-  int lin;
+  int pool_row, lin = 0;
 
   if (!data || !data->cell_bgs || num_col < 1)
     return -1;
 
-  for (lin = 1; lin <= num_lin; lin++)
+  for (pool_row = 1; pool_row <= data->alloc_num_lin; pool_row++)
   {
-    Evas_Object* cell = data->cell_bgs[(lin - 1) * num_col];
+    Evas_Object* cell = data->cell_bgs[(pool_row - 1) * num_col];
+    lin = data->first_visible_row + pool_row - 1;
+    if (lin > num_lin)
+      break;
     if (cell)
     {
       Eina_Rect geom = efl_gfx_entity_geometry_get(cell);
@@ -1128,7 +1092,7 @@ static int eflTableFindTargetRow(Ihandle* ih, int y)
         return lin - 1;
     }
   }
-  return num_lin;
+  return lin > num_lin ? num_lin : lin;
 }
 
 static int eflTableCellAt(Ihandle* ih, int x, int y, int* lin, int* col)
@@ -1140,7 +1104,7 @@ static int eflTableCellAt(Ihandle* ih, int x, int y, int* lin, int* col)
   if (!data || !data->cell_bgs || num_col < 1)
     return 0;
 
-  max_lin = data->is_virtual ? data->alloc_num_lin : ih->data->num_lin;
+  max_lin = data->alloc_num_lin;
   for (i = 0; i < max_lin * num_col; i++)
   {
     Evas_Object* cell = data->cell_bgs[i];
@@ -1150,7 +1114,7 @@ static int eflTableCellAt(Ihandle* ih, int x, int y, int* lin, int* col)
       if (x >= geom.x && x < geom.x + geom.w && y >= geom.y && y < geom.y + geom.h)
       {
         int pool_row = i / num_col + 1;
-        *lin = data->is_virtual ? data->first_visible_row + pool_row - 1 : pool_row;
+        *lin = data->first_visible_row + pool_row - 1;
         *col = i % num_col + 1;
         return *lin >= 1 && *lin <= ih->data->num_lin;
       }
@@ -1258,7 +1222,7 @@ static void eflTableMoveRow(Ihandle* ih, int from, int to, int attribs)
     else if (from > to && data->selected_lin >= to && data->selected_lin < from)
       data->selected_lin++;
 
-    eflTableRefreshCells(ih);
+    eflTableUpdateVisibleRows(ih, 1);
     eflTableUpdateFocusCell(ih);
   }
 }
@@ -1296,15 +1260,16 @@ static void eflTableUpdateRowDragIndicator(Ihandle* ih, int target)
     w = (gr.x + gr.w) - gl.x;
   }
 
-  if (target < num_lin)
   {
-    Eina_Rect g = efl_gfx_entity_geometry_get(data->cell_bgs[target * num_col]);
-    y = g.y;
-  }
-  else
-  {
-    Eina_Rect g = efl_gfx_entity_geometry_get(data->cell_bgs[(num_lin - 1) * num_col]);
-    y = g.y + g.h;
+    int pool_row = eflTablePoolRow(data, target < num_lin ? target + 1 : num_lin);
+    Eina_Rect g;
+    if (pool_row < 1)
+    {
+      eflTableHideRowDragIndicator(ih);
+      return;
+    }
+    g = efl_gfx_entity_geometry_get(data->cell_bgs[(pool_row - 1) * num_col]);
+    y = target < num_lin ? g.y : g.y + g.h;
   }
 
   if (!efl_table_row_drag_indicator)
@@ -1622,7 +1587,9 @@ static void eflTableStartCellEdit(Ihandle* ih, int lin, int col)
       return;
   }
 
-  idx = (lin - 1) * num_col + (col - 1);
+  if (eflTablePoolRow(data, lin) < 1)
+    return;
+  idx = (eflTablePoolRow(data, lin) - 1) * num_col + (col - 1);
   entry = data->cell_labels ? data->cell_labels[idx] : NULL;
   if (!entry)
     return;
@@ -1671,8 +1638,8 @@ static void eflTableEndCellEdit(Ihandle* ih, int apply)
   lin = data->editing_lin;
   col = data->editing_col;
 
-  idx = (lin - 1) * num_col + (col - 1);
-  entry = data->cell_labels ? data->cell_labels[idx] : NULL;
+  idx = (eflTablePoolRow(data, lin) - 1) * num_col + (col - 1);
+  entry = (data->cell_labels && eflTablePoolRow(data, lin) >= 1) ? data->cell_labels[idx] : NULL;
   if (!entry)
   {
     data->editing_lin = 0;
@@ -1812,7 +1779,7 @@ static void eflTableCellClickCallback(void* data, const Efl_Event* ev)
   if (efl_input_pointer_double_click_get(pointer))
     is_double_click = 1;
 
-  max_lin = table_data->is_virtual ? table_data->alloc_num_lin : ih->data->num_lin;
+  max_lin = table_data->alloc_num_lin;
 
   for (i = 0; i < max_lin * num_col; i++)
   {
@@ -1820,10 +1787,7 @@ static void eflTableCellClickCallback(void* data, const Efl_Event* ev)
     {
       int pool_row = (i / num_col) + 1;
       col = (i % num_col) + 1;
-      if (table_data->is_virtual)
-        lin = table_data->first_visible_row + pool_row - 1;
-      else
-        lin = pool_row;
+      lin = table_data->first_visible_row + pool_row - 1;
       break;
     }
   }
@@ -1917,7 +1881,7 @@ static void eflTableCellClickCallback(void* data, const Efl_Event* ev)
         Evas_Object* cell_bg = table_data->cell_bgs[idx];
         if (cell_bg)
         {
-          int actual_row = table_data->is_virtual ? (table_data->first_visible_row - 1 + row) : row;
+          int actual_row = table_data->first_visible_row - 1 + row;
           if (eflTableRowSelected(ih, actual_row + 1))
           {
             efl_gfx_color_set(cell_bg, table_data->sel_r, table_data->sel_g, table_data->sel_b, 200);
@@ -2101,349 +2065,21 @@ static void eflTableClearCells(Ihandle* ih)
     evas_event_thaw(evas);
 }
 
+static int eflTablePoolSize(Ihandle* ih)
+{
+  IeflTableData* data = IEFL_TABLE_DATA(ih);
+  int row_height = data->row_height > 0 ? data->row_height : DEFAULT_ROW_HEIGHT;
+  int screen_width = 0, screen_height = 0;
+  int rows = 50;
+
+  iupdrvGetScreenSize(&screen_width, &screen_height);
+  if (screen_height > 0)
+    rows = screen_height / row_height + 5;
+
+  return rows < ih->data->num_lin ? rows : ih->data->num_lin;
+}
+
 static void eflTableBuildCells(Ihandle* ih)
-{
-  IeflTableData* data = IEFL_TABLE_DATA(ih);
-  int num_col = ih->data->num_col;
-  int num_lin = ih->data->num_lin;
-  int col, lin;
-  Evas_Object* label;
-  Evas_Object* bg;
-  char* text;
-  int col_width;
-
-  if (!data || !data->table)
-    return;
-
-  eflTableClearCells(ih);
-
-  if (num_col <= 0)
-    return;
-
-  if (!data->col_widths)
-  {
-    data->col_widths = (int*)calloc(num_col, sizeof(int));
-    for (col = 0; col < num_col; col++)
-    {
-      if (eflTableColHasExplicitWidth(ih, col + 1))
-      {
-        char name[50];
-        char* width_str;
-        int width = DEFAULT_COL_WIDTH;
-
-        snprintf(name, sizeof(name), "RASTERWIDTH%d", col + 1);
-        width_str = iupAttribGet(ih, name);
-        if (!width_str)
-        {
-          snprintf(name, sizeof(name), "WIDTH%d", col + 1);
-          width_str = iupAttribGet(ih, name);
-        }
-
-        if (width_str && iupStrToInt(width_str, &width) && width > 0)
-          data->col_widths[col] = width;
-        else
-          data->col_widths[col] = DEFAULT_COL_WIDTH;
-      }
-      else
-        data->col_widths[col] = eflTableCalculateColumnWidth(ih, col + 1);
-    }
-  }
-
-  data->header_labels = (Evas_Object**)calloc(num_col, sizeof(Evas_Object*));
-  data->header_bgs = (Evas_Object**)calloc(num_col, sizeof(Evas_Object*));
-  data->alloc_num_col = num_col;
-
-  for (col = 0; col < num_col; col++)
-  {
-    char name[50];
-    unsigned char bg_r, bg_g, bg_b;
-    int is_last_col = (col == num_col - 1);
-    int should_stretch = is_last_col && ih->data->stretch_last && !eflTableColHasExplicitWidth(ih, col + 1);
-
-    snprintf(name, sizeof(name), "COLTITLE%d", col + 1);
-    text = iupAttribGet(ih, name);
-    if (!text)
-    {
-      snprintf(name, sizeof(name), "Col %d", col + 1);
-      text = name;
-    }
-
-    col_width = data->col_widths[col];
-
-    bg = efl_add(EFL_CANVAS_RECTANGLE_CLASS, evas_object_evas_get(data->table));
-    eflTableGetCellBgColor(ih, 0, col + 1, &bg_r, &bg_g, &bg_b);
-    efl_gfx_color_set(bg, bg_r, bg_g, bg_b, 255);
-    efl_gfx_hint_size_min_set(bg, EINA_SIZE2D(col_width, data->header_height));
-    efl_gfx_hint_weight_set(bg, should_stretch ? EVAS_HINT_EXPAND : 0.0, 0.0);
-    efl_gfx_hint_align_set(bg, EVAS_HINT_FILL, EVAS_HINT_FILL);
-    efl_gfx_entity_visible_set(bg, EINA_TRUE);
-    elm_table_pack(data->header_table, bg, col, 0, 1, 1);
-    data->header_bgs[col] = bg;
-
-    label = eflTableCreateCellWidget(ih, data->header_table, text, 1, 0, col + 1);
-    efl_gfx_hint_size_min_set(label, EINA_SIZE2D(col_width, data->header_height));
-    efl_gfx_hint_weight_set(label, should_stretch ? EVAS_HINT_EXPAND : 0.0, 0.0);
-    elm_table_pack(data->header_table, label, col, 0, 1, 1);
-    data->header_labels[col] = label;
-    efl_event_callback_add(label, EFL_EVENT_POINTER_DOWN, eflTableHeaderClickCallback, ih);
-    efl_event_callback_add(label, EFL_EVENT_POINTER_MOVE, eflTableDragPointerMove, ih);
-    efl_event_callback_add(label, EFL_EVENT_POINTER_UP, eflTableDragPointerUp, ih);
-  }
-
-  if (num_lin <= 0)
-    return;
-
-  data->cell_labels = (Evas_Object**)calloc(num_lin * num_col, sizeof(Evas_Object*));
-  data->cell_bgs = (Evas_Object**)calloc(num_lin * num_col, sizeof(Evas_Object*));
-  if (ih->data->show_image)
-  {
-    data->cell_images = (Evas_Object**)calloc(num_lin * num_col, sizeof(Evas_Object*));
-    data->cell_containers = (Evas_Object**)calloc(num_lin * num_col, sizeof(Evas_Object*));
-  }
-  data->alloc_num_lin = num_lin;
-
-  {
-    int should_stretch_last = ih->data->stretch_last && !eflTableColHasExplicitWidth(ih, num_col);
-
-    for (lin = 1; lin <= num_lin; lin++)
-    {
-      for (col = 1; col <= num_col; col++)
-      {
-        int idx = (lin - 1) * num_col + (col - 1);
-        unsigned char bg_r, bg_g, bg_b;
-        int is_last_col = (col == num_col);
-        double weight_x = (is_last_col && should_stretch_last) ? EVAS_HINT_EXPAND : 0.0;
-
-        col_width = data->col_widths[col - 1];
-
-        bg = efl_add(EFL_CANVAS_RECTANGLE_CLASS, evas_object_evas_get(data->table));
-        eflTableGetCellBgColor(ih, lin, col, &bg_r, &bg_g, &bg_b);
-        efl_gfx_color_set(bg, bg_r, bg_g, bg_b, 255);
-
-        efl_gfx_hint_size_min_set(bg, EINA_SIZE2D(col_width, data->row_height));
-        efl_gfx_hint_weight_set(bg, weight_x, 0.0);
-        efl_gfx_hint_align_set(bg, EVAS_HINT_FILL, EVAS_HINT_FILL);
-        efl_gfx_entity_visible_set(bg, EINA_TRUE);
-
-        /* Pack background first (lower z-order) */
-        elm_table_pack(data->table, bg, col - 1, lin, 1, 1);
-        data->cell_bgs[idx] = bg;
-
-        text = eflTableGetCellText(ih, lin, col);
-        label = eflTableCreateCellWidget(ih, data->table, text, 0, lin, col);
-
-        if (ih->data->show_image)
-        {
-          Evas_Object* box;
-          Evas_Object* image;
-          char* image_name;
-
-          box = elm_box_add(data->table);
-          elm_box_horizontal_set(box, EINA_TRUE);
-          elm_box_padding_set(box, 4, 0);
-          efl_gfx_hint_align_set(box, EVAS_HINT_FILL, EVAS_HINT_FILL);
-          efl_gfx_hint_weight_set(box, EVAS_HINT_EXPAND, EVAS_HINT_EXPAND);
-
-          image = efl_add(EFL_CANVAS_IMAGE_CLASS, box);
-          efl_gfx_hint_align_set(image, 0.0, 0.5);
-          efl_gfx_hint_weight_set(image, 0.0, 0.0);
-          efl_gfx_entity_visible_set(image, EINA_FALSE);
-          elm_box_pack_end(box, image);
-
-          efl_gfx_hint_align_set(label, EVAS_HINT_FILL, EVAS_HINT_FILL);
-          efl_gfx_hint_weight_set(label, EVAS_HINT_EXPAND, EVAS_HINT_EXPAND);
-          elm_box_pack_end(box, label);
-
-          efl_gfx_hint_size_min_set(box, EINA_SIZE2D(col_width, data->row_height));
-          efl_gfx_hint_weight_set(box, weight_x, 0.0);
-          efl_gfx_entity_visible_set(box, EINA_TRUE);
-
-          efl_event_callback_add(label, EFL_EVENT_POINTER_DOWN, eflTableCellClickCallback, ih);
-          efl_event_callback_add(label, EFL_EVENT_POINTER_MOVE, eflTableCellsPointerMove, ih);
-          efl_event_callback_add(label, EFL_EVENT_POINTER_UP, eflTableCellsPointerUp, ih);
-          if (ih->data->show_dragdrop)
-          {
-            efl_event_callback_add(label, EFL_EVENT_POINTER_MOVE, eflTableRowDragPointerMove, ih);
-            efl_event_callback_add(label, EFL_EVENT_POINTER_UP, eflTableRowDragPointerUp, ih);
-          }
-
-          elm_table_pack(data->table, box, col - 1, lin, 1, 1);
-          data->cell_containers[idx] = box;
-          data->cell_labels[idx] = label;
-          data->cell_images[idx] = image;
-
-          image_name = eflTableGetCellImageName(ih, lin, col);
-          eflTableUpdateCellImage(ih, image, image_name);
-        }
-        else
-        {
-          efl_gfx_hint_size_min_set(label, EINA_SIZE2D(col_width, data->row_height));
-          efl_gfx_hint_weight_set(label, weight_x, 0.0);
-
-          efl_event_callback_add(label, EFL_EVENT_POINTER_DOWN, eflTableCellClickCallback, ih);
-          efl_event_callback_add(label, EFL_EVENT_POINTER_MOVE, eflTableCellsPointerMove, ih);
-          efl_event_callback_add(label, EFL_EVENT_POINTER_UP, eflTableCellsPointerUp, ih);
-          if (ih->data->show_dragdrop)
-          {
-            efl_event_callback_add(label, EFL_EVENT_POINTER_MOVE, eflTableRowDragPointerMove, ih);
-            efl_event_callback_add(label, EFL_EVENT_POINTER_UP, eflTableRowDragPointerUp, ih);
-          }
-
-          elm_table_pack(data->table, label, col - 1, lin, 1, 1);
-          data->cell_labels[idx] = label;
-        }
-      }
-    }
-  }
-
-  {
-    int need_dummy = !ih->data->stretch_last || eflTableColHasExplicitWidth(ih, num_col);
-    if (need_dummy)
-    {
-      Evas_Object* dummy;
-      unsigned char bg_r, bg_g, bg_b;
-
-      dummy = efl_add(EFL_CANVAS_RECTANGLE_CLASS, evas_object_evas_get(data->table));
-      eflTableGetCellBgColor(ih, 0, num_col + 1, &bg_r, &bg_g, &bg_b);
-      efl_gfx_color_set(dummy, bg_r, bg_g, bg_b, 255);
-      efl_gfx_hint_size_min_set(dummy, EINA_SIZE2D(1, data->header_height));
-      efl_gfx_hint_weight_set(dummy, EVAS_HINT_EXPAND, 0.0);
-      efl_gfx_hint_align_set(dummy, EVAS_HINT_FILL, EVAS_HINT_FILL);
-      efl_gfx_entity_visible_set(dummy, EINA_TRUE);
-      elm_table_pack(data->header_table, dummy, num_col, 0, 1, 1);
-
-      for (lin = 1; lin <= num_lin; lin++)
-      {
-        dummy = efl_add(EFL_CANVAS_RECTANGLE_CLASS, evas_object_evas_get(data->table));
-        eflTableGetCellBgColor(ih, lin, num_col + 1, &bg_r, &bg_g, &bg_b);
-        efl_gfx_color_set(dummy, bg_r, bg_g, bg_b, 255);
-        efl_gfx_hint_size_min_set(dummy, EINA_SIZE2D(1, data->row_height));
-        efl_gfx_hint_weight_set(dummy, EVAS_HINT_EXPAND, 0.0);
-        efl_gfx_hint_align_set(dummy, EVAS_HINT_FILL, EVAS_HINT_FILL);
-        efl_gfx_entity_visible_set(dummy, EINA_TRUE);
-        elm_table_pack(data->table, dummy, num_col, lin, 1, 1);
-      }
-    }
-  }
-}
-
-static void eflTableRebuildCells(Ihandle* ih)
-{
-  IeflTableData* data = IEFL_TABLE_DATA(ih);
-  Evas* evas = (data && data->table) ? evas_object_evas_get(data->table) : NULL;
-
-  if (evas)
-    evas_event_freeze(evas);
-  eflTableBuildCells(ih);
-  if (evas)
-    evas_event_thaw(evas);
-}
-
-/****************************************************************************
- * Virtual Mode
- ****************************************************************************/
-
-static void eflTableScrollJobCallback(void* data)
-{
-  Ihandle* ih = (Ihandle*)data;
-  IeflTableData* table_data;
-
-  if (!ih || !iupObjectCheck(ih))
-    return;
-
-  table_data = IEFL_TABLE_DATA(ih);
-  if (table_data)
-    table_data->scroll_job = NULL;
-
-  eflTableUpdateVisibleRows(ih, 0);
-  eflTableUpdateFocusCell(ih);
-}
-
-static void eflTableSyncHeader(IeflTableData* data)
-{
-  int x, y, w, h;
-  if (!data->header_scroller || !data->scroller)
-    return;
-  elm_scroller_region_get(data->scroller, &x, &y, &w, &h);
-  elm_scroller_region_show(data->header_scroller, x, 0, w, data->header_height);
-}
-
-static void eflTableSyncColumns(Ihandle* ih)
-{
-  IeflTableData* data = IEFL_TABLE_DATA(ih);
-  int num_col = ih->data->num_col;
-  int col;
-
-  if (!data || !data->header_bgs || !data->cell_bgs || data->alloc_num_lin < 1 || data->alloc_num_col != num_col)
-    return;
-
-  for (col = 1; col <= num_col; col++)
-  {
-    int hw, dw;
-    if (col == num_col && ih->data->stretch_last && !eflTableColHasExplicitWidth(ih, col))
-      continue;
-    if (!data->header_bgs[col - 1] || !data->cell_bgs[col - 1])
-      continue;
-    hw = efl_gfx_entity_geometry_get(data->header_bgs[col - 1]).w;
-    dw = efl_gfx_entity_geometry_get(data->cell_bgs[col - 1]).w;
-    if (hw > 0 && dw > 0 && hw != dw)
-      iupdrvTableSetColWidth(ih, col, hw > dw ? hw : dw);
-  }
-
-  eflTableSyncHeader(data);
-}
-
-static void eflTableSyncColumnsJob(void* cb_data)
-{
-  Ihandle* ih = (Ihandle*)cb_data;
-  IeflTableData* data;
-
-  if (!ih || !iupObjectCheck(ih))
-    return;
-  data = IEFL_TABLE_DATA(ih);
-  if (!data)
-    return;
-  data->colsync_job = NULL;
-  eflTableSyncColumns(ih);
-}
-
-static void eflTableColumnsChanged(void* cb_data, const Efl_Event* ev)
-{
-  Ihandle* ih = (Ihandle*)cb_data;
-  IeflTableData* data;
-
-  (void)ev;
-  if (!ih || !iupObjectCheck(ih))
-    return;
-  data = IEFL_TABLE_DATA(ih);
-  if (data && !data->colsync_job)
-    data->colsync_job = ecore_job_add(eflTableSyncColumnsJob, ih);
-}
-
-static void eflTableVirtualScrollCallback(void* cb_data, Evas_Object* obj, void* event_info)
-{
-  Ihandle* ih = (Ihandle*)cb_data;
-  IeflTableData* data;
-
-  (void)obj;
-  (void)event_info;
-
-  if (!ih || !iupObjectCheck(ih))
-    return;
-
-  data = IEFL_TABLE_DATA(ih);
-  if (!data)
-    return;
-
-  if (!data->scroll_job)
-    data->scroll_job = ecore_job_add(eflTableScrollJobCallback, ih);
-
-  eflTableSyncHeader(data);
-  iupTableNotifyScroll(ih);
-}
-
-
-static void eflTableRebuildVirtualCells(Ihandle* ih)
 {
   IeflTableData* data = IEFL_TABLE_DATA(ih);
   Evas_Object* table;
@@ -2460,24 +2096,15 @@ static void eflTableRebuildVirtualCells(Ihandle* ih)
   if (!data || !data->table)
     return;
 
+  eflTableClearCells(ih);
+
   table = data->table;
 
   if (num_col <= 0)
     return;
 
   row_height = data->row_height > 0 ? data->row_height : DEFAULT_ROW_HEIGHT;
-
-  {
-    int screen_width = 0, screen_height = 0;
-    iupdrvGetScreenSize(&screen_width, &screen_height);
-    if (screen_height > 0)
-      visible_rows = screen_height / row_height + 5;
-    else
-      visible_rows = 50;
-  }
-
-  if (visible_rows > num_lin)
-    visible_rows = num_lin;
+  visible_rows = eflTablePoolSize(ih);
 
   if (!data->col_widths)
   {
@@ -2595,9 +2222,17 @@ static void eflTableRebuildVirtualCells(Ihandle* ih)
         elm_table_pack(table, bg, col - 1, table_row, 1, 1);
         data->cell_bgs[idx] = bg;
 
-        text = iupTableGetCellValueCb(ih, lin, col);
+        text = eflTableGetCellText(ih, lin, col);
 
         label = eflTableCreateCellWidget(ih, table, text, 0, lin, col);
+        efl_event_callback_add(label, EFL_EVENT_POINTER_DOWN, eflTableCellClickCallback, ih);
+        efl_event_callback_add(label, EFL_EVENT_POINTER_MOVE, eflTableCellsPointerMove, ih);
+        efl_event_callback_add(label, EFL_EVENT_POINTER_UP, eflTableCellsPointerUp, ih);
+        if (ih->data->show_dragdrop)
+        {
+          efl_event_callback_add(label, EFL_EVENT_POINTER_MOVE, eflTableRowDragPointerMove, ih);
+          efl_event_callback_add(label, EFL_EVENT_POINTER_UP, eflTableRowDragPointerUp, ih);
+        }
 
         if (ih->data->show_image)
         {
@@ -2625,8 +2260,6 @@ static void eflTableRebuildVirtualCells(Ihandle* ih)
           efl_gfx_hint_weight_set(box, weight_x, 0.0);
           efl_gfx_entity_visible_set(box, EINA_TRUE);
 
-          efl_event_callback_add(label, EFL_EVENT_POINTER_DOWN, eflTableCellClickCallback, ih);
-
           elm_table_pack(table, box, col - 1, table_row, 1, 1);
           data->cell_containers[idx] = box;
           data->cell_labels[idx] = label;
@@ -2639,7 +2272,6 @@ static void eflTableRebuildVirtualCells(Ihandle* ih)
         {
           efl_gfx_hint_size_min_set(label, EINA_SIZE2D(col_width, row_height));
           efl_gfx_hint_weight_set(label, weight_x, 0.0);
-          efl_event_callback_add(label, EFL_EVENT_POINTER_DOWN, eflTableCellClickCallback, ih);
           elm_table_pack(table, label, col - 1, table_row, 1, 1);
           data->cell_labels[idx] = label;
         }
@@ -2647,7 +2279,6 @@ static void eflTableRebuildVirtualCells(Ihandle* ih)
     }
   }
 
-  if (num_lin > visible_rows)
   {
     Evas_Coord pad_h = 0, pad_v = 0;
     int spacer_height;
@@ -2680,7 +2311,7 @@ static void eflTableRebuildVirtualCells(Ihandle* ih)
 
       dummy = efl_add(EFL_CANVAS_RECTANGLE_CLASS, evas_object_evas_get(table));
       efl_gfx_color_set(dummy, bg_r, bg_g, bg_b, 255);
-      efl_gfx_hint_size_min_set(dummy, EINA_SIZE2D(1, 1));
+      efl_gfx_hint_size_min_set(dummy, EINA_SIZE2D(1, 0));
       efl_gfx_hint_weight_set(dummy, EVAS_HINT_EXPAND, 0.0);
       efl_gfx_hint_align_set(dummy, EVAS_HINT_FILL, EVAS_HINT_FILL);
       efl_gfx_entity_visible_set(dummy, EINA_TRUE);
@@ -2699,22 +2330,139 @@ static void eflTableRebuildVirtualCells(Ihandle* ih)
         elm_table_pack(table, dummy, num_col, table_row, 1, 1);
       }
 
-      if (num_lin > visible_rows)
-      {
-        dummy = efl_add(EFL_CANVAS_RECTANGLE_CLASS, evas_object_evas_get(table));
-        efl_gfx_color_set(dummy, bg_r, bg_g, bg_b, 255);
-        efl_gfx_hint_size_min_set(dummy, EINA_SIZE2D(1, 1));
-        efl_gfx_hint_weight_set(dummy, EVAS_HINT_EXPAND, 0.0);
-        efl_gfx_hint_align_set(dummy, EVAS_HINT_FILL, EVAS_HINT_FILL);
-        efl_gfx_entity_visible_set(dummy, EINA_TRUE);
-        elm_table_pack(table, dummy, num_col, visible_rows + 2, 1, 1);
-      }
+      dummy = efl_add(EFL_CANVAS_RECTANGLE_CLASS, evas_object_evas_get(table));
+      efl_gfx_color_set(dummy, bg_r, bg_g, bg_b, 255);
+      efl_gfx_hint_size_min_set(dummy, EINA_SIZE2D(1, 0));
+      efl_gfx_hint_weight_set(dummy, EVAS_HINT_EXPAND, 0.0);
+      efl_gfx_hint_align_set(dummy, EVAS_HINT_FILL, EVAS_HINT_FILL);
+      efl_gfx_entity_visible_set(dummy, EINA_TRUE);
+      elm_table_pack(table, dummy, num_col, visible_rows + 2, 1, 1);
     }
   }
 
   data->first_visible_row = 1;
   data->visible_row_count = visible_rows;
 }
+
+static void eflTableRebuildCells(Ihandle* ih)
+{
+  IeflTableData* data = IEFL_TABLE_DATA(ih);
+  Evas* evas = (data && data->table) ? evas_object_evas_get(data->table) : NULL;
+
+  if (evas)
+    evas_event_freeze(evas);
+  eflTableBuildCells(ih);
+  if (evas)
+  {
+    evas_smart_objects_calculate(evas);
+    eflTableUpdateVisibleRows(ih, 1);
+    evas_event_thaw(evas);
+  }
+}
+
+/****************************************************************************
+ * Row Pool
+ ****************************************************************************/
+
+static void eflTableScrollJobCallback(void* data)
+{
+  Ihandle* ih = (Ihandle*)data;
+  IeflTableData* table_data;
+
+  if (!ih || !iupObjectCheck(ih))
+    return;
+
+  table_data = IEFL_TABLE_DATA(ih);
+  if (table_data)
+    table_data->scroll_job = NULL;
+
+  eflTableUpdateVisibleRows(ih, 0);
+  eflTableUpdateFocusCell(ih);
+}
+
+static void eflTableSyncHeader(IeflTableData* data)
+{
+  int x, y, w, h;
+  if (!data->header_scroller || !data->scroller)
+    return;
+  elm_scroller_region_get(data->scroller, &x, &y, &w, &h);
+  elm_scroller_region_show(data->header_scroller, x, 0, w, data->header_height);
+}
+
+static void eflTableSyncColumns(Ihandle* ih)
+{
+  IeflTableData* data = IEFL_TABLE_DATA(ih);
+  int num_col = ih->data->num_col;
+  int col;
+
+  if (!data || !data->header_bgs || !data->cell_bgs || data->alloc_num_lin < 1 || data->alloc_num_col != num_col)
+    return;
+
+  for (col = 1; col <= num_col; col++)
+  {
+    int hw, dw;
+    if (col == num_col && ih->data->stretch_last && !eflTableColHasExplicitWidth(ih, col))
+      continue;
+    if (!data->header_bgs[col - 1] || !data->cell_bgs[col - 1])
+      continue;
+    hw = efl_gfx_entity_geometry_get(data->header_bgs[col - 1]).w;
+    dw = efl_gfx_entity_geometry_get(data->cell_bgs[col - 1]).w;
+    if (hw > 0 && dw > 0 && hw != dw)
+      iupdrvTableSetColWidth(ih, col, hw > dw ? hw : dw);
+  }
+
+  eflTableSyncHeader(data);
+}
+
+static void eflTableSyncColumnsJob(void* cb_data)
+{
+  Ihandle* ih = (Ihandle*)cb_data;
+  IeflTableData* data;
+
+  if (!ih || !iupObjectCheck(ih))
+    return;
+  data = IEFL_TABLE_DATA(ih);
+  if (!data)
+    return;
+  data->colsync_job = NULL;
+  eflTableSyncColumns(ih);
+}
+
+static void eflTableColumnsChanged(void* cb_data, const Efl_Event* ev)
+{
+  Ihandle* ih = (Ihandle*)cb_data;
+  IeflTableData* data;
+
+  (void)ev;
+  if (!ih || !iupObjectCheck(ih))
+    return;
+  data = IEFL_TABLE_DATA(ih);
+  if (data && !data->colsync_job)
+    data->colsync_job = ecore_job_add(eflTableSyncColumnsJob, ih);
+}
+
+static void eflTableScrollCallback(void* cb_data, Evas_Object* obj, void* event_info)
+{
+  Ihandle* ih = (Ihandle*)cb_data;
+  IeflTableData* data;
+
+  (void)obj;
+  (void)event_info;
+
+  if (!ih || !iupObjectCheck(ih))
+    return;
+
+  data = IEFL_TABLE_DATA(ih);
+  if (!data)
+    return;
+
+  if (!data->scroll_job)
+    data->scroll_job = ecore_job_add(eflTableScrollJobCallback, ih);
+
+  eflTableSyncHeader(data);
+  iupTableNotifyScroll(ih);
+}
+
 
 static void eflTableUpdateVisibleRows(Ihandle* ih, int force)
 {
@@ -2726,8 +2474,9 @@ static void eflTableUpdateVisibleRows(Ihandle* ih, int force)
   int row_height;
   int row_pad;
   int scroll_y = 0;
+  int has_dummy;
 
-  if (!data || !data->is_virtual)
+  if (!data)
     return;
 
   if (num_col <= 0 || num_lin <= 0)
@@ -2764,6 +2513,9 @@ static void eflTableUpdateVisibleRows(Ihandle* ih, int force)
   if (!force && first_data_row == data->first_visible_row)
     return;
 
+  if (data->editing_lin > 0 && first_data_row != data->first_visible_row)
+    eflTableEndCellEdit(ih, 1);
+
   if (data->top_spacer)
   {
     int top_height = (first_data_row - 1) * (row_height + row_pad);
@@ -2777,6 +2529,9 @@ static void eflTableUpdateVisibleRows(Ihandle* ih, int force)
     efl_gfx_hint_size_min_set(data->bottom_spacer, EINA_SIZE2D(1, bottom_height));
   }
 
+  data->first_visible_row = first_data_row;
+  has_dummy = !ih->data->stretch_last || eflTableColHasExplicitWidth(ih, num_col);
+
   for (pool_row = 1; pool_row <= data->alloc_num_lin; pool_row++)
   {
     int data_row = first_data_row + pool_row - 1;
@@ -2787,25 +2542,12 @@ static void eflTableUpdateVisibleRows(Ihandle* ih, int force)
     {
       int idx = (pool_row - 1) * num_col + (col - 1);
       Evas_Object* entry = data->cell_labels[idx];
-      Evas_Object* bg = data->cell_bgs[idx];
-      char* text = NULL;
-      unsigned char bg_r, bg_g, bg_b;
 
       if (!entry)
         continue;
 
-      text = iupTableGetCellValueCb(ih, data_row, col);
-
-      eflTableApplyCellText(ih, entry, data_row, col, text, 0);
-
-      if (bg)
-      {
-        eflTableGetCellBgColor(ih, data_row, col, &bg_r, &bg_g, &bg_b);
-        if (eflTableRowSelected(ih, data_row))
-          efl_gfx_color_set(bg, data->sel_r, data->sel_g, data->sel_b, 200);
-        else
-          efl_gfx_color_set(bg, bg_r, bg_g, bg_b, 255);
-      }
+      eflTableApplyCellText(ih, entry, data_row, col, eflTableGetCellText(ih, data_row, col), 0);
+      eflTableSetCellBgColor(ih, data_row, col);
 
       if (ih->data->show_image && data->cell_images)
       {
@@ -2814,9 +2556,18 @@ static void eflTableUpdateVisibleRows(Ihandle* ih, int force)
         eflTableUpdateCellImage(ih, image_widget, image_name);
       }
     }
-  }
 
-  data->first_visible_row = first_data_row;
+    if (has_dummy)
+    {
+      Evas_Object* dummy = elm_table_child_get(data->table, num_col, pool_row + 1);
+      if (dummy)
+      {
+        unsigned char r, g, b;
+        eflTableGetCellBgColor(ih, data_row, num_col + 1, &r, &g, &b);
+        efl_gfx_color_set(dummy, r, g, b, 255);
+      }
+    }
+  }
 }
 
 /****************************************************************************
@@ -2941,17 +2692,13 @@ IUP_SDK_API void iupdrvTableSetNumLin(Ihandle* ih, int num_lin)
       data->focus_cell_lin = 0;
   }
 
-  if (!ih->handle || num_lin == old_num_lin)
+  if (!ih->handle || num_lin == old_num_lin || !data)
     return;
 
-  if (data && data->is_virtual)
-  {
-    eflTableUpdateVisibleRows(ih, 1);
-  }
-  else
-  {
+  if (eflTablePoolSize(ih) != data->alloc_num_lin)
     eflTableRebuildCells(ih);
-  }
+  else
+    eflTableUpdateVisibleRows(ih, 1);
 }
 
 static void eflTableRefreshStructure(Ihandle* ih)
@@ -2959,10 +2706,7 @@ static void eflTableRefreshStructure(Ihandle* ih)
   IeflTableData* data = IEFL_TABLE_DATA(ih);
   if (!data || !ih->handle)
     return;
-  if (data->is_virtual)
-    eflTableUpdateVisibleRows(ih, 1);
-  else
-    eflTableRefreshCells(ih);
+  eflTableUpdateVisibleRows(ih, 1);
   eflTableRefreshHeaders(ih);
 }
 
@@ -3087,11 +2831,10 @@ IUP_SDK_API void iupdrvTableSetCellImage(Ihandle* ih, int lin, int col, const ch
 
   iupAttribSetStrId2(ih, "_IUPEFL_CELLIMAGE", lin, col, image);
 
-  if (data && data->cell_images)
+  if (data && data->cell_images && eflTablePoolRow(data, lin) >= 1)
   {
-    idx = (lin - 1) * num_col + (col - 1);
-    if (idx < data->alloc_num_lin * data->alloc_num_col)
-      eflTableUpdateCellImage(ih, data->cell_images[idx], image);
+    idx = (eflTablePoolRow(data, lin) - 1) * num_col + (col - 1);
+    eflTableUpdateCellImage(ih, data->cell_images[idx], image);
   }
 }
 
@@ -3173,7 +2916,7 @@ IUP_SDK_API void iupdrvTableSetColWidth(Ihandle* ih, int col, int width)
       efl_gfx_hint_size_min_set(data->header_bgs[col - 1], EINA_SIZE2D(width, data->header_height));
 
     {
-      int max_lin = data->is_virtual ? data->alloc_num_lin : ih->data->num_lin;
+      int max_lin = data->alloc_num_lin;
       for (lin = 1; lin <= max_lin; lin++)
       {
         int idx = (lin - 1) * ih->data->num_col + (col - 1);
@@ -3219,7 +2962,7 @@ IUP_SDK_API void iupdrvTableSetFocusCell(Ihandle* ih, int lin, int col)
     data->anchor_row = lin;
   }
 
-  max_lin = data->is_virtual ? data->alloc_num_lin : ih->data->num_lin;
+  max_lin = data->alloc_num_lin;
 
   if (data->cell_bgs)
   {
@@ -3232,7 +2975,7 @@ IUP_SDK_API void iupdrvTableSetFocusCell(Ihandle* ih, int lin, int col)
         Evas_Object* cell_bg = data->cell_bgs[idx];
         if (cell_bg)
         {
-          int actual_row = data->is_virtual ? (data->first_visible_row - 1 + row) : row;
+          int actual_row = data->first_visible_row - 1 + row;
           if (eflTableRowSelected(ih, actual_row + 1))
             efl_gfx_color_set(cell_bg, data->sel_r, data->sel_g, data->sel_b, 200);
           else
@@ -3327,38 +3070,18 @@ static Evas_Object* eflTableCellBg(IeflTableData* data, int num_col, int lin, in
 
 static int eflTableRowStep(Ihandle* ih, IeflTableData* data, int* ref_lin, int* ref_top)
 {
-  int num_col = ih->data->num_col;
-  int first = data->is_virtual ? data->first_visible_row : 1;
-  Evas_Object* a = eflTableCellBg(data, num_col, first, 1);
-  Evas_Object* b = eflTableCellBg(data, num_col, first + 1, 1);
+  Evas_Coord pad_h = 0, pad_v = 0;
   Eina_Rect tg = efl_gfx_entity_geometry_get(data->table);
-  Eina_Rect ga;
 
-  if (!a)
+  if (!eflTableCellBg(data, ih->data->num_col, data->first_visible_row, 1))
     return 0;
 
-  if (data->is_virtual)
-  {
-    Evas_Coord pad_h = 0, pad_v = 0;
-    elm_table_padding_get(data->table, &pad_h, &pad_v);
-    *ref_lin = 1;
-    *ref_top = pad_v;
-    if (data->top_spacer)
-      *ref_top += efl_gfx_entity_geometry_get(data->top_spacer).y - tg.y;
-    return (data->row_height > 0 ? data->row_height : DEFAULT_ROW_HEIGHT) + pad_v;
-  }
-
-  ga = efl_gfx_entity_geometry_get(a);
-  *ref_lin = first;
-  *ref_top = ga.y - tg.y;
-
-  if (b)
-  {
-    Eina_Rect gb = efl_gfx_entity_geometry_get(b);
-    if (gb.y > ga.y)
-      return gb.y - ga.y;
-  }
-  return ga.h;
+  elm_table_padding_get(data->table, &pad_h, &pad_v);
+  *ref_lin = 1;
+  *ref_top = pad_v;
+  if (data->top_spacer)
+    *ref_top += efl_gfx_entity_geometry_get(data->top_spacer).y - tg.y;
+  return (data->row_height > 0 ? data->row_height : DEFAULT_ROW_HEIGHT) + pad_v;
 }
 
 static int eflTablePageStep(Ihandle* ih, IeflTableData* data)
@@ -3377,8 +3100,7 @@ static int eflTablePageStep(Ihandle* ih, IeflTableData* data)
 static int eflTableColLeft(Ihandle* ih, IeflTableData* data, int col, int* width)
 {
   int num_col = ih->data->num_col;
-  int first = data->is_virtual ? data->first_visible_row : 1;
-  Evas_Object* bg = eflTableCellBg(data, num_col, first, col);
+  Evas_Object* bg = eflTableCellBg(data, num_col, data->first_visible_row, col);
   Eina_Rect tg = efl_gfx_entity_geometry_get(data->table);
   Eina_Rect g;
 
@@ -3592,28 +3314,7 @@ IUP_SDK_API void iupdrvTableSetOrigin(Ihandle* ih, int lin, int col)
 
 IUP_SDK_API void iupdrvTableRedraw(Ihandle* ih)
 {
-  IeflTableData* data = IEFL_TABLE_DATA(ih);
-  int lin, col;
-  int num_col = ih->data->num_col;
-  int num_lin = ih->data->num_lin;
-
-  if (!data)
-    return;
-
-  if (data->is_virtual)
-  {
-    eflTableUpdateVisibleRows(ih, 1);
-    return;
-  }
-
-  if (!data->cell_labels)
-    return;
-
-  for (lin = 1; lin <= num_lin; lin++)
-  {
-    for (col = 1; col <= num_col; col++)
-      eflTableUpdateCellLabel(ih, lin, col);
-  }
+  eflTableUpdateVisibleRows(ih, 1);
 }
 
 IUP_SDK_API void iupdrvTableUpdateCellStyle(Ihandle* ih, int lin, int col)
@@ -3922,7 +3623,6 @@ static int eflTableMapMethod(Ihandle* ih)
   Evas_Object* scroller;
   Evas_Object* table;
   IeflTableData* data;
-  int is_virtual;
 
   parent = iupeflGetParentWidget(ih);
   if (!parent)
@@ -3941,8 +3641,7 @@ static int eflTableMapMethod(Ihandle* ih)
   data->sort_column = 0;
   data->sort_ascending = 1;
 
-  is_virtual = iupAttribGetBoolean(ih, "VIRTUALMODE");
-  data->is_virtual = is_virtual;
+  data->is_virtual = iupAttribGetBoolean(ih, "VIRTUALMODE");
 
   {
     char* hlcolor = IupGetGlobal("TXTHLCOLOR");
@@ -3956,166 +3655,87 @@ static int eflTableMapMethod(Ihandle* ih)
     }
   }
 
-  if (is_virtual)
+  /*
+   * Layout: scroller -> table -> [top_spacer, header, visible_cells, bottom_spacer]
+   */
+  if (!eflTableCreateBox(data, parent))
   {
-    /*
-     * Layout: scroller -> table -> [top_spacer, header, visible_cells, bottom_spacer]
-     */
-    if (!eflTableCreateBox(data, parent))
-    {
-      free(data);
-      ih->data->native_data = NULL;
-      return IUP_ERROR;
-    }
+    free(data);
+    ih->data->native_data = NULL;
+    return IUP_ERROR;
+  }
 
-    scroller = elm_scroller_add(data->box);
-    if (!scroller)
-    {
-      efl_del(data->box);
-      free(data);
-      ih->data->native_data = NULL;
-      return IUP_ERROR;
-    }
+  scroller = elm_scroller_add(data->box);
+  if (!scroller)
+  {
+    efl_del(data->box);
+    free(data);
+    ih->data->native_data = NULL;
+    return IUP_ERROR;
+  }
 
-    elm_scroller_policy_set(scroller, ELM_SCROLLER_POLICY_AUTO, ELM_SCROLLER_POLICY_AUTO);
-    efl_gfx_hint_weight_set(scroller, EVAS_HINT_EXPAND, EVAS_HINT_EXPAND);
-    efl_gfx_hint_align_set(scroller, EVAS_HINT_FILL, EVAS_HINT_FILL);
+  elm_scroller_policy_set(scroller, ELM_SCROLLER_POLICY_AUTO, ELM_SCROLLER_POLICY_AUTO);
+  efl_gfx_hint_weight_set(scroller, EVAS_HINT_EXPAND, EVAS_HINT_EXPAND);
+  efl_gfx_hint_align_set(scroller, EVAS_HINT_FILL, EVAS_HINT_FILL);
 
-    elm_object_focus_allow_set(scroller, EINA_TRUE);
-    iupeflKeySetTarget(scroller, ih);
-    efl_event_callback_add(scroller, EFL_EVENT_KEY_DOWN, iupeflKeyDownEvent, ih);
-    efl_event_callback_add(scroller, EFL_EVENT_KEY_DOWN, eflTableKeyDownCallback, ih);
-    efl_event_callback_add(scroller, EFL_GFX_ENTITY_EVENT_SIZE_CHANGED, eflTableResizeCallback, ih);
-    evas_object_smart_callback_add(scroller, "focused", eflTableFocusInCallback, ih);
-    evas_object_smart_callback_add(scroller, "unfocused", eflTableFocusOutCallback, ih);
-    evas_object_smart_callback_add(scroller, "scroll", eflTableVirtualScrollCallback, ih);
+  elm_object_focus_allow_set(scroller, EINA_TRUE);
+  iupeflKeySetTarget(scroller, ih);
+  efl_event_callback_add(scroller, EFL_EVENT_KEY_DOWN, iupeflKeyDownEvent, ih);
+  efl_event_callback_add(scroller, EFL_EVENT_KEY_DOWN, eflTableKeyDownCallback, ih);
+  efl_event_callback_add(scroller, EFL_GFX_ENTITY_EVENT_SIZE_CHANGED, eflTableResizeCallback, ih);
+  evas_object_smart_callback_add(scroller, "focused", eflTableFocusInCallback, ih);
+  evas_object_smart_callback_add(scroller, "unfocused", eflTableFocusOutCallback, ih);
+  evas_object_smart_callback_add(scroller, "scroll", eflTableScrollCallback, ih);
 
-    data->scroller = scroller;
+  data->scroller = scroller;
 
-    table = elm_table_add(scroller);
-    if (!table)
-    {
-      efl_del(data->box);
-      free(data);
-      ih->data->native_data = NULL;
-      return IUP_ERROR;
-    }
+  table = elm_table_add(scroller);
+  if (!table)
+  {
+    efl_del(data->box);
+    free(data);
+    ih->data->native_data = NULL;
+    return IUP_ERROR;
+  }
 
-    elm_table_homogeneous_set(table, EINA_FALSE);
+  elm_table_homogeneous_set(table, EINA_FALSE);
 
-    if (iupAttribGetBoolean(ih, "SHOWGRID"))
-    {
-      elm_table_padding_set(table, 1, 1);
-      elm_table_padding_set(data->header_table, 1, 0);
-    }
-    else
-      elm_table_padding_set(table, 0, 0);
-
-    efl_gfx_hint_weight_set(table, EVAS_HINT_EXPAND, 0.0);
-    efl_gfx_hint_align_set(table, EVAS_HINT_FILL, 0.0);
-    efl_gfx_entity_visible_set(table, EINA_TRUE);
-
-    data->table = table;
-    elm_object_tree_focus_allow_set(table, EINA_FALSE);
-
-    elm_object_content_set(scroller, table);
-
-    data->focus_cell_lin = 0;
-    data->focus_cell_col = 0;
-
-    elm_box_pack_end(data->box, scroller);
-    efl_event_callback_add(table, EFL_GFX_ENTITY_EVENT_SIZE_CHANGED, eflTableColumnsChanged, ih);
-    efl_event_callback_add(data->header_table, EFL_GFX_ENTITY_EVENT_SIZE_CHANGED, eflTableColumnsChanged, ih);
-    ih->handle = (void*)data->box;
-    iupAttribSet(ih, "_IUPEFL_ENTRY", (char*)scroller);
-
-    iupeflAddToParent(ih);
-    efl_gfx_entity_visible_set(scroller, EINA_TRUE);
-    efl_gfx_entity_visible_set(data->box, EINA_TRUE);
-
-    data->first_visible_row = 1;
-    data->visible_row_count = 0;
-    data->top_spacer = NULL;
-    data->bottom_spacer = NULL;
-
-    eflTableRebuildVirtualCells(ih);
+  if (iupAttribGetBoolean(ih, "SHOWGRID"))
+  {
+    elm_table_padding_set(table, 1, 1);
+    elm_table_padding_set(data->header_table, 1, 0);
   }
   else
-  {
-    if (!eflTableCreateBox(data, parent))
-    {
-      free(data);
-      ih->data->native_data = NULL;
-      return IUP_ERROR;
-    }
+    elm_table_padding_set(table, 0, 0);
 
-    scroller = elm_scroller_add(data->box);
-    if (!scroller)
-    {
-      efl_del(data->box);
-      free(data);
-      ih->data->native_data = NULL;
-      return IUP_ERROR;
-    }
+  efl_gfx_hint_weight_set(table, EVAS_HINT_EXPAND, 0.0);
+  efl_gfx_hint_align_set(table, EVAS_HINT_FILL, 0.0);
+  efl_gfx_entity_visible_set(table, EINA_TRUE);
 
-    elm_scroller_policy_set(scroller, ELM_SCROLLER_POLICY_AUTO, ELM_SCROLLER_POLICY_AUTO);
-    efl_gfx_hint_weight_set(scroller, EVAS_HINT_EXPAND, EVAS_HINT_EXPAND);
-    efl_gfx_hint_align_set(scroller, EVAS_HINT_FILL, EVAS_HINT_FILL);
+  data->table = table;
+  elm_object_tree_focus_allow_set(table, EINA_FALSE);
 
-    elm_object_focus_allow_set(scroller, EINA_TRUE);
-    iupeflKeySetTarget(scroller, ih);
-    efl_event_callback_add(scroller, EFL_EVENT_KEY_DOWN, iupeflKeyDownEvent, ih);
-    efl_event_callback_add(scroller, EFL_EVENT_KEY_DOWN, eflTableKeyDownCallback, ih);
-    efl_event_callback_add(scroller, EFL_GFX_ENTITY_EVENT_SIZE_CHANGED, eflTableResizeCallback, ih);
-    evas_object_smart_callback_add(scroller, "focused", eflTableFocusInCallback, ih);
-    evas_object_smart_callback_add(scroller, "unfocused", eflTableFocusOutCallback, ih);
-    evas_object_smart_callback_add(scroller, "scroll", eflTableVirtualScrollCallback, ih);
+  elm_object_content_set(scroller, table);
 
-    data->scroller = scroller;
+  data->focus_cell_lin = 0;
+  data->focus_cell_col = 0;
 
-    table = elm_table_add(scroller);
-    if (!table)
-    {
-      efl_del(data->box);
-      free(data);
-      ih->data->native_data = NULL;
-      return IUP_ERROR;
-    }
+  elm_box_pack_end(data->box, scroller);
+  efl_event_callback_add(table, EFL_GFX_ENTITY_EVENT_SIZE_CHANGED, eflTableColumnsChanged, ih);
+  efl_event_callback_add(data->header_table, EFL_GFX_ENTITY_EVENT_SIZE_CHANGED, eflTableColumnsChanged, ih);
+  ih->handle = (void*)data->box;
+  iupAttribSet(ih, "_IUPEFL_ENTRY", (char*)scroller);
 
-    elm_table_homogeneous_set(table, EINA_FALSE);
+  iupeflAddToParent(ih);
+  efl_gfx_entity_visible_set(scroller, EINA_TRUE);
+  efl_gfx_entity_visible_set(data->box, EINA_TRUE);
 
-    if (iupAttribGetBoolean(ih, "SHOWGRID"))
-    {
-      elm_table_padding_set(table, 1, 1);
-      elm_table_padding_set(data->header_table, 1, 0);
-    }
-    else
-      elm_table_padding_set(table, 0, 0);
+  data->first_visible_row = 1;
+  data->visible_row_count = 0;
+  data->top_spacer = NULL;
+  data->bottom_spacer = NULL;
 
-    efl_gfx_hint_weight_set(table, EVAS_HINT_EXPAND, 0.0);
-    efl_gfx_hint_align_set(table, EVAS_HINT_FILL, 0.0);
-    efl_gfx_entity_visible_set(table, EINA_TRUE);
-
-    data->table = table;
-    elm_object_tree_focus_allow_set(table, EINA_FALSE);
-
-    elm_object_content_set(scroller, table);
-
-    data->focus_cell_lin = 0;
-    data->focus_cell_col = 0;
-
-    elm_box_pack_end(data->box, scroller);
-    efl_event_callback_add(table, EFL_GFX_ENTITY_EVENT_SIZE_CHANGED, eflTableColumnsChanged, ih);
-    efl_event_callback_add(data->header_table, EFL_GFX_ENTITY_EVENT_SIZE_CHANGED, eflTableColumnsChanged, ih);
-    ih->handle = (void*)data->box;
-    iupAttribSet(ih, "_IUPEFL_ENTRY", (char*)scroller);
-
-    iupeflAddToParent(ih);
-    efl_gfx_entity_visible_set(scroller, EINA_TRUE);
-    efl_gfx_entity_visible_set(data->box, EINA_TRUE);
-
-    eflTableRebuildCells(ih);
-  }
+  eflTableRebuildCells(ih);
 
   {
     char* focuscell = iupAttribGet(ih, "FOCUSCELL");
@@ -4206,7 +3826,7 @@ static void eflTableUnMapMethod(Ihandle* ih)
       efl_event_callback_del(data->scroller, EFL_GFX_ENTITY_EVENT_SIZE_CHANGED, eflTableResizeCallback, ih);
       evas_object_smart_callback_del(data->scroller, "focused", eflTableFocusInCallback);
       evas_object_smart_callback_del(data->scroller, "unfocused", eflTableFocusOutCallback);
-      evas_object_smart_callback_del(data->scroller, "scroll", eflTableVirtualScrollCallback);
+      evas_object_smart_callback_del(data->scroller, "scroll", eflTableScrollCallback);
       iupAttribSet(ih, "_IUPEFL_ENTRY", NULL);
       efl_del(data->box);
       data->box = NULL;
