@@ -476,62 +476,6 @@ static char* eflTableGetHeaderText(Ihandle* ih, int col)
   return title;
 }
 
-static void eflTableSwapRows(Ihandle* ih, int lin1, int lin2)
-{
-  int col;
-  int num_col = ih->data->num_col;
-
-  for (col = 1; col <= num_col; col++)
-  {
-    char name1[50];
-    char name2[50];
-    char* val1;
-    char* val2;
-    char* temp;
-
-    snprintf(name1, sizeof(name1), "CELLVALUE%d:%d", lin1, col);
-    snprintf(name2, sizeof(name2), "CELLVALUE%d:%d", lin2, col);
-    val1 = iupAttribGet(ih, name1);
-    val2 = iupAttribGet(ih, name2);
-
-    temp = val1 ? iupStrDup(val1) : NULL;
-
-    if (val2)
-      iupAttribSetStr(ih, name1, val2);
-    else
-      iupAttribSet(ih, name1, NULL);
-
-    if (temp)
-    {
-      iupAttribSetStr(ih, name2, temp);
-      free(temp);
-    }
-    else
-      iupAttribSet(ih, name2, NULL);
-
-    if (ih->data->show_image)
-    {
-      val1 = iupAttribGetId2(ih, "_IUPEFL_CELLIMAGE", lin1, col);
-      val2 = iupAttribGetId2(ih, "_IUPEFL_CELLIMAGE", lin2, col);
-
-      temp = val1 ? iupStrDup(val1) : NULL;
-
-      if (val2)
-        iupAttribSetStrId2(ih, "_IUPEFL_CELLIMAGE", lin1, col, val2);
-      else
-        iupAttribSetId2(ih, "_IUPEFL_CELLIMAGE", lin1, col, NULL);
-
-      if (temp)
-      {
-        iupAttribSetStrId2(ih, "_IUPEFL_CELLIMAGE", lin2, col, temp);
-        free(temp);
-      }
-      else
-        iupAttribSetId2(ih, "_IUPEFL_CELLIMAGE", lin2, col, NULL);
-    }
-  }
-}
-
 static void eflTableApplyCellText(Ihandle* ih, Evas_Object* txt, int lin, int col, const char* text, int is_header)
 {
   int align = eflTableGetColumnAlignment(ih, col);
@@ -615,45 +559,81 @@ static void eflTableUpdateCellLabel(Ihandle* ih, int lin, int col)
   }
 }
 
+static void eflTablePermuteRows(Ihandle* ih, const int* order)
+{
+  int num_lin = ih->data->num_lin;
+  char** old = (char**)malloc(num_lin * sizeof(char*));
+  int lin, col;
+
+  for (col = 1; col <= ih->data->num_col; col++)
+  {
+    for (lin = 1; lin <= num_lin; lin++)
+      old[lin - 1] = iupStrDup(iupAttribGetId2(ih, "CELLVALUE", lin, col));
+    for (lin = 1; lin <= num_lin; lin++)
+    {
+      iupAttribSetStrId2(ih, "CELLVALUE", lin, col, old[order[lin - 1] - 1]);
+      free(old[order[lin - 1] - 1]);
+      old[order[lin - 1] - 1] = NULL;
+    }
+
+    if (ih->data->show_image)
+    {
+      for (lin = 1; lin <= num_lin; lin++)
+        old[lin - 1] = iupStrDup(iupAttribGetId2(ih, "_IUPEFL_CELLIMAGE", lin, col));
+      for (lin = 1; lin <= num_lin; lin++)
+      {
+        iupAttribSetStrId2(ih, "_IUPEFL_CELLIMAGE", lin, col, old[order[lin - 1] - 1]);
+        free(old[order[lin - 1] - 1]);
+        old[order[lin - 1] - 1] = NULL;
+      }
+    }
+  }
+
+  free(old);
+}
+
 static void eflTableSortRows(Ihandle* ih, int col, int ascending)
 {
   IeflTableData* data = IEFL_TABLE_DATA(ih);
   int num_lin = ih->data->num_lin;
   int i, j;
-  int swapped;
+  char** values;
   int* order;
   int* new_pos;
 
   if (num_lin <= 1)
     return;
 
+  values = (char**)malloc(num_lin * sizeof(char*));
   order = (int*)malloc(num_lin * sizeof(int));
   new_pos = (int*)malloc((num_lin + 1) * sizeof(int));
   for (i = 0; i < num_lin; i++)
-    order[i] = i + 1;
-
-  for (i = 0; i < num_lin - 1; i++)
   {
-    swapped = 0;
-    for (j = 0; j < num_lin - i - 1; j++)
-    {
-      char* val1 = eflTableGetCellText(ih, j + 1, col);
-      char* val2 = eflTableGetCellText(ih, j + 2, col);
-      int cmp = iupStrCompare(val1, val2, 0, 1);
-      int should_swap = ascending ? (cmp > 0) : (cmp < 0);
-
-      if (should_swap)
-      {
-        int temp = order[j];
-        eflTableSwapRows(ih, j + 1, j + 2);
-        order[j] = order[j + 1];
-        order[j + 1] = temp;
-        swapped = 1;
-      }
-    }
-    if (!swapped)
-      break;
+    char* v = eflTableGetCellText(ih, i + 1, col);
+    values[i] = iupStrDup(v ? v : "");
+    order[i] = i + 1;
   }
+
+  for (i = 1; i < num_lin; i++)
+  {
+    int cur = order[i];
+    for (j = i - 1; j >= 0; j--)
+    {
+      int cmp = iupStrCompare(values[order[j] - 1], values[cur - 1], 0, 1);
+      if (!ascending)
+        cmp = -cmp;
+      if (cmp <= 0)
+        break;
+      order[j + 1] = order[j];
+    }
+    order[j + 1] = cur;
+  }
+
+  for (i = 0; i < num_lin; i++)
+    free(values[i]);
+  free(values);
+
+  eflTablePermuteRows(ih, order);
 
   for (i = 0; i < num_lin; i++)
     new_pos[order[i]] = i + 1;
