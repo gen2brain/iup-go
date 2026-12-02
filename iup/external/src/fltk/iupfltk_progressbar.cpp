@@ -86,15 +86,18 @@ static void fltkProgressBarMarqueeTimeout(void* data)
     mq->dir = 1;
   }
 
-  if (iupStrEqualNoCase(iupAttribGetStr(ih, "ORIENTATION"), "VERTICAL"))
+  if (reinterpret_cast<Fl_Widget*>(ih->handle)->visible_r())
   {
-    auto* vp = reinterpret_cast<IupFltkVertProgress*>(ih->handle);
-    vp->value(mq->pos);
-  }
-  else
-  {
-    auto* pbar = reinterpret_cast<Fl_Progress*>(ih->handle);
-    pbar->value(static_cast<float>(mq->pos));
+    if (iupStrEqualNoCase(iupAttribGetStr(ih, "ORIENTATION"), "VERTICAL"))
+    {
+      auto* vp = reinterpret_cast<IupFltkVertProgress*>(ih->handle);
+      vp->value(mq->pos);
+    }
+    else
+    {
+      auto* pbar = reinterpret_cast<Fl_Progress*>(ih->handle);
+      pbar->value(static_cast<float>(mq->pos));
+    }
   }
 
   Fl::repeat_timeout(0.05, fltkProgressBarMarqueeTimeout, data);
