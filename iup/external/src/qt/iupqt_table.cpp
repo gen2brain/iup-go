@@ -552,8 +552,15 @@ protected:
     int gridHint = style()->styleHint(QStyle::SH_Table_GridLineColor, &opt, this);
     QPen gridPen(QColor::fromRgba(static_cast<QRgb>(gridHint)), 1, gridStyle());
 
+    int firstRow = rowAt(0);
+    int lastRow = rowAt(vh - 1);
+    if (firstRow < 0)
+      firstRow = 0;
+    if (lastRow < 0)
+      lastRow = rows - 1;
+
     QPainter painter(viewport());
-    for (int r = 0; r < rows; r++)
+    for (int r = firstRow; r <= lastRow; r++)
     {
       int ry = rowViewportPosition(r), rh = rowHeight(r);
       if (ry + rh <= 0 || ry >= vh)
