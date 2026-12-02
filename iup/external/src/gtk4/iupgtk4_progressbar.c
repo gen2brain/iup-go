@@ -187,6 +187,7 @@ static int gtk4ProgressBarMapMethod(Ihandle* ih)
   {
     gtk_orientable_set_orientation(GTK_ORIENTABLE(ih->handle), GTK_ORIENTATION_VERTICAL);
     gtk_progress_bar_set_inverted(GTK_PROGRESS_BAR(ih->handle), TRUE);
+    iupgtk4CssSetWidgetSubRule(ih->handle, ".vertical > trough", "min-height: 0;");
 
     if (ih->userheight < ih->userwidth)
     {
@@ -198,6 +199,7 @@ static int gtk4ProgressBarMapMethod(Ihandle* ih)
   else
   {
     gtk_orientable_set_orientation(GTK_ORIENTABLE(ih->handle), GTK_ORIENTATION_HORIZONTAL);
+    iupgtk4CssSetWidgetSubRule(ih->handle, ".horizontal > trough", "min-width: 0;");
   }
 
   if (iupAttribGetBoolean(ih, "MARQUEE"))

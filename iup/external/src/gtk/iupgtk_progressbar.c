@@ -308,6 +308,16 @@ static int gtkProgressBarMapMethod(Ihandle* ih)
   else
     ih->data->marquee = 0;
 
+#if GTK_CHECK_VERSION(3, 20, 0)
+  {
+    int vertical = iupStrEqualNoCase(iupAttribGetStr(ih, "ORIENTATION"), "VERTICAL");
+    GtkCssProvider* provider = gtk_css_provider_new();
+    gtk_css_provider_load_from_data(provider, vertical ? "trough { min-height: 1px; }" : "trough { min-width: 1px; }", -1, NULL);
+    gtk_style_context_add_provider(gtk_widget_get_style_context(ih->handle), GTK_STYLE_PROVIDER(provider), GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
+    g_object_unref(provider);
+  }
+#endif
+
   return IUP_NOERROR;
 }
 
