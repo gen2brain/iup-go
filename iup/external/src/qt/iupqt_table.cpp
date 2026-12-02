@@ -326,6 +326,62 @@ static void qtTableSetFullIcon(QTableWidget* table, QTableWidgetItem* item, int 
 
 static void qtTableApplyPending(Ihandle* ih);
 
+static QTableWidget* qtTableGetWidget(Ihandle* ih)
+{
+  return reinterpret_cast<QTableWidget*>(ih->handle);
+}
+
+static int qtTableColWidthAttrib(Ihandle* ih, int col)
+{
+  char name[50];
+  int w = 0;
+  snprintf(name, sizeof(name), "RASTERWIDTH%d", col);
+  char* ws = iupAttribGet(ih, name);
+  if (!ws)
+  {
+    snprintf(name, sizeof(name), "WIDTH%d", col);
+    ws = iupAttribGet(ih, name);
+  }
+  if (ws && iupStrToInt(ws, &w) && w > 0)
+    return w;
+  return 0;
+}
+
+/* a column whose width no longer matches the last fit was sized by the user or by WIDTHn */
+static void qtTableAutoSizeColumns(Ihandle* ih)
+{
+  QTableWidget* table = qtTableGetWidget(ih);
+  if (!table)
+    return;
+
+  QHeaderView* hHeader = table->horizontalHeader();
+  for (int col = 1; col <= ih->data->num_col && col <= table->columnCount(); col++)
+  {
+    QHeaderView::ResizeMode mode = hHeader->sectionResizeMode(col - 1);
+    if (mode == QHeaderView::Stretch || qtTableColWidthAttrib(ih, col) > 0)
+      continue;
+    if (mode == QHeaderView::Interactive && iupAttribGetId(ih, "_IUPQT_COLFIT", col) &&
+        table->columnWidth(col - 1) != iupAttribGetIntId(ih, "_IUPQT_COLFIT", col))
+      continue;
+    table->resizeColumnToContents(col - 1);
+    iupAttribSetIntId(ih, "_IUPQT_COLFIT", col, table->columnWidth(col - 1));
+  }
+}
+
+static void qtTableQueueAutoSize(Ihandle* ih)
+{
+  if (!ih->handle || iupAttribGet(ih, "_IUPQT_AUTOSIZE_PENDING"))
+    return;
+
+  iupAttribSet(ih, "_IUPQT_AUTOSIZE_PENDING", "1");
+  QTimer::singleShot(0, [ih]() {
+    if (!iupObjectCheck(ih))
+      return;
+    iupAttribSet(ih, "_IUPQT_AUTOSIZE_PENDING", nullptr);
+    qtTableAutoSizeColumns(ih);
+  });
+}
+
 class IupQtTableWidget : public QTableWidget
 {
 private:
@@ -430,6 +486,9 @@ public:
 
     if (fillLastRow >= 0 && !modelBlocked)
       Q_EMIT model()->dataChanged(model()->index(firstRow, firstCol), model()->index(fillLastRow, fillLastCol));
+
+    if (fillLastRow >= 0)
+      qtTableQueueAutoSize(ih);
   }
 
   void updateVirtualCells()
@@ -498,6 +557,13 @@ protected:
   {
     QTableWidget::scrollContentsBy(dx, dy);
     updateVirtualCells();
+  }
+
+  void changeEvent(QEvent* event) override
+  {
+    QTableWidget::changeEvent(event);
+    if (event->type() == QEvent::FontChange || event->type() == QEvent::StyleChange)
+      qtTableQueueAutoSize(ih);
   }
 
   void resizeEvent(QResizeEvent* event) override
@@ -952,60 +1018,6 @@ private:
  * Helper Functions
  ****************************************************************************/
 
-static QTableWidget* qtTableGetWidget(Ihandle* ih)
-{
-  return reinterpret_cast<QTableWidget*>(ih->handle);
-}
-
-static int qtTableColWidthAttrib(Ihandle* ih, int col)
-{
-  char name[50];
-  int w = 0;
-  snprintf(name, sizeof(name), "RASTERWIDTH%d", col);
-  char* ws = iupAttribGet(ih, name);
-  if (!ws)
-  {
-    snprintf(name, sizeof(name), "WIDTH%d", col);
-    ws = iupAttribGet(ih, name);
-  }
-  if (ws && iupStrToInt(ws, &w) && w > 0)
-    return w;
-  return 0;
-}
-
-/* a column whose width no longer matches the last fit was sized by the user or by WIDTHn */
-static void qtTableAutoSizeColumns(Ihandle* ih)
-{
-  QTableWidget* table = qtTableGetWidget(ih);
-  if (!table)
-    return;
-
-  QHeaderView* hHeader = table->horizontalHeader();
-  for (int col = 1; col <= ih->data->num_col && col <= table->columnCount(); col++)
-  {
-    if (hHeader->sectionResizeMode(col - 1) != QHeaderView::Interactive || qtTableColWidthAttrib(ih, col) > 0)
-      continue;
-    if (iupAttribGetId(ih, "_IUPQT_COLFIT", col) && table->columnWidth(col - 1) != iupAttribGetIntId(ih, "_IUPQT_COLFIT", col))
-      continue;
-    table->resizeColumnToContents(col - 1);
-    iupAttribSetIntId(ih, "_IUPQT_COLFIT", col, table->columnWidth(col - 1));
-  }
-}
-
-static void qtTableQueueAutoSize(Ihandle* ih)
-{
-  if (!ih->handle || !ih->data->user_resize || iupAttribGet(ih, "_IUPQT_AUTOSIZE_PENDING"))
-    return;
-
-  iupAttribSet(ih, "_IUPQT_AUTOSIZE_PENDING", "1");
-  QTimer::singleShot(0, [ih]() {
-    if (!iupObjectCheck(ih))
-      return;
-    iupAttribSet(ih, "_IUPQT_AUTOSIZE_PENDING", nullptr);
-    qtTableAutoSizeColumns(ih);
-  });
-}
-
 static void qtTableReapplyAllColors(Ihandle* ih)
 {
   QTableWidget* table = qtTableGetWidget(ih);
@@ -1388,7 +1400,7 @@ static int qtTableMapMethod(Ihandle* ih)
     }
     else
     {
-      hHeader->setSectionResizeMode(qt_col, QHeaderView::ResizeToContents);
+      hHeader->setSectionResizeMode(qt_col, QHeaderView::Fixed);
     }
   }
   qtTableQueueAutoSize(ih);
@@ -1582,6 +1594,7 @@ IUP_SDK_API void iupdrvTableDelCol(Ihandle* ih, int pos)
   table->removeColumn(pos - 1);
   ih->data->num_col--;
   qtTableFollowEnd(ih, table, &follow, ih->data->num_lin + 1, 0, pos, -1);
+  qtTableQueueAutoSize(ih);
 }
 
 IUP_SDK_API void iupdrvTableAddLin(Ihandle* ih, int pos)
@@ -1619,6 +1632,7 @@ IUP_SDK_API void iupdrvTableDelLin(Ihandle* ih, int pos)
   table->removeRow(pos - 1);
   ih->data->num_lin--;
   qtTableFollowEnd(ih, table, &follow, pos, -1, ih->data->num_col + 1, 0);
+  qtTableQueueAutoSize(ih);
 }
 
 /****************************************************************************
@@ -2101,6 +2115,7 @@ IUP_SDK_API void iupdrvTableUpdateCellStyle(Ihandle* ih, int lin, int col)
   table->blockSignals(wasBlocked);
 
   table->viewport()->update();
+  qtTableQueueAutoSize(ih);
 }
 
 IUP_SDK_API void iupdrvTableSetShowGrid(Ihandle* ih, int show)
@@ -2189,13 +2204,9 @@ static int qtTableSetUserResizeAttrib(Ihandle* ih, const char* value)
     {
       hHeader->setSectionResizeMode(col, QHeaderView::Stretch);
     }
-    else if (table->columnWidth(col) > 0)
-    {
-      hHeader->setSectionResizeMode(col, QHeaderView::Fixed);
-    }
     else
     {
-      hHeader->setSectionResizeMode(col, QHeaderView::ResizeToContents);
+      hHeader->setSectionResizeMode(col, QHeaderView::Fixed);
     }
   }
   qtTableQueueAutoSize(ih);
