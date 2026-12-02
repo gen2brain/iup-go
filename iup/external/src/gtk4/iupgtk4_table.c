@@ -3118,7 +3118,25 @@ IUP_SDK_API int iupdrvTableGetColWidth(Ihandle* ih, int col)
   {
     int width = gtk_column_view_column_get_fixed_width(column);
     g_object_unref(column);
-    return width;
+    if (width > 0)
+      return width;
+
+    GtkWidget* header = gtk_widget_get_first_child(gtk_data->column_view);
+    GtkWidget* row = header ? gtk_widget_get_first_child(gtk_widget_get_next_sibling(header)) : NULL;
+    GtkWidget* parent = row && gtk_widget_get_first_child(row) ? row : header;
+    GtkWidget* cell = parent ? gtk_widget_get_first_child(parent) : NULL;
+    GtkWidget* next;
+    graphene_rect_t bounds, next_bounds;
+
+    for (int c = 1; cell && c < col; c++)
+      cell = gtk_widget_get_next_sibling(cell);
+    if (!cell || !gtk_widget_compute_bounds(cell, parent, &bounds))
+      return 0;
+
+    next = gtk_widget_get_next_sibling(cell);
+    if (next && gtk_widget_compute_bounds(next, parent, &next_bounds) && next_bounds.origin.x > bounds.origin.x)
+      return (int)(next_bounds.origin.x - bounds.origin.x);
+    return (int)bounds.size.width;
   }
 
   return 0;
