@@ -536,7 +536,10 @@ char* iupTableGetCellBgColor(Ihandle* ih, int lin, int col)
 
 char* iupTableGetCellFgColor(Ihandle* ih, int lin, int col)
 {
-  return iTableGetCellColor(ih, "FGCOLOR", "FGCOLOR_CB", lin, col);
+  char* color = iTableGetCellColor(ih, "FGCOLOR", "FGCOLOR_CB", lin, col);
+  if (!color && lin > 0)
+    color = iupAttribGet(ih, "FGCOLOR");
+  return color;
 }
 
 char* iupTableGetCellImageCb(Ihandle* ih, int lin, int col)
