@@ -77,6 +77,16 @@ static int eflProgressBarSetMaxAttrib(Ihandle* ih, const char* value)
   return 0;
 }
 
+static void eflProgressBarUpdateInfinite(Ihandle* ih, Eo* pbar)
+{
+  efl_ui_progressbar_infinite_mode_set(pbar, ih->data->marquee && efl_gfx_entity_visible_get(pbar));
+}
+
+static void eflProgressBarVisibilityChanged(void* data, const Efl_Event* ev)
+{
+  eflProgressBarUpdateInfinite((Ihandle*)data, ev->object);
+}
+
 static int eflProgressBarSetMarqueeAttrib(Ihandle* ih, const char* value)
 {
   Eo* pbar = iupeflGetWidget(ih);
@@ -84,17 +94,10 @@ static int eflProgressBarSetMarqueeAttrib(Ihandle* ih, const char* value)
   if (!pbar || iupAttribGet(ih, "_IUPEFL_CIRCULAR"))
     return 0;
 
-  if (iupStrBoolean(value))
-  {
-    ih->data->marquee = 1;
-    efl_ui_progressbar_infinite_mode_set(pbar, EINA_TRUE);
-  }
-  else
-  {
-    ih->data->marquee = 0;
-    efl_ui_progressbar_infinite_mode_set(pbar, EINA_FALSE);
+  ih->data->marquee = iupStrBoolean(value);
+  eflProgressBarUpdateInfinite(ih, pbar);
+  if (!ih->data->marquee)
     efl_ui_range_value_set(pbar, ih->data->value);
-  }
 
   return 0;
 }
@@ -153,9 +156,10 @@ static int eflProgressBarMapMethod(Ihandle* ih)
     iupAttribSet(ih, "_IUPEFL_CIRCULAR", "1");
     ih->data->marquee = 1;
     efl_ui_progressbar_show_progress_label_set(pbar, EINA_FALSE);
-    efl_ui_progressbar_infinite_mode_set(pbar, EINA_TRUE);
     iupeflBaseAddCallbacks(ih, pbar);
+    efl_event_callback_add(pbar, EFL_GFX_ENTITY_EVENT_VISIBILITY_CHANGED, eflProgressBarVisibilityChanged, ih);
     iupeflAddToParent(ih);
+    eflProgressBarUpdateInfinite(ih, pbar);
     return IUP_NOERROR;
   }
 
@@ -183,18 +187,14 @@ static int eflProgressBarMapMethod(Ihandle* ih)
 
   efl_ui_progressbar_show_progress_label_set(pbar, EINA_FALSE);
 
-  if (ih->data->marquee)
-  {
-    efl_ui_progressbar_infinite_mode_set(pbar, EINA_TRUE);
-  }
-  else
-  {
+  if (!ih->data->marquee)
     efl_ui_range_value_set(pbar, ih->data->value);
-  }
 
   iupeflBaseAddCallbacks(ih, pbar);
+  efl_event_callback_add(pbar, EFL_GFX_ENTITY_EVENT_VISIBILITY_CHANGED, eflProgressBarVisibilityChanged, ih);
 
   iupeflAddToParent(ih);
+  eflProgressBarUpdateInfinite(ih, pbar);
 
   return IUP_NOERROR;
 }
