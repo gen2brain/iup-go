@@ -102,25 +102,19 @@ static int wasmProgressSetFgColorAttrib(Ihandle* ih, const char* value)
   return 1;
 }
 
-/* keep ORIENTATION in the hash (core setter drops it) so Map can read it */
-static int wasmProgressSetOrientationAttrib(Ihandle* ih, const char* value)
-{
-  if (!ih->handle)
-  {
-    int min_w, min_h;
-    iupdrvProgressBarGetMinSize(ih, &min_w, &min_h);
-    if (iupStrEqualNoCase(value, "VERTICAL"))
-      IupSetfAttribute(ih, "RASTERSIZE", "%dx%d", min_w, 200);
-    else
-      IupSetfAttribute(ih, "RASTERSIZE", "%dx%d", 200, min_h);
-  }
-  return 1;
-}
-
 static int wasmProgressMapMethod(Ihandle* ih)
 {
   int vertical = iupStrEqualNoCase(iupAttribGetStr(ih, "ORIENTATION"), "VERTICAL");
-  int id = iupwasmJsCreateProgress(vertical);
+  int id;
+
+  if (vertical && ih->userheight < ih->userwidth)
+  {
+    int tmp = ih->userheight;
+    ih->userheight = ih->userwidth;
+    ih->userwidth = tmp;
+  }
+
+  id = iupwasmJsCreateProgress(vertical);
   ih->handle = (InativeHandle*)(intptr_t)id;
   iupwasmRegisterHandle(id, ih);
 
@@ -150,7 +144,6 @@ IUP_SDK_API void iupdrvProgressBarInitClass(Iclass* ic)
   ic->UnMap = iupdrvBaseUnMapMethod;
   ic->LayoutUpdate = iupdrvBaseLayoutUpdateMethod;
 
-  iupClassRegisterAttribute(ic, "ORIENTATION", NULL, wasmProgressSetOrientationAttrib, IUPAF_SAMEASSYSTEM, "HORIZONTAL", IUPAF_NOT_MAPPED | IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "VALUE", iProgressBarGetValueAttrib, wasmProgressSetValueAttrib, NULL, NULL, IUPAF_NO_DEFAULTVALUE | IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "MARQUEE", NULL, wasmProgressSetMarqueeAttrib, NULL, NULL, IUPAF_NO_DEFAULTVALUE | IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "FGCOLOR", NULL, wasmProgressSetFgColorAttrib, NULL, NULL, IUPAF_NO_INHERIT);

@@ -247,6 +247,12 @@ static int cocoaTouchProgressBarMapMethod(Ihandle* ih)
 {
 	IupCocoaTouchProgressContainer* container = [[IupCocoaTouchProgressContainer alloc] initWithFrame:CGRectMake(0, 0, 200, 40)];
 	container.isVertical = iupStrEqualNoCase(iupAttribGetStr(ih, "ORIENTATION"), "VERTICAL");
+	if (container.isVertical && ih->userheight < ih->userwidth)
+	{
+		int tmp = ih->userheight;
+		ih->userheight = ih->userwidth;
+		ih->userwidth = tmp;
+	}
 
 	if (iupAttribGetBoolean(ih, "CIRCULAR"))
 	{

@@ -26,28 +26,6 @@ using namespace Windows::Foundation;
 
 #define WINUI_PB_MAX 100.0
 
-static int winuiProgressBarSetOrientationAttrib(Ihandle* ih, const char* value)
-{
-  int min_w, min_h;
-
-  if (ih->handle)
-    return 0;
-
-  if (iupStrEqualNoCase(value, "VERTICAL"))
-    iupAttribSet(ih, "_IUPWINUI_PB_VERTICAL", "1");
-  else
-    iupAttribSet(ih, "_IUPWINUI_PB_VERTICAL", nullptr);
-
-  iupdrvProgressBarGetMinSize(ih, &min_w, &min_h);
-
-  if (iupStrEqualNoCase(value, "VERTICAL"))
-    IupSetfAttribute(ih, "RASTERSIZE", "%dx%d", min_w, 200);
-  else
-    IupSetfAttribute(ih, "RASTERSIZE", "%dx%d", 200, min_h);
-
-  return 0;
-}
-
 static int winuiProgressBarSetValueAttrib(Ihandle* ih, const char* value)
 {
   if (!value)
@@ -125,8 +103,15 @@ static int winuiProgressBarMapMethod(Ihandle* ih)
     ih->data->marquee = 1;
   }
 
-  if (iupAttribGet(ih, "_IUPWINUI_PB_VERTICAL"))
+  if (iupStrEqualNoCase(iupAttribGetStr(ih, "ORIENTATION"), "VERTICAL"))
   {
+    if (ih->userheight < ih->userwidth)
+    {
+      int tmp = ih->userheight;
+      ih->userheight = ih->userwidth;
+      ih->userwidth = tmp;
+    }
+
     RotateTransform rot = RotateTransform();
     rot.Angle(-90);
     pb.RenderTransform(rot);
@@ -162,7 +147,7 @@ static void winuiProgressBarLayoutUpdateMethod(Ihandle* ih)
   if (!pb)
     return;
 
-  if (iupAttribGet(ih, "_IUPWINUI_PB_VERTICAL"))
+  if (iupStrEqualNoCase(iupAttribGetStr(ih, "ORIENTATION"), "VERTICAL"))
   {
     Canvas::SetLeft(pb, ih->x / scale);
     Canvas::SetTop(pb, (ih->y + ih->currentheight) / scale);
@@ -192,7 +177,7 @@ static void winuiProgressBarUnMapMethod(Ihandle* ih)
 
 extern "C" IUP_SDK_API void iupdrvProgressBarGetMinSize(Ihandle* ih, int* w, int* h)
 {
-  if (iupAttribGet(ih, "_IUPWINUI_PB_VERTICAL"))
+  if (iupStrEqualNoCase(iupAttribGetStr(ih, "ORIENTATION"), "VERTICAL"))
   {
     *w = 16;
     *h = 80;
@@ -214,7 +199,6 @@ extern "C" IUP_SDK_API void iupdrvProgressBarInitClass(Iclass* ic)
   iupClassRegisterAttribute(ic, "FGCOLOR", nullptr, iupdrvBaseSetFgColorAttrib, nullptr, nullptr, IUPAF_DEFAULT);
 
   iupClassRegisterAttribute(ic, "VALUE", iProgressBarGetValueAttrib, winuiProgressBarSetValueAttrib, nullptr, nullptr, IUPAF_NO_DEFAULTVALUE|IUPAF_NO_INHERIT);
-  iupClassRegisterAttribute(ic, "ORIENTATION", nullptr, winuiProgressBarSetOrientationAttrib, IUPAF_SAMEASSYSTEM, "HORIZONTAL", IUPAF_NOT_MAPPED|IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "MARQUEE", nullptr, winuiProgressBarSetMarqueeAttrib, nullptr, nullptr, IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "DASHED", nullptr, nullptr, nullptr, nullptr, IUPAF_NOT_SUPPORTED|IUPAF_NO_INHERIT);
 }

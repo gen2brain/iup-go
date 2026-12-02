@@ -43,9 +43,9 @@ The control display is not updated, must set VALUE attribute to update.
 
 **ORIENTATION** (creation-only): can be "VERTICAL" or "HORIZONTAL". Default: "HORIZONTAL".
 Horizontal goes from left to right, and vertical from bottom to top.
+When VERTICAL, a user size wider than tall is swapped.
 
-[RASTERSIZE](../attrib/iup_rastersize.md): The initial size is 200 pixels along the bar (width for HORIZONTAL, height for VERTICAL); the other dimension uses the native minimum. When CIRCULAR=YES it is "48x48".
-Set to NULL to allow the use of smaller values in the layout computation.
+[RASTERSIZE](../attrib/iup_rastersize.md) (non-inheritable): The natural size is 200 pixels along the bar (width for HORIZONTAL, height for VERTICAL) and the native minimum across it. When CIRCULAR=YES it is "48x48".
 
 **VALUE** (non-inheritable): Contains a number between "MIN" and "MAX", controlling the current position.
 A value outside MIN and MAX, set in VALUE or current when they are set, is changed to the nearest of them.

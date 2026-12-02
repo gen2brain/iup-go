@@ -166,16 +166,6 @@ private:
   bool fHasBarColor, fHasBgColor;
 };
 
-static int haikuPbSetOrientationAttrib(Ihandle* ih, const char* value)
-{
-  if (ih->handle) return 0;  /* creation-only */
-  if (iupStrEqualNoCase(value, "VERTICAL"))
-    IupSetAttribute(ih, "RASTERSIZE", "16x200");
-  else
-    IupSetAttribute(ih, "RASTERSIZE", "200x16");
-  return 1;
-}
-
 static int haikuPbSetValueAttrib(Ihandle* ih, const char* value)
 {
   if (!iupStrToDouble(value, &(ih->data->value))) return 0;
@@ -232,6 +222,13 @@ static int haikuPbMapMethod(Ihandle* ih)
   bool vertical = iupStrEqualNoCase(iupAttribGetStr(ih, "ORIENTATION"), "VERTICAL");
   orientation o = vertical ? B_VERTICAL : B_HORIZONTAL;
 
+  if (vertical && ih->userheight < ih->userwidth)
+  {
+    int tmp = ih->userheight;
+    ih->userheight = ih->userwidth;
+    ih->userwidth = tmp;
+  }
+
   auto* bar = new IupHaikuProgressBar(o);
   ih->handle = reinterpret_cast<InativeHandle*>(bar);
 
@@ -265,8 +262,6 @@ extern "C" IUP_SDK_API void iupdrvProgressBarInitClass(Iclass* ic)
   iupClassRegisterAttribute(ic, "FGCOLOR", nullptr, haikuPbSetFgColorAttrib, IUPAF_SAMEASSYSTEM, nullptr, IUPAF_DEFAULT);
 
   iupClassRegisterAttribute(ic, "VALUE", iProgressBarGetValueAttrib, haikuPbSetValueAttrib, nullptr, nullptr, IUPAF_NO_DEFAULTVALUE|IUPAF_NO_INHERIT);
-
-  iupClassRegisterAttribute(ic, "ORIENTATION", nullptr, haikuPbSetOrientationAttrib, IUPAF_SAMEASSYSTEM, "HORIZONTAL", IUPAF_NOT_MAPPED|IUPAF_NO_INHERIT);
 
   iupClassRegisterAttribute(ic, "MARQUEE", nullptr, haikuPbSetMarqueeAttrib, nullptr, nullptr, IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "DASHED", nullptr, nullptr, nullptr, nullptr, IUPAF_NOT_SUPPORTED|IUPAF_NO_INHERIT);

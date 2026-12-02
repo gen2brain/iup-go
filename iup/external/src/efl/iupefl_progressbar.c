@@ -116,7 +116,7 @@ static int eflProgressBarSetOrientationAttrib(Ihandle* ih, const char* value)
   else
     efl_ui_layout_orientation_set(pbar, EFL_UI_LAYOUT_ORIENTATION_HORIZONTAL);
 
-  return 0;
+  return 1;
 }
 
 static char* eflProgressBarGetOrientationAttrib(Ihandle* ih)
@@ -166,7 +166,16 @@ static int eflProgressBarMapMethod(Ihandle* ih)
   ih->handle = (InativeHandle*)pbar;
 
   if (iupStrEqualNoCase(iupAttribGet(ih, "ORIENTATION"), "VERTICAL"))
+  {
     efl_ui_layout_orientation_set(pbar, EFL_UI_LAYOUT_ORIENTATION_VERTICAL | EFL_UI_LAYOUT_ORIENTATION_INVERTED);
+
+    if (ih->userheight < ih->userwidth)
+    {
+      int tmp = ih->userheight;
+      ih->userheight = ih->userwidth;
+      ih->userwidth = tmp;
+    }
+  }
   else
     efl_ui_layout_orientation_set(pbar, EFL_UI_LAYOUT_ORIENTATION_HORIZONTAL);
 

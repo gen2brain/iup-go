@@ -11,6 +11,7 @@
 #include "iup.h"
 
 #include "iup_object.h"
+#include "iup_attrib.h"
 #include "iup_str.h"
 #include "iup_stdcontrols.h"
 #include "iup_progressbar.h"
@@ -58,36 +59,25 @@ static char* iProgressBarGetMaxAttrib(Ihandle* ih)
   return iupStrReturnDouble(ih->data->vmax);
 }
 
-static int iProgressBarSetOrientationAttrib(Ihandle* ih, const char* value)
+static void iProgressBarComputeNaturalSizeMethod(Ihandle* ih, int* w, int* h, int* children_expand)
 {
-  int min_w, min_h;
+  int flags = 0;
+  (void)children_expand;
 
-  /* valid only before map */
-  if (ih->handle)
-    return 0;
-
-  iupdrvProgressBarGetMinSize(ih, &min_w, &min_h);
-
-  if (iupStrEqualNoCase(value, "VERTICAL"))
+  iupClassRegisterGetAttribute(ih->iclass, "CIRCULAR", NULL, NULL, NULL, NULL, &flags);
+  if (!(flags & IUPAF_NOT_SUPPORTED) && iupAttribGetBoolean(ih, "CIRCULAR"))
   {
-    /* progress bar natural vertical size is MinWx200 */
-    IupSetfAttribute(ih, "RASTERSIZE", "%dx%d", min_w, 200);
-  }
-  else /* "HORIZONTAL" */
-  {
-    /* progress bar natural horizontal size is 200xMinH */
-    IupSetfAttribute(ih, "RASTERSIZE", "%dx%d", 200, min_h);
+    *w = 48;
+    *h = 48;
+    return;
   }
 
-  return 0; /* do not store value in hash table */
-}
+  iupdrvProgressBarGetMinSize(ih, w, h);
 
-static int iProgressBarSetCircularAttrib(Ihandle* ih, const char* value)
-{
-  if (ih->handle) return 0;
-  if (iupStrBoolean(value))
-    IupSetAttribute(ih, "RASTERSIZE", "48x48");
-  return 1;
+  if (iupStrEqualNoCase(iupAttribGetStr(ih, "ORIENTATION"), "VERTICAL"))
+    *h = 200;
+  else
+    *w = 200;
 }
 
 static int iProgressBarCreateMethod(Ihandle* ih, void** params)
@@ -99,9 +89,6 @@ static int iProgressBarCreateMethod(Ihandle* ih, void** params)
   /* default values */
   ih->data->vmax      = 1;
   ih->data->dashed    = 0;
-
-  /* set default size based on orientation (defaults to HORIZONTAL) */
-  iProgressBarSetOrientationAttrib(ih, "HORIZONTAL");
 
   return IUP_NOERROR;
 }
@@ -127,6 +114,7 @@ Iclass* iupProgressBarNewClass(void)
   ic->New = iupProgressBarNewClass;
   ic->Create = iProgressBarCreateMethod;
   ic->Destroy = iProgressBarDestroyMethod;
+  ic->ComputeNaturalSize = iProgressBarComputeNaturalSizeMethod;
 
   ic->LayoutUpdate = iupdrvBaseLayoutUpdateMethod;
   ic->UnMap = iupdrvBaseUnMapMethod;
@@ -145,8 +133,8 @@ Iclass* iupProgressBarNewClass(void)
   iupClassRegisterAttribute(ic, "MIN", iProgressBarGetMinAttrib, iProgressBarSetMinAttrib, IUPAF_SAMEASSYSTEM, "0", IUPAF_NOT_MAPPED | IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "MAX", iProgressBarGetMaxAttrib, iProgressBarSetMaxAttrib, IUPAF_SAMEASSYSTEM, "1", IUPAF_NOT_MAPPED | IUPAF_NO_INHERIT);
 
-  iupClassRegisterAttribute(ic, "ORIENTATION", NULL, iProgressBarSetOrientationAttrib, IUPAF_SAMEASSYSTEM, "HORIZONTAL", IUPAF_NOT_MAPPED|IUPAF_NO_INHERIT);
-  iupClassRegisterAttribute(ic, "CIRCULAR", NULL, iProgressBarSetCircularAttrib, NULL, NULL, IUPAF_NOT_MAPPED|IUPAF_NO_INHERIT);
+  iupClassRegisterAttribute(ic, "ORIENTATION", NULL, NULL, IUPAF_SAMEASSYSTEM, "HORIZONTAL", IUPAF_NO_INHERIT);
+  iupClassRegisterAttribute(ic, "CIRCULAR", NULL, NULL, NULL, NULL, IUPAF_NO_INHERIT);
 
   iupdrvProgressBarInitClass(ic);
 
