@@ -2075,15 +2075,30 @@ IUP_SDK_API void iupdrvTableUpdateCellStyle(Ihandle* ih, int lin, int col)
   if (!table)
     return;
 
-  for (int row = (lin > 0 ? lin - 1 : 0); row < (lin > 0 ? lin : table->rowCount()) && row < table->rowCount(); row++)
+  int firstRow = lin > 0 ? lin - 1 : 0;
+  int lastRow = lin > 0 ? lin - 1 : table->rowCount() - 1;
+  int firstCol = col > 0 ? col - 1 : 0;
+  int lastCol = col > 0 ? col - 1 : table->columnCount() - 1;
+
+  bool wasBlocked = table->blockSignals(true);
+  bool modelBlocked = table->model()->blockSignals(true);
+
+  for (int row = firstRow; row <= lastRow && row < table->rowCount(); row++)
   {
-    for (int c = (col > 0 ? col - 1 : 0); c < (col > 0 ? col : table->columnCount()) && c < table->columnCount(); c++)
+    for (int c = firstCol; c <= lastCol && c < table->columnCount(); c++)
     {
       QTableWidgetItem* item = table->item(row, c);
       if (item)
         qtTableConfigureItem(ih, item, row + 1, c + 1);
     }
   }
+
+  table->model()->blockSignals(modelBlocked);
+
+  if (!modelBlocked && lastRow >= firstRow && lastCol >= firstCol && lastRow < table->rowCount() && lastCol < table->columnCount())
+    Q_EMIT table->model()->dataChanged(table->model()->index(firstRow, firstCol), table->model()->index(lastRow, lastCol));
+
+  table->blockSignals(wasBlocked);
 
   table->viewport()->update();
 }
