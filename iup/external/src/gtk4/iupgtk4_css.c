@@ -495,6 +495,9 @@ IUP_DRV_API void iupgtk4CssAddStaticRule(const char* selector, const char* css_r
   if (!gtk4_css_provider)
     iupgtk4CssManagerInit();
 
+  if (g_strcmp0(g_hash_table_lookup(gtk4_static_rules, selector), css_rules) == 0)
+    return;
+
   g_hash_table_insert(gtk4_static_rules, g_strdup(selector), g_strdup(css_rules));
 
   gtk4_provider_dirty = 1;
