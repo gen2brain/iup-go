@@ -756,7 +756,9 @@ static GdkCursor* gtkGetCursor(Ihandle* ih, const char* name)
 
   if (i == count)
   {
-    /* check for a name defined cursor */
+    if (iupImageGetImageFromName(name))
+      return iupImageGetCursor(name);
+
     cur = iupImageGetCursor(name);
   }
 

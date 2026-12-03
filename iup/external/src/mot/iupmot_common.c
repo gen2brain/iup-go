@@ -471,7 +471,9 @@ static Cursor motGetCursor(Ihandle* ih, const char* name)
 
   if (i == count)
   {
-    /* check for a name defined cursor */
+    if (iupImageGetImageFromName(name))
+      return (Cursor)iupImageGetCursor(name);
+
     cur = (Cursor)iupImageGetCursor(name);
   }
 

@@ -1140,7 +1140,9 @@ IUP_DRV_API HCURSOR iupwinGetCursor(Ihandle* ih, const char* name)
     if (iupStrEqualNoCase(name, "PEN"))
       name = "CURSOR_PEN"; /* name in "iup.rc" */
 
-    /* check for a name defined cursor */
+    if (iupImageGetImageFromName(name))
+      return iupImageGetCursor(name);
+
     cur = iupImageGetCursor(name);
   }
 
