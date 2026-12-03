@@ -652,12 +652,24 @@ IUP_SDK_API int iupdrvIsActive(Ihandle* ih)
   return gtk_widget_is_sensitive(ih->handle);
 }
 
+static void gtk4UnsetFocusInside(GtkWidget* widget)
+{
+  GtkRoot* root = gtk_widget_get_root(widget);
+  GtkWidget* focus = root ? gtk_root_get_focus(root) : NULL;
+
+  if (focus && (focus == widget || gtk_widget_is_ancestor(focus, widget)))
+    gtk_root_set_focus(root, NULL);
+}
+
 IUP_SDK_API void iupdrvSetActive(Ihandle* ih, int enable)
 {
   GtkWidget* container = (GtkWidget*)iupAttribGet(ih, "_IUP_EXTRAPARENT");
 
   if (!ih->handle || !GTK_IS_WIDGET(ih->handle))
     return;
+
+  if (!enable)
+    gtk4UnsetFocusInside(container && GTK_IS_WIDGET(container) ? container : ih->handle);
 
   if (container && GTK_IS_WIDGET(container))
     gtk_widget_set_sensitive(container, enable);
