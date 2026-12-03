@@ -59,6 +59,7 @@ void iupeflTipSetText(Eo* widget, const char* value);
 
 IUP_DRV_API Eo* iupeflGetLoop(void);
 
+IUP_DRV_API void iupeflLoopInit(void);
 IUP_DRV_API void iupeflLoopCleanup(void);
 
 /* pass the modal window to block input on the other windows, or NULL for no blocking */

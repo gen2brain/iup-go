@@ -140,10 +140,76 @@ IUP_API int IupLoopStepWait(void)
   return motLoopStepResult();
 }
 
+
+typedef struct _motPostMessageNode {
+  Ihandle* ih;
+  char* s;
+  int i;
+  double d;
+  char* p;
+  struct _motPostMessageNode* next;
+} motPostMessageNode;
+
+static motPostMessageNode* mot_postmsg_head = NULL;
+static motPostMessageNode* mot_postmsg_tail = NULL;
+static void* mot_postmsg_mutex = NULL;
+static int mot_postmsg_pipe[2] = { -1, -1 };
+
+static XtWorkProcId mot_postmsg_work = 0;
+
+static Boolean motPostMessageWorkProc(XtPointer client_data)
+{
+  motPostMessageNode* node;
+  int more;
+  (void)client_data;
+
+  iupdrvMutexLock(mot_postmsg_mutex);
+  node = mot_postmsg_head;
+  mot_postmsg_head = NULL;
+  mot_postmsg_tail = NULL;
+  iupdrvMutexUnlock(mot_postmsg_mutex);
+
+  while (node)
+  {
+    motPostMessageNode* next = node->next;
+
+    if (iupObjectCheck(node->ih))
+    {
+      IFnsidv cb = (IFnsidv)IupGetCallback(node->ih, "POSTMESSAGE_CB");
+      if (cb)
+      {
+        if (cb(node->ih, node->s, node->i, node->d, node->p) == IUP_CLOSE)
+          IupExitLoop();
+      }
+    }
+
+    if (node->s) free(node->s);
+    free(node);
+    node = next;
+  }
+
+  iupdrvMutexLock(mot_postmsg_mutex);
+  more = (mot_postmsg_head != NULL);
+  if (!more)
+    mot_postmsg_work = 0;
+  iupdrvMutexUnlock(mot_postmsg_mutex);
+
+  return more ? False : True;
+}
+
+static void motPostMessageRun(void)
+{
+  XtWorkProcId id = mot_postmsg_work;
+  if (id && motPostMessageWorkProc(NULL))
+    XtRemoveWorkProc(id);
+}
+
 IUP_API int IupLoopStep(void)
 {
   if (XtAppPending(iupmot_appcontext))
     XtAppProcessEvent(iupmot_appcontext, XtIMAll);
+  else if (mot_postmsg_work)
+    motPostMessageRun();
   else if (mot_idle_cb && motIdlecbWorkProc(NULL))
     XtRemoveWorkProc(mot_idle_id);
 
@@ -161,22 +227,9 @@ IUP_API void IupFlush(void)
 
     count++;
   }
+
+  motPostMessageRun();
 }
-
-
-typedef struct _motPostMessageNode {
-  Ihandle* ih;
-  char* s;
-  int i;
-  double d;
-  char* p;
-  struct _motPostMessageNode* next;
-} motPostMessageNode;
-
-static motPostMessageNode* mot_postmsg_head = NULL;
-static motPostMessageNode* mot_postmsg_tail = NULL;
-static void* mot_postmsg_mutex = NULL;
-static int mot_postmsg_pipe[2] = { -1, -1 };
 
 /* a cross-thread work proc can not interrupt Xt's idle select(), so posts wake it via the pipe */
 static void motPostMessageInputProc(XtPointer client_data, int* source, XtInputId* id)
@@ -187,36 +240,8 @@ static void motPostMessageInputProc(XtPointer client_data, int* source, XtInputI
   while (read(mot_postmsg_pipe[0], buf, sizeof(buf)) > 0)
     ;
 
-  for (;;)
-  {
-    motPostMessageNode* node;
-
-    iupdrvMutexLock(mot_postmsg_mutex);
-    node = mot_postmsg_head;
-    if (node)
-    {
-      mot_postmsg_head = node->next;
-      if (!mot_postmsg_head)
-        mot_postmsg_tail = NULL;
-    }
-    iupdrvMutexUnlock(mot_postmsg_mutex);
-
-    if (!node)
-      break;
-
-    if (iupObjectCheck(node->ih))
-    {
-      IFnsidv cb = (IFnsidv)IupGetCallback(node->ih, "POSTMESSAGE_CB");
-      if (cb)
-      {
-        if (cb(node->ih, node->s, node->i, node->d, node->p) == IUP_CLOSE)
-          IupExitLoop();
-      }
-    }
-
-    if (node->s) free(node->s);
-    free(node);
-  }
+  if (!mot_postmsg_work)
+    mot_postmsg_work = XtAppAddWorkProc(iupmot_appcontext, motPostMessageWorkProc, NULL);
 }
 
 void iupmotLoopPostMessageInit(void)

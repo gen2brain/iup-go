@@ -17,6 +17,7 @@
 #include "iup_drv.h"
 #include "iup_loop.h"
 #include "iup_object.h"
+#include "iup_thread.h"
 
 #include "iupefl_drv.h"
 
@@ -199,41 +200,6 @@ IUP_SDK_API int IupLoopStepWait(void)
   return eflLoopStepResult();
 }
 
-IUP_SDK_API int IupLoopStep(void)
-{
-  ecore_main_loop_iterate();
-
-  if (efl_idler)
-  {
-    Ecore_Idler* idler = efl_idler;
-    if (eflIdlerCallback(NULL) == ECORE_CALLBACK_CANCEL)
-      ecore_idler_del(idler);
-  }
-
-  return eflLoopStepResult();
-}
-
-IUP_SDK_API void IupFlush(void)
-{
-  int count = 0;
-  Eo* loop = efl_main_loop_get();
-
-  IFidle old_idle_cb = NULL;
-  if (efl_idle_cb)
-  {
-    old_idle_cb = efl_idle_cb;
-    iupdrvSetIdleFunction(NULL);
-  }
-
-  iupeflMessagePendingFlush(loop);
-
-  while (count < 100 && ecore_main_loop_iterate_may_block(EINA_FALSE))
-    count++;
-
-  if (old_idle_cb)
-    iupdrvSetIdleFunction((Icallback)old_idle_cb);
-}
-
 /****************************************************************************
  * Modal Loop Support
  ****************************************************************************/
@@ -280,23 +246,6 @@ IUP_DRV_API void iupeflModalLoopQuit(void)
     efl_modal_loop_exit_flag[efl_modal_loop_level - 1] = 1;
 }
 
-IUP_DRV_API void iupeflLoopCleanup(void)
-{
-  if (efl_idler)
-  {
-    ecore_idler_del(efl_idler);
-    efl_idler = NULL;
-  }
-  efl_idle_cb = NULL;
-
-  while (efl_mainloop > 0)
-  {
-    efl_exitmainloop = 1;
-    ecore_main_loop_quit();
-    efl_mainloop--;
-  }
-}
-
 /****************************************************************************
  * Post Message
  ****************************************************************************/
@@ -308,36 +257,180 @@ typedef struct _IeflPostMessage
   int i;
   double d;
   void* p;
+  struct _IeflPostMessage* next;
 } IeflPostMessage;
 
-static void eflPostMessageCallback(void* data)
-{
-  IeflPostMessage* msg = (IeflPostMessage*)data;
+static IeflPostMessage* efl_post_head = NULL;
+static IeflPostMessage* efl_post_tail = NULL;
+static void* efl_post_mutex = NULL;
+static Ecore_Idler* efl_post_idler = NULL;
 
-  if (iupObjectCheck(msg->ih))
+static Eina_Bool eflPostMessageDrain(void* data)
+{
+  IeflPostMessage* msg;
+  int more;
+  (void)data;
+
+  iupdrvMutexLock(efl_post_mutex);
+  msg = efl_post_head;
+  efl_post_head = NULL;
+  efl_post_tail = NULL;
+  iupdrvMutexUnlock(efl_post_mutex);
+
+  while (msg)
   {
-    IFnsidv cb = (IFnsidv)IupGetCallback(msg->ih, "POSTMESSAGE_CB");
-    if (cb)
+    IeflPostMessage* next = msg->next;
+
+    if (iupObjectCheck(msg->ih))
     {
-      if (cb(msg->ih, msg->s, msg->i, msg->d, msg->p) == IUP_CLOSE)
-        IupExitLoop();
+      IFnsidv cb = (IFnsidv)IupGetCallback(msg->ih, "POSTMESSAGE_CB");
+      if (cb)
+      {
+        if (cb(msg->ih, msg->s, msg->i, msg->d, msg->p) == IUP_CLOSE)
+          IupExitLoop();
+      }
     }
+
+    if (msg->s)
+      free(msg->s);
+    free(msg);
+    msg = next;
   }
 
-  if (msg->s)
-    free(msg->s);
-  free(msg);
+  iupdrvMutexLock(efl_post_mutex);
+  more = (efl_post_head != NULL);
+  if (!more)
+    efl_post_idler = NULL;
+  iupdrvMutexUnlock(efl_post_mutex);
+
+  return more ? ECORE_CALLBACK_RENEW : ECORE_CALLBACK_CANCEL;
+}
+
+static void eflPostMessageRun(void)
+{
+  Ecore_Idler* idler = efl_post_idler;
+  if (idler && eflPostMessageDrain(NULL) == ECORE_CALLBACK_CANCEL)
+    ecore_idler_del(idler);
+}
+
+IUP_SDK_API int IupLoopStep(void)
+{
+  ecore_main_loop_iterate();
+
+  if (efl_post_idler)
+    eflPostMessageRun();
+
+  if (efl_idler)
+  {
+    Ecore_Idler* idler = efl_idler;
+    if (eflIdlerCallback(NULL) == ECORE_CALLBACK_CANCEL)
+      ecore_idler_del(idler);
+  }
+
+  return eflLoopStepResult();
+}
+
+IUP_SDK_API void IupFlush(void)
+{
+  int count = 0;
+  Eo* loop = efl_main_loop_get();
+
+  IFidle old_idle_cb = NULL;
+  if (efl_idle_cb)
+  {
+    old_idle_cb = efl_idle_cb;
+    iupdrvSetIdleFunction(NULL);
+  }
+
+  iupeflMessagePendingFlush(loop);
+
+  while (count < 100 && ecore_main_loop_iterate_may_block(EINA_FALSE))
+    count++;
+
+  eflPostMessageRun();
+
+  if (old_idle_cb)
+    iupdrvSetIdleFunction((Icallback)old_idle_cb);
+}
+
+static void eflPostMessageArm(void* data)
+{
+  (void)data;
+  if (!efl_post_idler)
+    efl_post_idler = ecore_idler_add(eflPostMessageDrain, NULL);
 }
 
 IUP_SDK_API void IupPostMessage(Ihandle* ih, const char* s, int i, double d, void* p)
 {
   IeflPostMessage* msg = (IeflPostMessage*)malloc(sizeof(IeflPostMessage));
+  int wake;
 
   msg->ih = ih;
   msg->s = s ? iupStrDup(s) : NULL;
   msg->i = i;
   msg->d = d;
   msg->p = p;
+  msg->next = NULL;
 
-  ecore_main_loop_thread_safe_call_async(eflPostMessageCallback, msg);
+  iupdrvMutexLock(efl_post_mutex);
+  wake = (efl_post_head == NULL);
+  if (efl_post_tail)
+    efl_post_tail->next = msg;
+  else
+    efl_post_head = msg;
+  efl_post_tail = msg;
+  iupdrvMutexUnlock(efl_post_mutex);
+
+  if (wake)
+  {
+    if (eina_main_loop_is())
+      eflPostMessageArm(NULL);
+    else
+      ecore_main_loop_thread_safe_call_async(eflPostMessageArm, NULL);
+  }
+}
+
+IUP_DRV_API void iupeflLoopInit(void)
+{
+  if (!efl_post_mutex)
+    efl_post_mutex = iupdrvMutexCreate();
+}
+
+IUP_DRV_API void iupeflLoopCleanup(void)
+{
+  if (efl_idler)
+  {
+    ecore_idler_del(efl_idler);
+    efl_idler = NULL;
+  }
+  efl_idle_cb = NULL;
+
+  if (efl_post_idler)
+  {
+    ecore_idler_del(efl_post_idler);
+    efl_post_idler = NULL;
+  }
+
+  while (efl_post_head)
+  {
+    IeflPostMessage* next = efl_post_head->next;
+    if (efl_post_head->s)
+      free(efl_post_head->s);
+    free(efl_post_head);
+    efl_post_head = next;
+  }
+  efl_post_tail = NULL;
+
+  if (efl_post_mutex)
+  {
+    iupdrvMutexDestroy(efl_post_mutex);
+    efl_post_mutex = NULL;
+  }
+
+  while (efl_mainloop > 0)
+  {
+    efl_exitmainloop = 1;
+    ecore_main_loop_quit();
+    efl_mainloop--;
+  }
 }

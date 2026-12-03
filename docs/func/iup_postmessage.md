@@ -31,6 +31,10 @@ It is expected to be thread safe.
 The variables are stored when the function is called, to be later passed to the callback.
 It will work even for non-native elements.
 
+The callback is never called from inside IupPostMessage, even when it is called from the main thread.
+Messages are delivered in the order they were posted.
+In GTK, GTK 4, Motif, FLTK, EFL, Win32 and WinUI, pending timers and redraws are processed first.
+
 If IupPostMessage is called, the callback must be defined or there will be a memory leak.
 
 ### Affects

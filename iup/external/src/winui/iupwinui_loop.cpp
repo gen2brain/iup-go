@@ -335,7 +335,7 @@ extern "C" void IupPostMessage(Ihandle* ih, const char* s, int i, double d, void
   winrt::copy_from_abi(dq_obj, dq_ptr);
   Microsoft::UI::Dispatching::DispatcherQueue dq = dq_obj.as<Microsoft::UI::Dispatching::DispatcherQueue>();
 
-  dq.TryEnqueue([data]()
+  dq.TryEnqueue(Microsoft::UI::Dispatching::DispatcherQueuePriority::Low, [data]()
   {
     if (iupObjectCheck(data->ih))
     {

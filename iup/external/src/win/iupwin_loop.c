@@ -96,7 +96,7 @@ static void winProcessPostMessage(LPARAM lParam);
 IUP_DRV_API int iupwinPostMessageFilter(MSG* msg)
 {
 #ifndef USE_WINHOOKPOST
-  if (msg->message == WM_APP && msg->wParam == IWIN_POSTMESSAGE_ID)
+  if (!msg->hwnd && msg->message == WM_APP && msg->wParam == IWIN_POSTMESSAGE_ID)
   {
     winProcessPostMessage(msg->lParam);
     return 1;
@@ -345,7 +345,16 @@ static LRESULT CALLBACK winPostMessageWndProc(HWND hwnd, UINT msg, WPARAM wp, LP
 {
   if (msg == WM_APP && wp == IWIN_POSTMESSAGE_ID)
   {
-    winProcessPostMessage(lp);
+    if (HIWORD(GetQueueStatus(QS_PAINT | QS_TIMER)))
+      SetTimer(hwnd, IWIN_POSTMESSAGE_ID, USER_TIMER_MINIMUM, NULL);
+    else
+      winProcessPostMessage(lp);
+    return 0;
+  }
+  if (msg == WM_TIMER && wp == IWIN_POSTMESSAGE_ID)
+  {
+    KillTimer(hwnd, IWIN_POSTMESSAGE_ID);
+    winProcessPostMessage(0);
     return 0;
   }
   return DefWindowProc(hwnd, msg, wp, lp);

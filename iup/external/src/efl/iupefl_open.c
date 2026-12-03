@@ -417,6 +417,7 @@ IUP_SDK_API int iupdrvOpen(int* argc, char*** argv)
   elm_init(*argc, *argv);
 
   iupefl_main_loop = efl_main_loop_get();
+  iupeflLoopInit();
 
   setlocale(LC_NUMERIC, "C");
 

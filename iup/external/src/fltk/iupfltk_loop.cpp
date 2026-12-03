@@ -173,22 +173,6 @@ extern "C" IUP_API int IupLoopStep(void)
   return fltkLoopStepResult();
 }
 
-extern "C" IUP_API void IupFlush(void)
-{
-  IFidle old_fltk_idle_cb = nullptr;
-  if (fltk_idle_cb)
-  {
-    old_fltk_idle_cb = fltk_idle_cb;
-    iupdrvSetIdleFunction(nullptr);
-  }
-
-  while (Fl::ready())
-    Fl::check();
-
-  if (old_fltk_idle_cb)
-    iupdrvSetIdleFunction(reinterpret_cast<Icallback>(old_fltk_idle_cb));
-}
-
 /****************************************************************************
  * PostMessage Support
  ****************************************************************************/
@@ -210,25 +194,15 @@ static void* fltk_post_queue_mutex = nullptr;
 
 static void fltkPostMessageDrain(void*)
 {
-  if (!fltk_post_queue_mutex)
-    return;
+  iupdrvMutexLock(fltk_post_queue_mutex);
+  fltkPostMessageNode* node = fltk_post_queue_head;
+  fltk_post_queue_head = nullptr;
+  fltk_post_queue_tail = nullptr;
+  iupdrvMutexUnlock(fltk_post_queue_mutex);
 
-  int count = 0;
-
-  while (count < 100)
+  while (node)
   {
-    iupdrvMutexLock(fltk_post_queue_mutex);
-    fltkPostMessageNode* node = fltk_post_queue_head;
-    if (node)
-    {
-      fltk_post_queue_head = node->next;
-      if (!fltk_post_queue_head)
-        fltk_post_queue_tail = nullptr;
-    }
-    iupdrvMutexUnlock(fltk_post_queue_mutex);
-
-    if (!node)
-      break;
+    fltkPostMessageNode* next = node->next;
 
     if (iupObjectCheck(node->ih))
     {
@@ -243,15 +217,40 @@ static void fltkPostMessageDrain(void*)
     if (node->s)
       free(node->s);
     free(node);
-    count++;
+    node = next;
   }
 
   iupdrvMutexLock(fltk_post_queue_mutex);
   int has_more = (fltk_post_queue_head != nullptr);
   iupdrvMutexUnlock(fltk_post_queue_mutex);
 
-  if (has_more)
-    Fl::awake(fltkPostMessageDrain, nullptr);
+  if (!has_more)
+    Fl::remove_idle(fltkPostMessageDrain, nullptr);
+}
+
+static void fltkPostMessageArm(void*)
+{
+  if (!Fl::has_idle(fltkPostMessageDrain, nullptr))
+    Fl::add_idle(fltkPostMessageDrain, nullptr);
+}
+
+extern "C" IUP_API void IupFlush(void)
+{
+  IFidle old_fltk_idle_cb = nullptr;
+  if (fltk_idle_cb)
+  {
+    old_fltk_idle_cb = fltk_idle_cb;
+    iupdrvSetIdleFunction(nullptr);
+  }
+
+  while (Fl::ready())
+    Fl::check();
+
+  if (Fl::has_idle(fltkPostMessageDrain, nullptr))
+    fltkPostMessageDrain(nullptr);
+
+  if (old_fltk_idle_cb)
+    iupdrvSetIdleFunction(reinterpret_cast<Icallback>(old_fltk_idle_cb));
 }
 
 extern "C" IUP_API void IupPostMessage(Ihandle* ih, const char* s, int i, double d, void* p)
@@ -273,9 +272,11 @@ extern "C" IUP_API void IupPostMessage(Ihandle* ih, const char* s, int i, double
   else
     fltk_post_queue_head = node;
   fltk_post_queue_tail = node;
+  int wake = (fltk_post_queue_head == node);
   iupdrvMutexUnlock(fltk_post_queue_mutex);
 
-  Fl::awake(fltkPostMessageDrain, nullptr);
+  if (wake)
+    Fl::awake(fltkPostMessageArm, nullptr);
 }
 
 /****************************************************************************
@@ -285,6 +286,7 @@ extern "C" IUP_API void IupPostMessage(Ihandle* ih, const char* s, int i, double
 IUP_DRV_API void iupfltkLoopCleanup()
 {
   Fl::remove_idle(fltkIdleFunc, nullptr);
+  Fl::remove_idle(fltkPostMessageDrain, nullptr);
   fltk_idle_cb = nullptr;
   fltk_main_loop_level = 0;
 
