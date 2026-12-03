@@ -117,6 +117,19 @@ released. Can be YES or NO. Default: "NO".
 **INSERT** (write-only) (non-inheritable): sends the text to the application as if it were pasted.
 When the application enabled bracketed paste, pasted and inserted text is wrapped in the paste markers.
 
+**INPUT** (write-only) (non-inheritable): sends the bytes to the application as if they were typed, without paste
+markers. They go to the EXEC command, or to INPUT_CB when there is none.
+
+**INPUTDATA** (write-only) (non-inheritable): same as INPUT, but sends INPUTDATASIZE bytes from the given buffer,
+which may contain NUL bytes.
+
+**INPUTDATASIZE** (non-inheritable): number of bytes used by INPUTDATA. Must be set before INPUTDATA.
+
+**INPUTSOURCE** (read-only) (non-inheritable): inside INPUT_CB, what generated the bytes: "KEY" (a key typed by the
+user), "PASTE" (a paste, CLIPBOARD=PASTE or INSERT), "INPUT" (INPUT or INPUTDATA), "MOUSE" (a mouse report, or a wheel
+turned into cursor keys on the alternate screen), "FOCUS" (a focus report) or "REPLY" (the answer of the terminal to
+a query from the application). NULL outside INPUT_CB.
+
 **DETECTLINKS** (non-inheritable): detects URLs (http, https, ftp, file and mailto) in the text and
 makes them links, like OSC 8 hyperlinks. Can be YES or NO. Default: "YES".
 
@@ -185,7 +198,7 @@ In Windows, it is "NO" before Windows 10 version 1809.
 ### Callbacks
 
 **INPUT_CB**: action generated when the user types in the terminal or the terminal answers a query from the application.
-The bytes are encoded in xterm keyboard format.
+The bytes are encoded in xterm keyboard format. INPUTSOURCE tells what generated them.
 
     int function(Ihandle *ih, char *bytes, int len);
 

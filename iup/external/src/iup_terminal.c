@@ -46,6 +46,7 @@ struct _IcontrolData
   Iterm term;
   int ch_w, ch_h;
   int pad_x, pad_y;
+  const char* input_source;
   unsigned int cursor_color, sel_bg, sel_fg;
   int view_offset;
   int has_focus;
@@ -1174,9 +1175,11 @@ static int itermRedraw_CB(Ihandle* ih)
   return IUP_DEFAULT;
 }
 
-static void itermSendInput(Ihandle* ih, const char* bytes, int len)
+static void itermSendInputFrom(Ihandle* ih, const char* source, const char* bytes, int len)
 {
   IFnsi cb;
+  const char* old_source;
+  int ret;
 
   if (ih->data->pty)
   {
@@ -1185,8 +1188,21 @@ static void itermSendInput(Ihandle* ih, const char* bytes, int len)
   }
 
   cb = (IFnsi)IupGetCallback(ih, "INPUT_CB");
-  if (cb && cb(ih, (char*)bytes, len) == IUP_CLOSE)
+  if (!cb)
+    return;
+
+  old_source = ih->data->input_source;
+  ih->data->input_source = source;
+  ret = cb(ih, (char*)bytes, len);
+  if (iupObjectCheck(ih))
+    ih->data->input_source = old_source;
+  if (ret == IUP_CLOSE)
     IupExitLoop();
+}
+
+static void itermSendInput(Ihandle* ih, const char* bytes, int len)
+{
+  itermSendInputFrom(ih, "KEY", bytes, len);
 }
 
 static void itermXY2Cell(Ihandle* ih, int x, int y, int* col, int* vr)
@@ -1225,7 +1241,7 @@ static void itermSendMouse(Ihandle* ih, int btn, int press, int col, int vr)
       return;
     len = sprintf(buf, "\033[M%c%c%c", (char)(32 + btn), (char)(33 + col), (char)(33 + vr));
   }
-  itermSendInput(ih, buf, len);
+  itermSendInputFrom(ih, "MOUSE", buf, len);
 }
 
 static int itermLinkModifier(Ihandle* ih, const char* status)
@@ -1283,7 +1299,7 @@ static void itermOpenLink(Ihandle* ih, const char* uri)
 
 static void itermModelResponse(void* user, const char* bytes, int len)
 {
-  itermSendInput((Ihandle*)user, bytes, len);
+  itermSendInputFrom((Ihandle*)user, "REPLY", bytes, len);
 }
 
 static void itermModelBell(void* user)
@@ -1426,7 +1442,7 @@ static int itermScroll_CB(Ihandle* ih, int op, float posx, float posy)
 static int itermFocus_CB(Ihandle* ih, int focus)
 {
   if (ih->data->term.modes & ITERM_MODE_FOCUS)
-    itermSendInput(ih, focus ? "\033[I" : "\033[O", 3);
+    itermSendInputFrom(ih, "FOCUS", focus ? "\033[I" : "\033[O", 3);
   ih->data->has_focus = focus;
   ih->data->blink_on = 1;
   if (ih->data->blink_timer)
@@ -1488,12 +1504,12 @@ static void itermPasteText(Ihandle* ih, const char* text)
   len = (int)strlen(text);
   if (t->modes & ITERM_MODE_BRACKPASTE)
   {
-    itermSendInput(ih, "\033[200~", 6);
-    itermSendInput(ih, text, len);
-    itermSendInput(ih, "\033[201~", 6);
+    itermSendInputFrom(ih, "PASTE", "\033[200~", 6);
+    itermSendInputFrom(ih, "PASTE", text, len);
+    itermSendInputFrom(ih, "PASTE", "\033[201~", 6);
   }
   else
-    itermSendInput(ih, text, len);
+    itermSendInputFrom(ih, "PASTE", text, len);
   itermScrollOnKey(ih);
 }
 
@@ -1670,7 +1686,7 @@ static int itermWheel_CB(Ihandle* ih, float delta, int x, int y, char* status)
                       ? (delta > 0 ? "\033OA" : "\033OB")
                       : (delta > 0 ? "\033[A" : "\033[B");
     for (i = 0; i < lines; i++)
-      itermSendInput(ih, seq, 3);
+      itermSendInputFrom(ih, "MOUSE", seq, 3);
     return IUP_DEFAULT;
   }
 
@@ -1987,6 +2003,26 @@ static int itermSetWriteDataAttrib(Ihandle* ih, const char* value)
     itermAfterOutput(ih);
   }
   return 0;
+}
+
+static int itermSetInputAttrib(Ihandle* ih, const char* value)
+{
+  if (value && value[0])
+    itermSendInputFrom(ih, "INPUT", value, (int)strlen(value));
+  return 0;
+}
+
+static int itermSetInputDataAttrib(Ihandle* ih, const char* value)
+{
+  int size = iupAttribGetInt(ih, "INPUTDATASIZE");
+  if (value && size > 0)
+    itermSendInputFrom(ih, "INPUT", value, size);
+  return 0;
+}
+
+static char* itermGetInputSourceAttrib(Ihandle* ih)
+{
+  return (char*)ih->data->input_source;
 }
 
 static int itermSetAppendAttrib(Ihandle* ih, const char* value)
@@ -2874,6 +2910,10 @@ Iclass* iupTerminalNewClass(void)
   iupClassRegisterAttribute(ic, "APPEND", NULL, itermSetAppendAttrib, NULL, NULL, IUPAF_WRITEONLY | IUPAF_NOT_MAPPED | IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "WRITEDATA", NULL, itermSetWriteDataAttrib, NULL, NULL, IUPAF_NO_STRING | IUPAF_WRITEONLY | IUPAF_NOT_MAPPED | IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "WRITEDATASIZE", NULL, NULL, NULL, NULL, IUPAF_NOT_MAPPED | IUPAF_NO_INHERIT);
+  iupClassRegisterAttribute(ic, "INPUT", NULL, itermSetInputAttrib, NULL, NULL, IUPAF_WRITEONLY | IUPAF_NOT_MAPPED | IUPAF_NO_INHERIT);
+  iupClassRegisterAttribute(ic, "INPUTDATA", NULL, itermSetInputDataAttrib, NULL, NULL, IUPAF_NO_STRING | IUPAF_WRITEONLY | IUPAF_NOT_MAPPED | IUPAF_NO_INHERIT);
+  iupClassRegisterAttribute(ic, "INPUTDATASIZE", NULL, NULL, NULL, NULL, IUPAF_NOT_MAPPED | IUPAF_NO_INHERIT);
+  iupClassRegisterAttribute(ic, "INPUTSOURCE", itermGetInputSourceAttrib, NULL, NULL, NULL, IUPAF_READONLY | IUPAF_NO_SAVE | IUPAF_NOT_MAPPED | IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "BACKSPACEKEY", NULL, NULL, IUPAF_SAMEASSYSTEM, "DEL", IUPAF_NOT_MAPPED | IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "DELETEKEY", NULL, NULL, IUPAF_SAMEASSYSTEM, "SEQUENCE", IUPAF_NOT_MAPPED | IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "ALTKEY", NULL, NULL, IUPAF_SAMEASSYSTEM, "ESCAPE", IUPAF_NOT_MAPPED | IUPAF_NO_INHERIT);
