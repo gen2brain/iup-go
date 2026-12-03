@@ -2431,7 +2431,7 @@ static void motTreeButtonEvent(Widget w, Ihandle* ih, XButtonEvent* evt, Boolean
       if (elapsed > (3*doubleclicktime)/2 && elapsed <= 3*doubleclicktime)
         clicktwice = 1;
 
-      if (clicktwice && wLastItem && wLastItem==wItem)
+      if (clicktwice && wLastItem && wLastItem==wItem && ih->data->show_rename == 1)
       {
         motTreeSetRenameAttrib(ih, NULL);
         *cont = False;

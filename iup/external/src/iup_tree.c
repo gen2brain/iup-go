@@ -443,18 +443,23 @@ static int iTreeSetCtrlAttrib(Ihandle* ih, const char* value)
   return 1;
 }
 
-static char* iTreeGetShowRenameAttrib(Ihandle* ih)
+int iupTreeShowRenameValue(const char* value)
 {
-  return iupStrReturnBoolean (ih->data->show_rename);
+  if (iupStrEqualNoCase(value, "KEY"))
+    return 2;
+  return iupStrBoolean(value) ? 1 : 0;
+}
+
+char* iupTreeGetShowRenameAttrib(Ihandle* ih)
+{
+  if (ih->data->show_rename == 2)
+    return "KEY";
+  return iupStrReturnBoolean(ih->data->show_rename);
 }
 
 static int iTreeSetShowRenameAttrib(Ihandle* ih, const char* value)
 {
-  if (iupStrBoolean(value))
-    ih->data->show_rename = 1;
-  else
-    ih->data->show_rename = 0;
-
+  ih->data->show_rename = iupTreeShowRenameValue(value);
   return 0;
 }
 
@@ -904,7 +909,7 @@ Iclass* iupTreeNewClass(void)
   /* IupTree Attributes - GENERAL */
   iupClassRegisterAttribute(ic, "DRAGDROPTREE", NULL, iTreeSetDragDropTreeAttrib, NULL, NULL, IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "SHOWDRAGDROP", iTreeGetShowDragDropAttrib, iTreeSetShowDragDropAttrib, NULL, NULL, IUPAF_NOT_MAPPED|IUPAF_NO_INHERIT);
-  iupClassRegisterAttribute(ic, "SHOWRENAME",   iTreeGetShowRenameAttrib,   iTreeSetShowRenameAttrib,   NULL, NULL, IUPAF_NOT_MAPPED|IUPAF_NO_INHERIT);
+  iupClassRegisterAttribute(ic, "SHOWRENAME",   iupTreeGetShowRenameAttrib,   iTreeSetShowRenameAttrib,   NULL, NULL, IUPAF_NOT_MAPPED|IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "SHOWTOGGLE",   iTreeGetShowToggleAttrib,   iTreeSetShowToggleAttrib,   NULL, NULL, IUPAF_NOT_MAPPED|IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "ADDEXPANDED",  iTreeGetAddExpandedAttrib,  iTreeSetAddExpandedAttrib,  IUPAF_SAMEASSYSTEM, "YES", IUPAF_NOT_MAPPED|IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "COUNT",        iTreeGetCountAttrib, NULL, NULL, NULL, IUPAF_NO_DEFAULTVALUE|IUPAF_READONLY|IUPAF_NO_INHERIT);

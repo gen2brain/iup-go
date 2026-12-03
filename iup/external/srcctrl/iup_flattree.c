@@ -2223,7 +2223,7 @@ static int iFlatTreeButton_CB(Ihandle* ih, int button, int pressed, int x, int y
       }
       else
       {
-        if (ih->data->show_rename && id == ih->data->focus_id && x > xmin + img_w + ih->data->icon_spacing)
+        if (ih->data->show_rename == 1 && id == ih->data->focus_id && x > xmin + img_w + ih->data->icon_spacing)
         {
           unsigned int current_click = iupdrvGetTickCount();
           if (ih->data->last_click && current_click - ih->data->last_click < 1000)
@@ -3957,12 +3957,16 @@ static int iFlatTreeSetTopItemAttrib(Ihandle* ih, const char* value)
 
 static char* iFlatTreeGetShowRenameAttrib(Ihandle* ih)
 {
+  if (ih->data->show_rename == 2)
+    return "KEY";
   return iupStrReturnBoolean(ih->data->show_rename);
 }
 
 static int iFlatTreeSetShowRenameAttrib(Ihandle* ih, const char* value)
 {
-  if (iupStrBoolean(value))
+  if (iupStrEqualNoCase(value, "KEY"))
+    ih->data->show_rename = 2;
+  else if (iupStrBoolean(value))
     ih->data->show_rename = 1;
   else
     ih->data->show_rename = 0;

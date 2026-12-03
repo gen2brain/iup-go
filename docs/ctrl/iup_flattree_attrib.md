@@ -308,7 +308,7 @@ The specified node is removed. User data and all node attributes are preserved.
 
 ### Editing
 
-**RENAME** (write-only): Forces a rename action to take place. Valid only when SHOWRENAME=YES.
+**RENAME** (write-only): Forces a rename action to take place. Valid only when SHOWRENAME=YES or KEY.
 
 **RENAMECARET** (write-only): the caret’s position of the text box when in-place renaming.
 Same as the CARET attribute for [IupText](../elem/iup_text.md), but here is used only once after SHOWRENAME_CB is called and before the text box is shown.
@@ -316,8 +316,9 @@ Same as the CARET attribute for [IupText](../elem/iup_text.md), but here is used
 **RENAMESELECTION** (write-only): the selection interval of the text box when in-place renaming.
 Same as the SELECTION attribute for [IupText](../elem/iup_text.md), but here is used only once after SHOWRENAME_CB is called and before the text box is shown.
 
-**SHOWRENAME** (non-inheritable): Allows the in place rename of a node. Default: "NO".
-F2 and clicking twice only starts to rename a node if SHOWRENAME=YES.
+**SHOWRENAME** (non-inheritable): Allows the in place rename of a node.
+Can be "YES" (clicking twice the node, F2 and RENAME start the rename), "KEY" (only F2 and RENAME start the rename) or "NO".
+Default: "NO".
 
 ### Drag&Drop
 

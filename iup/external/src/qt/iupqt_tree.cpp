@@ -1697,13 +1697,15 @@ static char* qtTreeGetScrollVisibleAttrib(Ihandle* ih)
 
 static int qtTreeSetShowRenameAttrib(Ihandle* ih, const char* value)
 {
-  ih->data->show_rename = iupStrBoolean(value);
+  ih->data->show_rename = iupTreeShowRenameValue(value);
 
   if (ih->handle)
   {
     auto* tree = reinterpret_cast<IupQtTree*>(ih->handle);
-    if (ih->data->show_rename)
+    if (ih->data->show_rename == 1)
       tree->setEditTriggers(QAbstractItemView::SelectedClicked | QAbstractItemView::EditKeyPressed);
+    else if (ih->data->show_rename == 2)
+      tree->setEditTriggers(QAbstractItemView::EditKeyPressed);
     else
       tree->setEditTriggers(QAbstractItemView::NoEditTriggers);
 
@@ -2162,8 +2164,10 @@ static int qtTreeMapMethod(Ihandle* ih)
     }
   }
 
-  if (ih->data->show_rename)
+  if (ih->data->show_rename == 1)
     tree->setEditTriggers(QAbstractItemView::SelectedClicked | QAbstractItemView::EditKeyPressed);
+  else if (ih->data->show_rename == 2)
+    tree->setEditTriggers(QAbstractItemView::EditKeyPressed);
   else
     tree->setEditTriggers(QAbstractItemView::NoEditTriggers);
 
@@ -2304,7 +2308,7 @@ extern "C" IUP_SDK_API void iupdrvTreeInitClass(Iclass* ic)
   iupClassRegisterAttribute(ic, "HLCOLOR", nullptr, qtTreeSetHlColorAttrib, IUPAF_SAMEASSYSTEM, "TXTHLCOLOR", IUPAF_NOT_MAPPED | IUPAF_NO_INHERIT);
 
   /* IupTree Attributes - GENERAL */
-  iupClassRegisterAttribute(ic, "SHOWRENAME", nullptr, qtTreeSetShowRenameAttrib, nullptr, nullptr, IUPAF_DEFAULT);
+  iupClassRegisterAttribute(ic, "SHOWRENAME", iupTreeGetShowRenameAttrib, qtTreeSetShowRenameAttrib, nullptr, nullptr, IUPAF_DEFAULT);
   iupClassRegisterAttribute(ic, "RENAME", nullptr, qtTreeSetRenameAttrib, nullptr, nullptr, IUPAF_WRITEONLY | IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "TOPITEM", nullptr, qtTreeSetTopItemAttrib, nullptr, nullptr, IUPAF_WRITEONLY | IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "COUNT", qtTreeGetCountAttrib, nullptr, nullptr, nullptr, IUPAF_READONLY | IUPAF_NO_INHERIT);

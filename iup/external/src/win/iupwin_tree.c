@@ -1810,7 +1810,9 @@ static int winTreeSetRenameAttrib(Ihandle* ih, const char* value)
     HTREEITEM hItemFocus;
     SetFocus(ih->handle); /* the tree must have focus to activate the edit */
     hItemFocus = iupdrvTreeGetFocusNode(ih);
+    iupAttribSet(ih, "_IUPWIN_RENAME_REQUEST", "1");
     SendMessage(ih->handle, TVM_EDITLABEL, 0, (LPARAM)hItemFocus);
+    iupAttribSet(ih, "_IUPWIN_RENAME_REQUEST", NULL);
   }
 
   (void)value;
@@ -2410,7 +2412,7 @@ static int winTreeMouseMultiSelect(Ihandle* ih, int x, int y)
 
   old_select = winTreeIsNodeSelected(ih, hItem);
 
-  if (ih->data->show_rename && old_select && (info.flags & TVHT_ONITEMLABEL) &&
+  if (ih->data->show_rename == 1 && old_select && (info.flags & TVHT_ONITEMLABEL) &&
       hItem == (HTREEITEM)SendMessage(ih->handle, TVM_GETNEXTITEM, TVGN_CARET, 0))
   {
     iupAttribSet(ih, "_IUPTREE_RENAMEITEM", (char*)hItem);
@@ -2845,7 +2847,7 @@ static int winTreeWmNotify(Ihandle* ih, NMHDR* msg_info, int* result)
     NMTVDISPINFO* info = (NMTVDISPINFO*)msg_info;
     IFni cbShowRename;
 
-    if (!ih->data->show_rename)
+    if (!ih->data->show_rename || (ih->data->show_rename == 2 && !iupAttribGet(ih, "_IUPWIN_RENAME_REQUEST")))
     {
       *result = TRUE;  /* prevent the change */
       return 1;

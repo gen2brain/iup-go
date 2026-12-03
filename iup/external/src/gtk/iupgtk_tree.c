@@ -1892,8 +1892,13 @@ static int gtkTreeSetRenameAttrib(Ihandle* ih, const char* value)
     gtk_tree_view_get_cursor(GTK_TREE_VIEW(ih->handle), &path, &focus_column);
     if (path)
     {
+      GtkCellRenderer* renderer_txt = (GtkCellRenderer*)iupAttribGet(ih, "_IUPGTK_RENDERER_TEXT");
       gtk_tree_model_get_iter(gtk_tree_view_get_model(GTK_TREE_VIEW(ih->handle)), &iterItem, path);
+      if (ih->data->show_rename == 2)
+        g_object_set(G_OBJECT(renderer_txt), "editable", TRUE, NULL);
       gtkTreeSetFocus(ih, path, &iterItem, TRUE); /* start editing */
+      if (ih->data->show_rename == 2)
+        g_object_set(G_OBJECT(renderer_txt), "editable", FALSE, NULL);
       gtk_tree_path_free(path);
     }
   }
@@ -2066,15 +2071,12 @@ static int gtkTreeSetFgColorAttrib(Ihandle* ih, const char* value)
 
 static int gtkTreeSetShowRenameAttrib(Ihandle* ih, const char* value)
 {
-  if (iupStrBoolean(value))
-    ih->data->show_rename = 1;
-  else
-    ih->data->show_rename = 0;
+  ih->data->show_rename = iupTreeShowRenameValue(value);
 
   if (ih->handle)
   {
     GtkCellRenderer* renderer_txt = (GtkCellRenderer*)iupAttribGet(ih, "_IUPGTK_RENDERER_TEXT");
-    g_object_set(G_OBJECT(renderer_txt), "editable", ih->data->show_rename, NULL);
+    g_object_set(G_OBJECT(renderer_txt), "editable", ih->data->show_rename == 1, NULL);
   }
 
   return 0;
@@ -3220,7 +3222,7 @@ static int gtkTreeMapMethod(Ihandle* ih)
 #endif
   iupAttribSet(ih, "_IUPGTK_RENDERER_TEXT", (char*)renderer_txt);
 
-  if (ih->data->show_rename)
+  if (ih->data->show_rename == 1)
     g_object_set(G_OBJECT(renderer_txt), "editable", TRUE, NULL);
 
   g_object_set(G_OBJECT(renderer_txt), "xpad", 0, NULL);

@@ -545,7 +545,7 @@ static void cocoaTreeSetFocus(Ihandle* ih, int id);
 
 #ifdef GNUSTEP
   NSInteger click_row = [self rowAtPoint:[self convertPoint:[event locationInWindow] fromView:nil]];
-  BOOL rename_click = self.ih && self.ih->data->show_rename && [event clickCount] == 1 && click_row >= 0 &&
+  BOOL rename_click = self.ih && self.ih->data->show_rename == 1 && [event clickCount] == 1 && click_row >= 0 &&
                       click_row == [self selectedRow] && [[self window] firstResponder] == self;
 
   [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(beginRename) object:nil];
@@ -785,6 +785,9 @@ static void cocoaTreeSetFocus(Ihandle* ih, int id);
   [self setSelectable:NO];
   [self setDelegate:nil];
   [[outlineView window] performSelector:@selector(makeFirstResponder:) withObject:outlineView afterDelay:0];
+#else
+  if ([outlineView ih] && [outlineView ih]->data->show_rename == 2)
+    [self setEditable:NO];
 #endif
 
   NSInteger row = [outlineView rowForView:[self superview]];
@@ -844,6 +847,9 @@ static void cocoaTreeSetFocus(Ihandle* ih, int id);
     [self setEditable:NO];
     [self setSelectable:NO];
     [self setDelegate:nil];
+#else
+    if ([outlineView ih] && [outlineView ih]->data->show_rename == 2)
+      [self setEditable:NO];
 #endif
     [[outlineView window] makeFirstResponder:outlineView];
     return YES;
@@ -1480,7 +1486,7 @@ static NSImage* helperGetActiveImageForTreeItem(IupCocoaTreeItem* tree_item, Iup
     [text_field setEditable:NO];
     [text_field setDelegate:nil];
 #else
-    [text_field setEditable:(BOOL)ih->data->show_rename];
+    [text_field setEditable:(BOOL)(ih->data->show_rename == 1)];
     if (ih->data->show_rename)
     {
       [text_field setDelegate:text_field];
@@ -4608,6 +4614,8 @@ static int cocoaTreeSetRenameAttrib(Ihandle* ih, const char* value)
         }
       }
 #else
+      if (ih->data->show_rename == 2)
+        [[(NSTableCellView*)[outline_view viewAtColumn:0 row:selected_row makeIfNecessary:NO] textField] setEditable:YES];
       [outline_view editColumn:0 row:selected_row withEvent:nil select:YES];
 #endif
     }
@@ -4618,8 +4626,7 @@ static int cocoaTreeSetRenameAttrib(Ihandle* ih, const char* value)
 
 static int cocoaTreeSetShowRenameAttrib(Ihandle* ih, const char* value)
 {
-  bool show_rename = iupStrBoolean(value);
-  ih->data->show_rename = show_rename;
+  ih->data->show_rename = iupTreeShowRenameValue(value);
 
   if (ih->handle)
   {

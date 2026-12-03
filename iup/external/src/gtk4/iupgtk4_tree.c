@@ -842,7 +842,7 @@ iupgtk4TreeLabelClickPressed(GtkGestureClick* gesture, int n_press, double x, do
     return;
   }
 
-  if (button == GDK_BUTTON_PRIMARY)
+  if (button == GDK_BUTTON_PRIMARY && ih->data->show_rename == 1)
   {
     gboolean is_selected = gtk_list_item_get_selected(list_item);
 
@@ -2473,7 +2473,7 @@ static int gtkTreeSetFgColorAttrib(Ihandle* ih, const char* value)
 
 static int gtkTreeSetShowRenameAttrib(Ihandle* ih, const char* value)
 {
-  ih->data->show_rename = iupStrBoolean(value) ? 1 : 0;
+  ih->data->show_rename = iupTreeShowRenameValue(value);
   return 0;
 }
 

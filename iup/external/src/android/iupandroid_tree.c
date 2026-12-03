@@ -832,12 +832,12 @@ static int androidTreeSetImageBranchExpandedAttrib(Ihandle* ih, const char* valu
 
 static int androidTreeSetShowRenameAttrib(Ihandle* ih, const char* value)
 {
-  ih->data->show_rename = iupStrBoolean(value);
+  ih->data->show_rename = iupTreeShowRenameValue(value);
   if (!ih->handle) return 1;
   JNIEnv* env = iupAndroid_GetEnvThreadSafe();
   jclass cls = androidTreeFindClass(env);
   jmethodID m = (*env)->GetStaticMethodID(env, cls, "setShowRename", "(Landroid/view/View;Z)V");
-  (*env)->CallStaticVoidMethod(env, cls, m, ih->handle, (jboolean)ih->data->show_rename);
+  (*env)->CallStaticVoidMethod(env, cls, m, ih->handle, (jboolean)(ih->data->show_rename == 1));
   iupAndroid_CheckException(env, "setShowRename");
   (*env)->DeleteLocalRef(env, cls);
   return 1;
@@ -854,11 +854,6 @@ static int androidTreeSetShowDragDropAttrib(Ihandle* ih, const char* value)
   iupAndroid_CheckException(env, "setShowDragDrop");
   (*env)->DeleteLocalRef(env, cls);
   return 1;
-}
-
-static char* androidTreeGetShowRenameAttrib(Ihandle* ih)
-{
-  return iupStrReturnBoolean(ih->data->show_rename);
 }
 
 static int androidTreeSetRenameAttrib(Ihandle* ih, const char* value)
@@ -1225,7 +1220,7 @@ IUP_SDK_API void iupdrvTreeInitClass(Iclass* ic)
   iupClassRegisterAttribute(ic, "IMAGEBRANCHCOLLAPSED", NULL, androidTreeSetImageBranchCollapsedAttrib, IUPAF_SAMEASSYSTEM, "IMGCOLLAPSED", IUPAF_IHANDLENAME|IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "IMAGEBRANCHEXPANDED", NULL, androidTreeSetImageBranchExpandedAttrib, IUPAF_SAMEASSYSTEM, "IMGEXPANDED", IUPAF_IHANDLENAME|IUPAF_NO_INHERIT);
 
-  iupClassRegisterReplaceAttribFunc(ic, "SHOWRENAME", androidTreeGetShowRenameAttrib, androidTreeSetShowRenameAttrib);
+  iupClassRegisterReplaceAttribFunc(ic, "SHOWRENAME", iupTreeGetShowRenameAttrib, androidTreeSetShowRenameAttrib);
   iupClassRegisterAttribute(ic, "RENAME", NULL, androidTreeSetRenameAttrib, NULL, NULL, IUPAF_WRITEONLY|IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "SHOWDRAGDROP", NULL, androidTreeSetShowDragDropAttrib, NULL, NULL, IUPAF_NO_INHERIT);
 }

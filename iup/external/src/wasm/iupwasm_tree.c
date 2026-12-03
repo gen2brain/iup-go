@@ -897,7 +897,7 @@ EMSCRIPTEN_KEEPALIVE void iupwasmTreeSelect(int treeId, int rowId, int ctrl, int
   if (id < 0)
     return;
 
-  if (!ctrl && !shift && ih->data->show_rename &&
+  if (!ctrl && !shift && ih->data->show_rename == 1 &&
       iupdrvTreeGetFocusNode(ih) == (InodeHandle*)(intptr_t)rowId)
   {
     wasmTreeStartRename(ih, treeId, (InodeHandle*)(intptr_t)rowId);

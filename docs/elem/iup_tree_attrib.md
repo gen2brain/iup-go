@@ -275,7 +275,7 @@ Ignored if set before map.
 
 ### Editing
 
-**RENAME** (write-only): Forces a rename action to take place. Valid only when SHOWRENAME=YES.
+**RENAME** (write-only): Forces a rename action to take place. Valid only when SHOWRENAME=YES or KEY.
 
 **RENAMECARET** (write-only): the caret’s position of the text box when in-place renaming.
 Same as the CARET attribute for [IupText](iup_text.md), but here is used only once after SHOWRENAME_CB is called and before the text box is shown.
@@ -284,8 +284,9 @@ Same as the CARET attribute for [IupText](iup_text.md), but here is used only on
 Same as the SELECTION attribute for [IupText](iup_text.md), but here is used only once after SHOWRENAME_CB is called and before the text box is shown.
 
 **SHOWRENAME** (creation in Windows) (non-inheritable): Allows the in place rename of a node.
-Default: "NO". F2 and clicking twice only starts to rename a node if SHOWRENAME=YES.
-In Windows, it must be set to YES before map, but can be changed later.
+Can be "YES" (clicking twice the node, F2 and RENAME start the rename), "KEY" (only F2 and RENAME start the rename) or "NO".
+Default: "NO".
+In Windows, it must be set to YES or KEY before map, but can be changed later.
 
 ### Drag&Drop
 

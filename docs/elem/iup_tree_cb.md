@@ -75,7 +75,7 @@ It is called before the BRANCH\*_CB callbacks.
 ------------------------------------------------------------------------
 
 **SHOWRENAME_CB**: Action generated when a node is about to be renamed.
-It occurs when the user clicks twice the node or presses **F2**. Called only if SHOWRENAME=YES.
+It occurs when the user clicks twice the node or presses **F2**. Called only if SHOWRENAME=YES or KEY.
 
     int function(Ihandle *ih, int id);
 
@@ -86,7 +86,7 @@ It occurs when the user clicks twice the node or presses **F2**. Called only if 
 
 **RENAME_CB**: Action generated after a node was renamed in place.
 It occurs when the user presses **Enter** after editing the name, or when the text box loses its focus.
-Called only if SHOWRENAME=YES.
+Called only if SHOWRENAME=YES or KEY.
 
     int function(Ihandle *ih, int id, char *title);
 

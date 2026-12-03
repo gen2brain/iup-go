@@ -1604,7 +1604,7 @@ static int fltkTreeSetRenameAttrib(Ihandle* ih, const char* value)
 
 static int fltkTreeSetShowRenameAttrib(Ihandle* ih, const char* value)
 {
-  ih->data->show_rename = iupStrBoolean(value);
+  ih->data->show_rename = iupTreeShowRenameValue(value);
   return 0;
 }
 
@@ -1892,7 +1892,7 @@ extern "C" IUP_SDK_API void iupdrvTreeInitClass(Iclass* ic)
   iupClassRegisterAttribute(ic, "FGCOLOR", nullptr, fltkTreeSetFgColorAttrib, IUPAF_SAMEASSYSTEM, "TXTFGCOLOR", IUPAF_DEFAULT);
 
   /* IupTree Attributes - GENERAL */
-  iupClassRegisterAttribute(ic, "SHOWRENAME", nullptr, fltkTreeSetShowRenameAttrib, nullptr, nullptr, IUPAF_DEFAULT);
+  iupClassRegisterAttribute(ic, "SHOWRENAME", iupTreeGetShowRenameAttrib, fltkTreeSetShowRenameAttrib, nullptr, nullptr, IUPAF_DEFAULT);
   iupClassRegisterAttribute(ic, "RENAME", nullptr, fltkTreeSetRenameAttrib, nullptr, nullptr, IUPAF_WRITEONLY | IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "TOPITEM", nullptr, fltkTreeSetTopItemAttrib, nullptr, nullptr, IUPAF_WRITEONLY | IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "COUNT", fltkTreeGetCountAttrib, nullptr, nullptr, nullptr, IUPAF_READONLY | IUPAF_NO_INHERIT);

@@ -630,7 +630,7 @@ static void eflTreeClickCallback(void* data, const Efl_Event* ev)
   if (button != 1)
     return;
 
-  if (!ih->data->show_rename)
+  if (ih->data->show_rename != 1)
     return;
 
   if (iupAttribGet(ih, "_IUP_EFL_EDITING_ENTRY"))
@@ -2388,10 +2388,7 @@ static int eflTreeSetToggleVisibleAttrib(Ihandle* ih, int id, const char* value)
 
 static int eflTreeSetShowRenameAttrib(Ihandle* ih, const char* value)
 {
-  if (iupStrBoolean(value))
-    ih->data->show_rename = 1;
-  else
-    ih->data->show_rename = 0;
+  ih->data->show_rename = iupTreeShowRenameValue(value);
   return 0;
 }
 

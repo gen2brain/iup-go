@@ -2483,7 +2483,7 @@ static int winuiTreeMapMethod(Ihandle* ih)
   });
 
   aux->doubleTappedToken = treeView.DoubleTapped([ih](IInspectable const&, DoubleTappedRoutedEventArgs const& args) {
-    if (!ih->data->show_rename)
+    if (ih->data->show_rename != 1)
       return;
 
     TreeView tv = winuiTreeGetTreeView(ih);

@@ -1558,7 +1558,7 @@ static char* qmlTreeGetScrollVisibleAttrib(Ihandle* ih)
 
 static int qmlTreeSetShowRenameAttrib(Ihandle* ih, const char* value)
 {
-  ih->data->show_rename = iupStrBoolean(value);
+  ih->data->show_rename = iupTreeShowRenameValue(value);
   return 0;
 }
 
@@ -2503,7 +2503,7 @@ static void qmlTreeRowClicked(Ihandle* ih, int row)
     data->press_collapse = false;
   }
 
-  if (!data->press_was_current || !ih->data->show_rename)
+  if (!data->press_was_current || ih->data->show_rename != 1)
     return;
 
   int gen = ++data->rename_gen;
@@ -2751,7 +2751,7 @@ extern "C" IUP_SDK_API void iupdrvTreeInitClass(Iclass* ic)
   iupClassRegisterAttribute(ic, "HLCOLOR", nullptr, qmlTreeSetHlColorAttrib, IUPAF_SAMEASSYSTEM, "TXTHLCOLOR", IUPAF_NOT_MAPPED | IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "FONT", nullptr, qmlTreeSetFontAttrib, IUPAF_SAMEASSYSTEM, "DEFAULTFONT", IUPAF_NOT_MAPPED);
 
-  iupClassRegisterAttribute(ic, "SHOWRENAME", nullptr, qmlTreeSetShowRenameAttrib, nullptr, nullptr, IUPAF_DEFAULT);
+  iupClassRegisterAttribute(ic, "SHOWRENAME", iupTreeGetShowRenameAttrib, qmlTreeSetShowRenameAttrib, nullptr, nullptr, IUPAF_DEFAULT);
   iupClassRegisterAttribute(ic, "RENAME", nullptr, qmlTreeSetRenameAttrib, nullptr, nullptr, IUPAF_WRITEONLY | IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "TOPITEM", nullptr, qmlTreeSetTopItemAttrib, nullptr, nullptr, IUPAF_WRITEONLY | IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "COUNT", qmlTreeGetCountAttrib, nullptr, nullptr, nullptr, IUPAF_READONLY | IUPAF_NO_INHERIT);
