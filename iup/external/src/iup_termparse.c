@@ -891,6 +891,7 @@ static void itermByte(Iterm* t, unsigned char c)
     {
       if (c == ';')
       {
+        t->osc_buf[t->osc_len] = 0;
         t->osc_cmd = atoi(t->osc_buf);
         t->osc_len = 0;
         t->osc_buf[0] = 0;
