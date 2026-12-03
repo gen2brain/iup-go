@@ -62,6 +62,7 @@ typedef struct _IeflTableData
   int visible_row_count;
   Ecore_Job* scroll_job;
   Ecore_Job* colsync_job;
+  Ecore_Job* pool_job;
   int sort_column;             /* Currently sorted column (1-based, 0=none) */
   int sort_ascending;          /* 1=ascending, 0=descending */
 } IeflTableData;
@@ -1335,33 +1336,6 @@ static void eflTableRowDragPointerUp(void* cb_data, const Efl_Event* ev)
   }
 }
 
-static void eflTableResizeCallback(void* data, const Efl_Event* ev)
-{
-  Ihandle* ih = (Ihandle*)data;
-  IeflTableData* table_data = IEFL_TABLE_DATA(ih);
-
-  (void)ev;
-
-  if (!iupObjectCheck(ih))
-    return;
-
-  if (table_data && table_data->scroller && table_data->table)
-  {
-    Evas_Coord vp_w, table_w, table_h;
-    {
-      Eina_Rect sg = efl_gfx_entity_geometry_get(table_data->scroller);
-      Eina_Rect tg = efl_gfx_entity_geometry_get(table_data->table);
-      vp_w = sg.w;
-      table_w = tg.w; table_h = tg.h;
-    }
-
-    if (vp_w > table_w && vp_w > 0)
-      efl_gfx_entity_size_set(table_data->table, EINA_SIZE2D(vp_w, table_h));
-  }
-
-  eflTableUpdateFocusCell(ih);
-}
-
 static void eflTableFocusRectJob(void* data)
 {
   Ihandle* ih = (Ihandle*)data;
@@ -2049,14 +2023,30 @@ static int eflTablePoolSize(Ihandle* ih)
 {
   IeflTableData* data = IEFL_TABLE_DATA(ih);
   int row_height = data->row_height > 0 ? data->row_height : DEFAULT_ROW_HEIGHT;
-  int screen_width = 0, screen_height = 0;
-  int rows = 50;
+  int view_h = ih->currentheight - data->header_height;
+  int screen_w = 0, screen_h = 0;
+  int rows;
 
-  iupdrvGetScreenSize(&screen_width, &screen_height);
-  if (screen_height > 0)
-    rows = screen_height / row_height + 5;
+  if (view_h > 0)
+    rows = view_h / row_height + 2;
+  else
+  {
+    rows = iupAttribGetInt(ih, "VISIBLELINES");
+    rows = (rows > 0 ? rows : 10) + 2;
+  }
+
+  iupdrvGetScreenSize(&screen_w, &screen_h);
+  if (screen_h > 0 && rows > screen_h / row_height + 2)
+    rows = screen_h / row_height + 2;
 
   return rows < ih->data->num_lin ? rows : ih->data->num_lin;
+}
+
+static int eflTablePoolNeedsRebuild(Ihandle* ih)
+{
+  IeflTableData* data = IEFL_TABLE_DATA(ih);
+  int rows = eflTablePoolSize(ih);
+  return data->alloc_num_lin < rows || data->alloc_num_lin > 2 * rows || data->alloc_num_lin > ih->data->num_lin;
 }
 
 static void eflTableBuildCells(Ihandle* ih)
@@ -2338,6 +2328,55 @@ static void eflTableRebuildCells(Ihandle* ih)
     eflTableUpdateVisibleRows(ih, 1);
     evas_event_thaw(evas);
   }
+}
+
+static void eflTablePoolJob(void* cb_data)
+{
+  Ihandle* ih = (Ihandle*)cb_data;
+  IeflTableData* data;
+
+  if (!ih || !iupObjectCheck(ih))
+    return;
+  data = IEFL_TABLE_DATA(ih);
+  if (!data)
+    return;
+  data->pool_job = NULL;
+  if (eflTablePoolNeedsRebuild(ih))
+  {
+    if (data->editing_lin > 0)
+      eflTableEndCellEdit(ih, 1);
+    eflTableRebuildCells(ih);
+  }
+}
+
+static void eflTableResizeCallback(void* data, const Efl_Event* ev)
+{
+  Ihandle* ih = (Ihandle*)data;
+  IeflTableData* table_data = IEFL_TABLE_DATA(ih);
+
+  (void)ev;
+
+  if (!iupObjectCheck(ih))
+    return;
+
+  if (table_data && table_data->scroller && table_data->table)
+  {
+    Evas_Coord vp_w, table_w, table_h;
+    {
+      Eina_Rect sg = efl_gfx_entity_geometry_get(table_data->scroller);
+      Eina_Rect tg = efl_gfx_entity_geometry_get(table_data->table);
+      vp_w = sg.w;
+      table_w = tg.w; table_h = tg.h;
+    }
+
+    if (vp_w > table_w && vp_w > 0)
+      efl_gfx_entity_size_set(table_data->table, EINA_SIZE2D(vp_w, table_h));
+
+    if (!table_data->pool_job && eflTablePoolNeedsRebuild(ih))
+      table_data->pool_job = ecore_job_add(eflTablePoolJob, ih);
+  }
+
+  eflTableUpdateFocusCell(ih);
 }
 
 /****************************************************************************
@@ -2675,7 +2714,7 @@ IUP_SDK_API void iupdrvTableSetNumLin(Ihandle* ih, int num_lin)
   if (!ih->handle || num_lin == old_num_lin || !data)
     return;
 
-  if (eflTablePoolSize(ih) != data->alloc_num_lin)
+  if (eflTablePoolNeedsRebuild(ih))
     eflTableRebuildCells(ih);
   else
     eflTableUpdateVisibleRows(ih, 1);
@@ -3782,6 +3821,11 @@ static void eflTableUnMapMethod(Ihandle* ih)
     {
       ecore_job_del(data->colsync_job);
       data->colsync_job = NULL;
+    }
+    if (data->pool_job)
+    {
+      ecore_job_del(data->pool_job);
+      data->pool_job = NULL;
     }
 
     eflTableClearCells(ih);
