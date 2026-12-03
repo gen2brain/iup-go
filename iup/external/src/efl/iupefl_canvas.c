@@ -282,7 +282,7 @@ static void eflCanvasActionCallback(void* data, const Efl_Event* ev)
   if (size.w <= 0 || size.h <= 0)
     return;
 
-  iupdrvRedrawNow(ih);
+  iupdrvPostRedraw(ih);
 }
 
 static void eflCanvasSetModifierStatus(Efl_Input_Pointer* pointer, char* status)
