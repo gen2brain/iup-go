@@ -506,7 +506,9 @@ static gboolean gtkDialogConfigureEvent(GtkWidget* widget, GdkEventConfigure* ev
 {
   int old_width, old_height, old_x, old_y;
   gint x, y;
-  (void)widget;
+
+  if (evt->window != gtk_widget_get_window(widget))
+    return FALSE;
 
   if (ih->data->menu && ih->data->menu->handle)
   {
