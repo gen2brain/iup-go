@@ -264,10 +264,17 @@ static void eflForwardWheelEvent(void* data, const Efl_Event* ev)
   }
 }
 
+static int eflRectOutside(Eina_Rect r, Eina_Rect c)
+{
+  return r.x + r.w <= c.x || r.x >= c.x + c.w || r.y + r.h <= c.y || r.y >= c.y + c.h;
+}
+
 IUP_DRV_API void iupeflSetPosSize(Ihandle* ih, int x, int y, int width, int height)
 {
   Eo* widget = (Eo*)iupAttribGet(ih, "_IUP_EXTRAPARENT");
   Eo* bg_rect;
+  Eo* clip = NULL;
+  Ihandle* p;
   int abs_x, abs_y;
 
   if (!widget)
@@ -282,6 +289,21 @@ IUP_DRV_API void iupeflSetPosSize(Ihandle* ih, int x, int y, int width, int heig
   abs_x += x;
   abs_y += y;
 
+  for (p = ih->parent; p && !clip; p = p->parent)
+    clip = (Eo*)iupAttribGet(p, "_IUP_EFL_CANVAS_CLIP");
+
+  if (clip && evas_object_clip_get(widget) == clip)
+  {
+    Eina_Rect c = efl_gfx_entity_geometry_get(clip);
+    if (eflRectOutside(EINA_RECT(abs_x, abs_y, width, height), c) && eflRectOutside(efl_gfx_entity_geometry_get(widget), c))
+    {
+      iupAttribSetStrf(ih, "_IUPEFL_CULLED", "%d %d", abs_x, abs_y);
+      iupeflSetSize(widget, width, height);
+      return;
+    }
+  }
+  iupAttribSet(ih, "_IUPEFL_CULLED", NULL);
+
   iupeflSetPosition(widget, abs_x, abs_y);
   iupeflSetSize(widget, width, height);
 
@@ -294,24 +316,15 @@ IUP_DRV_API void iupeflSetPosSize(Ihandle* ih, int x, int y, int width, int heig
     efl_gfx_stack_below(bg_rect, widget);
   }
 
+  if (clip)
   {
-    Ihandle* p = ih->parent;
-    while (p)
+    evas_object_clip_set(widget, clip);
+    if (bg_rect)
+      evas_object_clip_set(bg_rect, clip);
+    if (!iupAttribGet(ih, "_IUPEFL_WHEEL_FORWARD"))
     {
-      Eo* clip = (Eo*)iupAttribGet(p, "_IUP_EFL_CANVAS_CLIP");
-      if (clip)
-      {
-        evas_object_clip_set(widget, clip);
-        if (bg_rect)
-          evas_object_clip_set(bg_rect, clip);
-        if (!iupAttribGet(ih, "_IUPEFL_WHEEL_FORWARD"))
-        {
-          efl_event_callback_priority_add(widget, EFL_EVENT_POINTER_WHEEL, EFL_CALLBACK_PRIORITY_AFTER, eflForwardWheelEvent, ih);
-          iupAttribSet(ih, "_IUPEFL_WHEEL_FORWARD", "1");
-        }
-        break;
-      }
-      p = p->parent;
+      efl_event_callback_priority_add(widget, EFL_EVENT_POINTER_WHEEL, EFL_CALLBACK_PRIORITY_AFTER, eflForwardWheelEvent, ih);
+      iupAttribSet(ih, "_IUPEFL_WHEEL_FORWARD", "1");
     }
   }
 }
@@ -1477,6 +1490,7 @@ static void eflGetWidgetScreenPos(Ihandle* ih, int* widget_x, int* widget_y)
   if (!widget)
     return;
 
+  if (iupStrToIntInt(iupAttribGet(ih, "_IUPEFL_CULLED"), widget_x, widget_y, ' ') != 2)
   {
     Eina_Rect geometry = iupeflGetGeometry(widget);
     *widget_x = geometry.x;
