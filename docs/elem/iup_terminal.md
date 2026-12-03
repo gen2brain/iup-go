@@ -133,8 +133,11 @@ Not supported in iOS and WebAssembly.
 the user's own startup files that reports the prompts, the commands and the current directory (see the Notes).
 Can be YES or NO. Default: "YES". Not supported in Windows.
 
-**CURRENTDIR** (read-only) (non-inheritable): current directory reported by the shell (OSC 7), or NULL. Only a
-directory on the local computer is reported.
+**CURRENTDIR** (read-only) (non-inheritable): current directory reported by the shell (OSC 7 or the cwd of OSC 3008),
+or NULL. It can be a directory on another computer, see CURRENTHOST.
+
+**CURRENTHOST** (read-only) (non-inheritable): host name reported with CURRENTDIR, or NULL when the directory is on the
+local computer.
 
 **SCROLLTOPROMPT** (write-only) (non-inheritable): scrolls the history so the previous or the next prompt is at the
 top. Can be "PREVIOUS" or "NEXT". Needs a shell that reports its prompts.
@@ -216,7 +219,8 @@ with OSC 133.
 
 **Returns**: IUP_CLOSE will be processed.
 
-**DIRCHANGED_CB**: action generated when the current directory reported by the shell (OSC 7) changes.
+**DIRCHANGED_CB**: action generated when the current directory reported by the shell (OSC 7 or OSC 3008) changes,
+or the same directory is reported by another host. CURRENTHOST is already updated.
 
     int function(Ihandle *ih, const char *path);
 
@@ -300,7 +304,8 @@ The EXEC command is terminated when the control is destroyed. Resizing the contr
 Shell integration: a shell that marks its prompts and commands with OSC 133 and reports its directory with OSC 7
 enables SCROLLTOPROMPT, SELECTION=LASTOUTPUT, COMMANDEXIT_CB, CURRENTDIR and DIRCHANGED_CB. For bash and zsh started
 by EXEC the terminal adds this itself (see SHELLINTEGRATION); in bash, COMMANDEXIT_CB and LASTOUTPUT need bash 4.4 or
-later. Other shells that already emit these sequences work as well.
+later. Other shells that already emit these sequences work as well. The directory is also taken from the cwd field of
+the systemd context sequence (OSC 3008).
 
 When the terminal is resized, lines wrapped by the terminal are wrapped again at the new width, the history included, and the cursor keeps its place in the text.
 A taller terminal brings lines back from the history. The alternate screen is not reflowed.
@@ -308,6 +313,8 @@ When the shell marks its prompts with OSC 133 and is waiting at the prompt, the 
 and keep their number.
 The prompt mark can carry the redraw option of kitty: "redraw=0" (the shell does not redraw, the prompt is reflowed),
 "redraw=last" (only the last line of the prompt is cleared, as bash redraws) or "redraw=1", the default (the whole prompt is cleared).
+A shell context of the systemd context sequence (OSC 3008 with type=shell) is a prompt mark with "redraw=last", and a
+command context (type=command) marks the start of the command output.
 
 ### Examples
 

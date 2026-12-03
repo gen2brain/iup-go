@@ -1311,13 +1311,16 @@ static void itermModelCwd(void* user, const char* host, const char* path)
   Ihandle* ih = (Ihandle*)user;
   IFns cb;
 
-  if (!iupTermPtyHostIsLocal(host))
-    return;
-  if (path[0] == '/' && path[1] && path[2] == ':')
-    path++;
-  if (iupStrEqual(iupAttribGet(ih, "_IUPTERM_CURRENTDIR"), path))
+  if (iupTermPtyHostIsLocal(host))
+  {
+    host = NULL;
+    if (path[0] == '/' && path[1] && path[2] == ':')
+      path++;
+  }
+  if (iupStrEqual(iupAttribGet(ih, "_IUPTERM_CURRENTDIR"), path) && iupStrEqual(iupAttribGet(ih, "_IUPTERM_CURRENTHOST"), host))
     return;
 
+  iupAttribSetStr(ih, "_IUPTERM_CURRENTHOST", host);
   iupAttribSetStr(ih, "_IUPTERM_CURRENTDIR", path);
   cb = (IFns)IupGetCallback(ih, "DIRCHANGED_CB");
   if (cb && cb(ih, (char*)path) == IUP_CLOSE)
@@ -2234,6 +2237,11 @@ static char* itermGetCurrentDirAttrib(Ihandle* ih)
   return iupAttribGet(ih, "_IUPTERM_CURRENTDIR");
 }
 
+static char* itermGetCurrentHostAttrib(Ihandle* ih)
+{
+  return iupAttribGet(ih, "_IUPTERM_CURRENTHOST");
+}
+
 static int itermPosCompare(int l0, int c0, int l1, int c1)
 {
   if (l0 != l1)
@@ -2772,6 +2780,7 @@ Iclass* iupTerminalNewClass(void)
   iupClassRegisterAttribute(ic, "AVAILABLE", itermGetAvailableAttrib, NULL, NULL, NULL, IUPAF_READONLY | IUPAF_NOT_MAPPED | IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "SHELLINTEGRATION", NULL, NULL, IUPAF_SAMEASSYSTEM, "YES", IUPAF_NOT_MAPPED | IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "CURRENTDIR", itermGetCurrentDirAttrib, NULL, NULL, NULL, IUPAF_READONLY | IUPAF_NO_SAVE | IUPAF_NOT_MAPPED | IUPAF_NO_INHERIT);
+  iupClassRegisterAttribute(ic, "CURRENTHOST", itermGetCurrentHostAttrib, NULL, NULL, NULL, IUPAF_READONLY | IUPAF_NO_SAVE | IUPAF_NOT_MAPPED | IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "SCROLLTOPROMPT", NULL, itermSetScrollToPromptAttrib, NULL, NULL, IUPAF_WRITEONLY | IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "TERMNAME", NULL, NULL, IUPAF_SAMEASSYSTEM, "xterm-256color", IUPAF_NOT_MAPPED | IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "SELECTEDTEXT", itermGetSelectedTextAttrib, NULL, NULL, NULL, IUPAF_READONLY | IUPAF_NO_SAVE | IUPAF_NOT_MAPPED | IUPAF_NO_INHERIT);

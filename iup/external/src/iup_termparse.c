@@ -455,6 +455,24 @@ static int itermHexDigit(char c)
   return -1;
 }
 
+static void itermContextUnescape(char* value)
+{
+  char* src;
+  char* dst = value;
+  for (src = value; *src; src++)
+  {
+    int hi, lo;
+    if (src[0] == '\\' && src[1] == 'x' && (hi = itermHexDigit(src[2])) >= 0 && (lo = itermHexDigit(src[3])) >= 0)
+    {
+      *dst++ = (char)(hi * 16 + lo);
+      src += 3;
+    }
+    else
+      *dst++ = *src;
+  }
+  *dst = 0;
+}
+
 static int itermBase64Decode(const char* in, char* out, int out_max)
 {
   static const char* chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
@@ -658,6 +676,46 @@ static void itermOscDispatch(Iterm* t)
       }
       *dst = 0;
       t->cb.cwd(t->cb_user, host, path);
+    }
+    break;
+  case 3008:
+    if (strncmp(t->osc_buf, "start=", 6) == 0)
+    {
+      char* host = NULL;
+      char* cwd = NULL;
+      char* type = NULL;
+      char* p = t->osc_buf;
+      while (p)
+      {
+        char* next = strchr(p, ';');
+        if (next)
+          *next++ = 0;
+        if (strncmp(p, "type=", 5) == 0)
+          type = p + 5;
+        else if (strncmp(p, "hostname=", 9) == 0)
+          host = p + 9;
+        else if (strncmp(p, "cwd=", 4) == 0)
+          cwd = p + 4;
+        p = next;
+      }
+      if (type && strcmp(type, "shell") == 0)
+      {
+        t->prompt_redraw = 2;
+        iupTermScreenMark(t, ITERM_MARK_PROMPT);
+        t->cmd_running = 0;
+      }
+      else if (type && strcmp(type, "command") == 0)
+      {
+        iupTermScreenMark(t, ITERM_MARK_OUTPUT);
+        t->cmd_running = 1;
+      }
+      if (cwd && cwd[0] && t->cb.cwd)
+      {
+        itermContextUnescape(cwd);
+        if (host)
+          itermContextUnescape(host);
+        t->cb.cwd(t->cb_user, host ? host : "", cwd);
+      }
     }
     break;
   case 104:
