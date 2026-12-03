@@ -9,7 +9,7 @@ attributes, scroll regions, alternate screen, scrollback history and keyboard in
 user input through INPUT_CB. The terminal identifies itself as **xterm-256color**. Text is always UTF-8.
 
 EXEC runs a command on a pseudo-terminal instead. The control then writes the command output
-to the screen and sends user input to the command, and INPUT_CB is not called.
+to the screen and sends user input to the command, after passing it to INPUT_CB when it is defined.
 
 ### Creation
 
@@ -118,7 +118,7 @@ released. Can be YES or NO. Default: "NO".
 When the application enabled bracketed paste, pasted and inserted text is wrapped in the paste markers.
 
 **INPUT** (write-only) (non-inheritable): sends the bytes to the application as if they were typed, without paste
-markers. They go to the EXEC command, or to INPUT_CB when there is none.
+markers. They go to INPUT_CB and then to the EXEC command, like typed keys.
 
 **INPUTDATA** (write-only) (non-inheritable): same as INPUT, but sends INPUTDATASIZE bytes from the given buffer,
 which may contain NUL bytes.
@@ -210,7 +210,8 @@ The bytes are encoded in xterm keyboard format. INPUTSOURCE tells what generated
 **bytes**: encoded input bytes. Not NUL terminated.\
 **len**: number of bytes.
 
-**Returns**: IUP_CLOSE will be processed.
+**Returns**: IUP_CLOSE will be processed. With EXEC, IUP_IGNORE drops the bytes, any other value sends them to the
+command.
 
 **TITLECHANGED_CB**: action generated when the application sets the window title (OSC 0 or OSC 2).
 

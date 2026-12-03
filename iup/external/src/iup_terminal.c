@@ -1179,27 +1179,24 @@ static int itermRedraw_CB(Ihandle* ih)
 
 static void itermSendInputFrom(Ihandle* ih, const char* source, const char* bytes, int len)
 {
-  IFnsi cb;
+  IFnsi cb = (IFnsi)IupGetCallback(ih, "INPUT_CB");
   const char* old_source;
-  int ret;
+  int ret = IUP_DEFAULT;
 
-  if (ih->data->pty)
+  if (cb)
   {
-    iupTermPtyWrite(ih->data->pty, bytes, len);
-    return;
+    old_source = ih->data->input_source;
+    ih->data->input_source = source;
+    ret = cb(ih, (char*)bytes, len);
+    if (!iupObjectCheck(ih))
+      return;
+    ih->data->input_source = old_source;
+    if (ret == IUP_CLOSE)
+      IupExitLoop();
   }
 
-  cb = (IFnsi)IupGetCallback(ih, "INPUT_CB");
-  if (!cb)
-    return;
-
-  old_source = ih->data->input_source;
-  ih->data->input_source = source;
-  ret = cb(ih, (char*)bytes, len);
-  if (iupObjectCheck(ih))
-    ih->data->input_source = old_source;
-  if (ret == IUP_CLOSE)
-    IupExitLoop();
+  if (ih->data->pty && ret != IUP_IGNORE)
+    iupTermPtyWrite(ih->data->pty, bytes, len);
 }
 
 static void itermSendInput(Ihandle* ih, const char* bytes, int len)
