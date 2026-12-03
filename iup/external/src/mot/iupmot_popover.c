@@ -152,12 +152,13 @@ static int motPopoverSetVisibleAttrib(Ihandle* ih, const char* value)
     Ihandle* anchor = (Ihandle*)iupAttribGet(ih, "_IUP_POPOVER_ANCHOR");
     Widget anchor_widget;
     Widget inner_parent;
-    Position ax, ay;
-    Dimension aw, ah;
+    Position sx, sy;
+    int ax, ay, aw, ah;
     int x, y;
     int width, height;
 
-    if (!anchor || !anchor->handle)
+    anchor_widget = (Widget)iupPopoverGetAnchorHandle(ih, &ax, &ay, &aw, &ah);
+    if (!anchor_widget)
       return 0;
 
     if (!ih->handle)
@@ -167,7 +168,6 @@ static int motPopoverSetVisibleAttrib(Ihandle* ih, const char* value)
     }
 
     shell = (Widget)ih->handle;
-    anchor_widget = (Widget)anchor->handle;
     inner_parent = (Widget)iupAttribGet(ih, "_IUP_MOT_INNER_PARENT");
 
     if (ih->firstchild)
@@ -176,12 +176,17 @@ static int motPopoverSetVisibleAttrib(Ihandle* ih, const char* value)
     width = ih->currentwidth > 0 ? ih->currentwidth : 100;
     height = ih->currentheight > 0 ? ih->currentheight : 50;
 
-    XtVaGetValues(anchor_widget,
-      XmNwidth, &aw,
-      XmNheight, &ah,
-      NULL);
+    if (anchor_widget == (Widget)anchor->handle)
+    {
+      Dimension dw, dh;
+      XtVaGetValues(anchor_widget, XmNwidth, &dw, XmNheight, &dh, NULL);
+      aw = dw;
+      ah = dh;
+    }
 
-    XtTranslateCoords(anchor_widget, 0, 0, &ax, &ay);
+    XtTranslateCoords(anchor_widget, (Position)ax, (Position)ay, &sx, &sy);
+    ax = sx;
+    ay = sy;
 
     iupPopoverCalcPosition(ih,
       ax, ay, aw, ah,

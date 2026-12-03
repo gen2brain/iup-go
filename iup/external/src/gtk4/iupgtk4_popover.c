@@ -47,7 +47,9 @@ static int gtk4PopoverSetVisibleAttrib(Ihandle* ih, const char* value)
   if (iupStrBoolean(value))
   {
     Ihandle* anchor = (Ihandle*)iupAttribGet(ih, "_IUP_POPOVER_ANCHOR");
-    if (!anchor || !anchor->handle)
+    int ax, ay, aw, ah;
+    GtkWidget* anchor_widget = (GtkWidget*)iupPopoverGetAnchorHandle(ih, &ax, &ay, &aw, &ah);
+    if (!anchor_widget)
       return 0;
 
     if (!ih->handle)
@@ -130,15 +132,20 @@ static int gtk4PopoverSetVisibleAttrib(Ihandle* ih, const char* value)
         int offsetx = iupAttribGetInt(ih, "OFFSETX");
         int offsety = iupAttribGetInt(ih, "OFFSETY");
 
-        if (offsetx != 0 || offsety != 0)
+        int is_area = (anchor_widget != (GtkWidget*)anchor->handle);
+
+        if (offsetx != 0 || offsety != 0 || is_area)
         {
-          GtkWidget* anchor_widget = (GtkWidget*)anchor->handle;
-          int aw = gtk_widget_get_width(anchor_widget);
-          int ah = gtk_widget_get_height(anchor_widget);
           GdkRectangle pointing_to;
 
-          pointing_to.x = offsetx;
-          pointing_to.y = offsety;
+          if (!is_area)
+          {
+            aw = gtk_widget_get_width(anchor_widget);
+            ah = gtk_widget_get_height(anchor_widget);
+          }
+
+          pointing_to.x = ax + offsetx;
+          pointing_to.y = ay + offsety;
           pointing_to.width = aw;
           pointing_to.height = ah;
 
@@ -217,11 +224,12 @@ static int gtk4PopoverMapMethod(Ihandle* ih)
 {
   GtkWidget* popover;
   GtkWidget* inner_parent;
-  Ihandle* anchor;
+  GtkWidget* anchor_widget;
+  int ax, ay, aw, ah;
 
   /* GTK4 popover must be parented before children can be mapped/realized */
-  anchor = (Ihandle*)iupAttribGet(ih, "_IUP_POPOVER_ANCHOR");
-  if (!anchor || !anchor->handle || !GTK_IS_WIDGET(anchor->handle))
+  anchor_widget = (GtkWidget*)iupPopoverGetAnchorHandle(ih, &ax, &ay, &aw, &ah);
+  if (!anchor_widget || !GTK_IS_WIDGET(anchor_widget))
     return IUP_ERROR;
 
   popover = gtk_popover_new();
@@ -236,7 +244,7 @@ static int gtk4PopoverMapMethod(Ihandle* ih)
     gtk_popover_set_autohide(GTK_POPOVER(popover), autohide);
   }
 
-  gtk_widget_set_parent(popover, (GtkWidget*)anchor->handle);
+  gtk_widget_set_parent(popover, anchor_widget);
 
   inner_parent = iupgtk4NativeContainerNew();
   if (!inner_parent)
@@ -254,8 +262,8 @@ static int gtk4PopoverMapMethod(Ihandle* ih)
   g_signal_connect(G_OBJECT(popover), "closed", G_CALLBACK(gtk4PopoverClosedCb), ih);
 
   /* Connect to anchor's destroy signal to unparent popover before anchor is finalized */
-  g_signal_connect(G_OBJECT(anchor->handle), "destroy", G_CALLBACK(gtk4PopoverAnchorDestroyCb), ih);
-  iupAttribSet(ih, "_IUPGTK4_POPOVER_ANCHOR", (char*)anchor->handle);
+  g_signal_connect(G_OBJECT(anchor_widget), "destroy", G_CALLBACK(gtk4PopoverAnchorDestroyCb), ih);
+  iupAttribSet(ih, "_IUPGTK4_POPOVER_ANCHOR", (char*)anchor_widget);
 
   return IUP_NOERROR;
 }

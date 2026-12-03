@@ -42,6 +42,12 @@ IUP_SDK_API int iupPopoverGetPosition(Ihandle* ih);
  *  \param pw,ph     popover size
  *  \param x,y       [out] computed popover screen position */
 IUP_SDK_API void iupPopoverCalcPosition(Ihandle* ih, int ax, int ay, int aw, int ah, int pw, int ph, int* x, int* y);
+
+/** Returns the native handle the popover points at and the anchor rectangle inside it.
+ *  For a control it is the control's handle and its whole area; for a void container (IupVbox, IupSplit, ...)
+ *  it is the native container its children are placed in and the container's area there.
+ *  Returns NULL when there is no mapped anchor. */
+IUP_SDK_API InativeHandle* iupPopoverGetAnchorHandle(Ihandle* ih, int* x, int* y, int* w, int* h);
 /** @} */
 
 

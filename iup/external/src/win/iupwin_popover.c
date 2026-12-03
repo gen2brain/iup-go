@@ -86,8 +86,10 @@ static LRESULT CALLBACK winPopoverProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp
         if (ih && iupAttribGetBoolean(ih, "AUTOHIDE"))
         {
           Ihandle* anchor = (Ihandle*)iupAttribGet(ih, "_IUP_POPOVER_ANCHOR");
-          HWND anchor_hwnd = anchor ? (HWND)anchor->handle : NULL;
-          HWND parent_hwnd = anchor ? GetAncestor((HWND)anchor->handle, GA_ROOT) : NULL;
+          int ax, ay, aw, ah;
+          HWND area_hwnd = (HWND)iupPopoverGetAnchorHandle(ih, &ax, &ay, &aw, &ah);
+          HWND anchor_hwnd = (area_hwnd && area_hwnd == (HWND)anchor->handle) ? area_hwnd : NULL;
+          HWND parent_hwnd = area_hwnd ? GetAncestor(area_hwnd, GA_ROOT) : NULL;
 
           if (new_hwnd && (IsChild(hwnd, new_hwnd) || new_hwnd == hwnd))
             break;
@@ -103,6 +105,15 @@ static LRESULT CALLBACK winPopoverProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp
             HWND clicked = WindowFromPoint(pt);
             if (clicked && anchor_hwnd && (clicked == anchor_hwnd || IsChild(anchor_hwnd, clicked)))
               break;
+            if (!anchor_hwnd && area_hwnd)
+            {
+              POINT origin;
+              origin.x = ax;
+              origin.y = ay;
+              ClientToScreen(area_hwnd, &origin);
+              if (pt.x >= origin.x && pt.x < origin.x + aw && pt.y >= origin.y && pt.y < origin.y + ah)
+                break;
+            }
           }
 
           IupSetAttribute(ih, "VISIBLE", "NO");
@@ -178,9 +189,11 @@ static int winPopoverSetVisibleAttrib(Ihandle* ih, const char* value)
     Ihandle* anchor = (Ihandle*)iupAttribGet(ih, "_IUP_POPOVER_ANCHOR");
     HWND anchor_hwnd;
     RECT anchor_rect;
+    int ax, ay, aw, ah;
     int x, y;
 
-    if (!anchor || !anchor->handle)
+    anchor_hwnd = (HWND)iupPopoverGetAnchorHandle(ih, &ax, &ay, &aw, &ah);
+    if (!anchor_hwnd)
       return 0;
 
     if (!ih->handle)
@@ -190,9 +203,17 @@ static int winPopoverSetVisibleAttrib(Ihandle* ih, const char* value)
     }
 
     hwnd = (HWND)ih->handle;
-    anchor_hwnd = (HWND)anchor->handle;
 
-    GetWindowRect(anchor_hwnd, &anchor_rect);
+    if (anchor_hwnd == (HWND)anchor->handle)
+      GetWindowRect(anchor_hwnd, &anchor_rect);
+    else
+    {
+      POINT origin;
+      origin.x = ax;
+      origin.y = ay;
+      ClientToScreen(anchor_hwnd, &origin);
+      SetRect(&anchor_rect, origin.x, origin.y, origin.x + aw, origin.y + ah);
+    }
 
     if (ih->firstchild)
     {

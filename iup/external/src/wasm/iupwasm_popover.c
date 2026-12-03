@@ -97,8 +97,10 @@ static int wasmPopoverSetVisibleAttrib(Ihandle* ih, const char* value)
     Ihandle* anchor = (Ihandle*)iupAttribGet(ih, "_IUP_POPOVER_ANCHOR");
     int rect[4], x = 0, y = 0;
     int anchor_id;
+    int ax, ay, aw, ah;
+    InativeHandle* anchor_handle = iupPopoverGetAnchorHandle(ih, &ax, &ay, &aw, &ah);
 
-    if (!anchor || !anchor->handle)
+    if (!anchor_handle)
       return 0;
 
     if (!ih->handle)
@@ -107,8 +109,15 @@ static int wasmPopoverSetVisibleAttrib(Ihandle* ih, const char* value)
         return 0;
     }
 
-    anchor_id = iupwasmIdOf(anchor);
+    anchor_id = (int)(intptr_t)anchor_handle;
     iupwasmJsElemRect(anchor_id, (int)(intptr_t)rect);
+    if (anchor_handle != anchor->handle)
+    {
+      rect[0] += ax;
+      rect[1] += ay;
+      rect[2] = aw;
+      rect[3] = ah;
+    }
 
     if (ih->firstchild)
     {
@@ -122,7 +131,7 @@ static int wasmPopoverSetVisibleAttrib(Ihandle* ih, const char* value)
     iupAttribSetInt(ih, "_IUPWASM_POPOVER_SHOWN", 1);
 
     if (iupAttribGetBoolean(ih, "AUTOHIDE"))
-      iupwasmJsPopoverAutohide(iupwasmIdOf(ih), anchor_id, 1);
+      iupwasmJsPopoverAutohide(iupwasmIdOf(ih), anchor_handle == anchor->handle ? anchor_id : 0, 1);
 
     show_cb = (IFni)IupGetCallback(ih, "SHOW_CB");
     if (show_cb)

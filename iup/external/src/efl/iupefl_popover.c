@@ -21,27 +21,46 @@
 #include "iupefl_drv.h"
 
 
+static Eo* eflPopoverGetAnchorGeometry(Ihandle* ih, Eina_Rect* geom)
+{
+  Ihandle* anchor = (Ihandle*)iupAttribGet(ih, "_IUP_POPOVER_ANCHOR");
+  int ax, ay, aw, ah;
+  Eo* widget = (Eo*)iupPopoverGetAnchorHandle(ih, &ax, &ay, &aw, &ah);
+  if (!widget)
+    return NULL;
+
+  if (widget == (Eo*)anchor->handle)
+  {
+    widget = iupeflGetWidget(anchor);
+    if (!widget)
+      return NULL;
+    *geom = efl_gfx_entity_geometry_get(widget);
+  }
+  else
+  {
+    *geom = efl_gfx_entity_geometry_get(widget);
+    geom->x += ax;
+    geom->y += ay;
+    geom->w = aw;
+    geom->h = ah;
+  }
+  return widget;
+}
+
 static Eina_Bool eflPopoverIsCursorOverAnchor(Ihandle* ih)
 {
-  Ihandle* anchor;
   Eo* anchor_widget;
   Eo* anchor_win;
   Eina_Rect anchor_geom;
   int cursor_x, cursor_y;
   int win_x = 0, win_y = 0;
 
-  anchor = (Ihandle*)iupAttribGet(ih, "_IUP_POPOVER_ANCHOR");
-  if (!anchor || !anchor->handle)
-    return EINA_FALSE;
-
-  anchor_widget = iupeflGetWidget(anchor);
+  anchor_widget = eflPopoverGetAnchorGeometry(ih, &anchor_geom);
   if (!anchor_widget)
     return EINA_FALSE;
 
   iupdrvGetCursorPos(&cursor_x, &cursor_y);
   iupdrvAddScreenOffset(&cursor_x, &cursor_y, 1);
-
-  anchor_geom = efl_gfx_entity_geometry_get(anchor_widget);
 
   anchor_win = efl_provider_find(anchor_widget, EFL_UI_WIN_CLASS);
   if (anchor_win)
@@ -127,17 +146,13 @@ static Eina_Bool eflPopoverMouseDownCb(void* data, int type, void* event)
 
 static int eflPopoverMapMethod(Ihandle* ih)
 {
-  Ihandle* anchor;
+  Eina_Rect anchor_geom;
   Eo* anchor_widget;
   Eo* parent_win;
   Eo* popup_win;
   Eo* frame;
 
-  anchor = (Ihandle*)iupAttribGet(ih, "_IUP_POPOVER_ANCHOR");
-  if (!anchor || !anchor->handle)
-    return IUP_ERROR;
-
-  anchor_widget = iupeflGetWidget(anchor);
+  anchor_widget = eflPopoverGetAnchorGeometry(ih, &anchor_geom);
   if (!anchor_widget)
     return IUP_ERROR;
 
@@ -240,7 +255,8 @@ static int eflPopoverSetVisibleAttrib(Ihandle* ih, const char* value)
     int x, y;
 
     anchor = (Ihandle*)iupAttribGet(ih, "_IUP_POPOVER_ANCHOR");
-    if (!anchor || !anchor->handle)
+    anchor_widget = eflPopoverGetAnchorGeometry(ih, &anchor_geom);
+    if (!anchor_widget)
       return 0;
 
     if (!ih->handle)
@@ -250,7 +266,6 @@ static int eflPopoverSetVisibleAttrib(Ihandle* ih, const char* value)
     }
 
     popup_win = iupeflGetWidget(ih);
-    anchor_widget = iupeflGetWidget(anchor);
 
     if (ih->firstchild)
       iupLayoutCompute(ih);
@@ -258,8 +273,6 @@ static int eflPopoverSetVisibleAttrib(Ihandle* ih, const char* value)
     {
       Eo* anchor_win;
       int win_x = 0, win_y = 0;
-
-      anchor_geom = efl_gfx_entity_geometry_get(anchor_widget);
 
       anchor_win = efl_provider_find(anchor_widget, EFL_UI_WIN_CLASS);
       if (!anchor_win)

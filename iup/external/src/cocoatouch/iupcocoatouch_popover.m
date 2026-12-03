@@ -117,13 +117,21 @@ static IupCocoaTouchPopoverVC* cocoaTouchPopoverVC(Ihandle* ih)
 	return (IupCocoaTouchPopoverVC*)h;
 }
 
-static UIView* cocoaTouchPopoverAnchorView(Ihandle* anchor_ih)
+static UIView* cocoaTouchPopoverAnchorView(Ihandle* ih, CGRect* bounds)
 {
-	if (!anchor_ih || !anchor_ih->handle) return nil;
-	id h = anchor_ih->handle;
-	if ([h isKindOfClass:[UIView class]]) return (UIView*)h;
-	if ([h isKindOfClass:[UIViewController class]]) return [(UIViewController*)h view];
-	return nil;
+	int ax, ay, aw, ah;
+	id h = (id)iupPopoverGetAnchorHandle(ih, &ax, &ay, &aw, &ah);
+	Ihandle* anchor_ih = (Ihandle*)iupAttribGet(ih, "_IUP_POPOVER_ANCHOR");
+	UIView* view = nil;
+	if (!h) return nil;
+	if ([h isKindOfClass:[UIView class]]) view = (UIView*)h;
+	else if ([h isKindOfClass:[UIViewController class]]) view = [(UIViewController*)h view];
+	if (!view) return nil;
+	if (h == (id)anchor_ih->handle)
+		*bounds = [view bounds];
+	else
+		*bounds = CGRectMake(ax, ay, aw, ah);
+	return view;
 }
 
 static UIPopoverArrowDirection cocoaTouchPopoverArrowDirection(int position)
@@ -172,15 +180,15 @@ static CGRect cocoaTouchPopoverSourceRect(int position, CGRect bounds, CGSize si
 		case IUP_POPOVER_RIGHTBOTTOM: cx = W + w / 2; cy = H - h / 2; break;
 		default: return bounds;
 	}
-	return CGRectMake(cx, cy, 0, 0);
+	return CGRectMake(bounds.origin.x + cx, bounds.origin.y + cy, 0, 0);
 }
 
 static int cocoaTouchPopoverSetVisibleAttrib(Ihandle* ih, const char* value)
 {
 	if (iupStrBoolean(value))
 	{
-		Ihandle* anchor = (Ihandle*)iupAttribGet(ih, "_IUP_POPOVER_ANCHOR");
-		UIView* anchor_view = cocoaTouchPopoverAnchorView(anchor);
+		CGRect anchor_bounds;
+		UIView* anchor_view = cocoaTouchPopoverAnchorView(ih, &anchor_bounds);
 		if (!anchor_view) return 0;
 
 		if (!ih->handle)
@@ -204,7 +212,7 @@ static int cocoaTouchPopoverSetVisibleAttrib(Ihandle* ih, const char* value)
 		if (ppc)
 		{
 			ppc.sourceView = anchor_view;
-			CGRect source_rect = cocoaTouchPopoverSourceRect(position, [anchor_view bounds], vc.preferredContentSize);
+			CGRect source_rect = cocoaTouchPopoverSourceRect(position, anchor_bounds, vc.preferredContentSize);
 			source_rect.origin.x += iupAttribGetInt(ih, "OFFSETX");
 			source_rect.origin.y += iupAttribGetInt(ih, "OFFSETY");
 			ppc.sourceRect = source_rect;

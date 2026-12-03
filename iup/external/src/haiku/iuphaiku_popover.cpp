@@ -199,16 +199,19 @@ static void haikuPopoverSetVisible(Ihandle* ih, int visible)
   if (!popover) return;
 
   int ax = 0, ay = 0, aw = 0, ah = 0;
-  if (anchor->iclass && anchor->iclass->nativetype != IUP_TYPEVOID)
+  auto* av = reinterpret_cast<BView*>(iupPopoverGetAnchorHandle(ih, &ax, &ay, &aw, &ah));
+  if (av)
   {
-    auto* av = reinterpret_cast<BView*>(anchor->handle);
     LooperLockGuard guard(av->Looper());
-    BPoint origin = av->ConvertToScreen(BPoint(0, 0));
-    BRect bounds = av->Bounds();
+    BPoint origin = av->ConvertToScreen(BPoint(ax, ay));
+    if (av == reinterpret_cast<BView*>(anchor->handle))
+    {
+      BRect bounds = av->Bounds();
+      aw = static_cast<int>(bounds.Width() + 1);
+      ah = static_cast<int>(bounds.Height() + 1);
+    }
     ax = static_cast<int>(origin.x);
     ay = static_cast<int>(origin.y);
-    aw = static_cast<int>(bounds.Width() + 1);
-    ah = static_cast<int>(bounds.Height() + 1);
   }
   iupAttribSetStrf(ih, "_IUPHAIKU_POPOVER_ANCHOR_RECT", "%d %d %d %d", ax, ay, aw, ah);
 

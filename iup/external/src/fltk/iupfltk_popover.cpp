@@ -110,9 +110,12 @@ static int fltkPopoverSetVisibleAttrib(Ihandle* ih, const char* value)
 {
   if (iupStrBoolean(value))
   {
-    auto* anchor = reinterpret_cast<Ihandle*>(iupAttribGet(ih, "_IUP_POPOVER_ANCHOR"));
-    if (!anchor || !anchor->handle)
+    int rx, ry, aw, ah;
+    auto* anchor_widget = reinterpret_cast<Fl_Widget*>(iupPopoverGetAnchorHandle(ih, &rx, &ry, &aw, &ah));
+    if (!anchor_widget)
       return 0;
+    auto* anchor = reinterpret_cast<Ihandle*>(iupAttribGet(ih, "_IUP_POPOVER_ANCHOR"));
+    bool is_area = anchor_widget != reinterpret_cast<Fl_Widget*>(anchor->handle);
 
     if (!ih->handle)
     {
@@ -121,7 +124,6 @@ static int fltkPopoverSetVisibleAttrib(Ihandle* ih, const char* value)
     }
 
     auto* popover = reinterpret_cast<IupFltkPopover*>(ih->handle);
-    auto* anchor_widget = reinterpret_cast<Fl_Widget*>(anchor->handle);
 
     popover->autohide_enabled = iupAttribGetBoolean(ih, "AUTOHIDE");
 
@@ -134,19 +136,25 @@ static int fltkPopoverSetVisibleAttrib(Ihandle* ih, const char* value)
     int ax, ay;
     if (anchor_widget->as_window())
     {
-      ax = (static_cast<Fl_Window*>(anchor_widget))->x_root();
-      ay = (static_cast<Fl_Window*>(anchor_widget))->y_root();
+      ax = (static_cast<Fl_Window*>(anchor_widget))->x_root() + rx;
+      ay = (static_cast<Fl_Window*>(anchor_widget))->y_root() + ry;
     }
     else
     {
       Fl_Window* win = anchor_widget->window();
-      ax = (win ? win->x_root() : 0) + anchor_widget->x();
-      ay = (win ? win->y_root() : 0) + anchor_widget->y();
+      ax = (win ? win->x_root() : 0) + anchor_widget->x() + rx;
+      ay = (win ? win->y_root() : 0) + anchor_widget->y() + ry;
+    }
+
+    if (!is_area)
+    {
+      aw = anchor_widget->w();
+      ah = anchor_widget->h();
     }
 
     int x, y;
     iupPopoverCalcPosition(ih,
-      ax, ay, anchor_widget->w(), anchor_widget->h(),
+      ax, ay, aw, ah,
       ih->currentwidth, ih->currentheight,
       &x, &y);
 

@@ -30,6 +30,7 @@ IUP_SDK_API jobject iupAndroid_GetCurrentActivity(JNIEnv* jni_env);
 
 /* normalises the TYPE_VOID -1 sentinel to NULL */
 IUP_SDK_API jobject iupAndroid_RealNativeHandle(Ihandle* ih);
+IUP_SDK_API void iupAndroid_ViewToScreen(jobject view, int* x, int* y);
 
 IUP_SDK_API void iupAndroid_AddWidgetToParent(JNIEnv* jni_env, Ihandle* ih);
 

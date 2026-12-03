@@ -61,8 +61,11 @@ static int winuiPopoverSetVisibleAttrib(Ihandle* ih, const char* value)
   if (iupStrBoolean(value))
   {
     auto* anchor = reinterpret_cast<Ihandle*>(iupAttribGet(ih, "_IUP_POPOVER_ANCHOR"));
-    if (!anchor || !anchor->handle)
+    int ax, ay, aw_px, ah_px;
+    void* area_handle = iupPopoverGetAnchorHandle(ih, &ax, &ay, &aw_px, &ah_px);
+    if (!area_handle)
       return 0;
+    bool is_area = area_handle != anchor->handle;
 
     if (!ih->handle)
     {
@@ -74,7 +77,11 @@ static int winuiPopoverSetVisibleAttrib(Ihandle* ih, const char* value)
     if (!aux || !aux->flyout)
       return 0;
 
-    auto anchorElem = winuiGetHandle<FrameworkElement>(anchor);
+    FrameworkElement anchorElem{nullptr};
+    if (is_area)
+      anchorElem = iupwinuiGetParentCanvas(anchor);
+    else
+      anchorElem = winuiGetHandle<FrameworkElement>(anchor);
     if (!anchorElem)
       return 0;
 
@@ -102,10 +109,13 @@ static int winuiPopoverSetVisibleAttrib(Ihandle* ih, const char* value)
       int offsetx = iupAttribGetInt(ih, "OFFSETX");
       int offsety = iupAttribGetInt(ih, "OFFSETY");
 
-      if (offsetx != 0 || offsety != 0)
+      if (offsetx != 0 || offsety != 0 || is_area)
       {
-        double aw = anchorElem.ActualWidth();
-        double ah = anchorElem.ActualHeight();
+        double scale = iupwinuiGetScale(ih);
+        double aw = is_area ? aw_px / scale : anchorElem.ActualWidth();
+        double ah = is_area ? ah_px / scale : anchorElem.ActualHeight();
+        double bx = is_area ? ax / scale : 0;
+        double by = is_area ? ay / scale : 0;
         double px, py;
 
         switch (placement)
@@ -158,9 +168,8 @@ static int winuiPopoverSetVisibleAttrib(Ihandle* ih, const char* value)
         }
 
         FlyoutShowOptions options;
-        double scale = iupwinuiGetScale(ih);
         options.Placement(winuiPopoverGetPlacement(ih));
-        options.Position(Point(static_cast<float>(px + offsetx / scale), static_cast<float>(py + offsety / scale)));
+        options.Position(Point(static_cast<float>(bx + px + offsetx / scale), static_cast<float>(by + py + offsety / scale)));
         aux->flyout.ShowAt(anchorElem, options);
       }
       else

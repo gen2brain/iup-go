@@ -47,7 +47,9 @@ static int qmlPopoverSetVisibleAttrib(Ihandle* ih, const char* value)
   if (iupStrBoolean(value))
   {
     auto* anchor = reinterpret_cast<Ihandle*>(iupAttribGet(ih, "_IUP_POPOVER_ANCHOR"));
-    if (!anchor || !anchor->handle)
+    int ax, ay, aw, ah;
+    auto* area_item = reinterpret_cast<QQuickItem*>(iupPopoverGetAnchorHandle(ih, &ax, &ay, &aw, &ah));
+    if (!area_item)
       return 0;
 
     if (!ih->handle)
@@ -57,7 +59,8 @@ static int qmlPopoverSetVisibleAttrib(Ihandle* ih, const char* value)
     }
 
     popup = qmlPopoverGetPopup(ih);
-    QQuickItem* anchor_item = iupqmlGetItem(anchor);
+    bool is_area = area_item != reinterpret_cast<QQuickItem*>(anchor->handle);
+    QQuickItem* anchor_item = is_area ? area_item : iupqmlGetItem(anchor);
     if (!popup || !anchor_item)
       return 0;
 
@@ -78,11 +81,16 @@ static int qmlPopoverSetVisibleAttrib(Ihandle* ih, const char* value)
     int total_w = ih->currentwidth + 2 * padding;
     int total_h = ih->currentheight + 2 * padding;
 
-    QPointF anchor_pos = anchor_item->mapToGlobal(QPointF(0, 0));
+    QPointF anchor_pos = anchor_item->mapToGlobal(QPointF(ax, ay));
+    if (!is_area)
+    {
+      aw = static_cast<int>(anchor_item->width());
+      ah = static_cast<int>(anchor_item->height());
+    }
     int x, y;
     iupPopoverCalcPosition(ih,
       static_cast<int>(anchor_pos.x()), static_cast<int>(anchor_pos.y()),
-      static_cast<int>(anchor_item->width()), static_cast<int>(anchor_item->height()),
+      aw, ah,
       total_w, total_h,
       &x, &y);
 

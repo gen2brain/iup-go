@@ -16,6 +16,8 @@ The popover is shown and hidden by setting the VISIBLE attribute.
 **ANCHOR** (non-inheritable): The element the popover is anchored to.
 Must be set before the popover is mapped.
 Use [IupSetAttributeHandle](../func/iup_setattributehandle.md) to associate the anchor element.
+It can also be a container without a native element, such as [IupVbox](../elem/iup_vbox.md) or
+[IupSplit](../elem/iup_split.md); the popover then points at the area the container occupies.
 
 **ARROW** (non-inheritable): Shows an arrow pointing to the anchor element.
 Can be "YES" or "NO". Default: "YES".

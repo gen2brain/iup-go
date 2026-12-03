@@ -137,9 +137,14 @@ static int cocoaPopoverSetVisibleAttrib(Ihandle* ih, const char* value)
   {
     Ihandle* anchor = (Ihandle*)iupAttribGet(ih, "_IUP_POPOVER_ANCHOR");
     NSView* anchor_view;
+    NSRect anchor_rect = NSZeroRect;
+    int ax, ay, aw, ah;
+    id anchor_handle = (id)iupPopoverGetAnchorHandle(ih, &ax, &ay, &aw, &ah);
+    BOOL is_area;
 
-    if (!anchor || !anchor->handle)
+    if (!anchor_handle)
       return 0;
+    is_area = (anchor_handle != (id)anchor->handle);
 
     if (!ih->handle)
     {
@@ -156,15 +161,32 @@ static int cocoaPopoverSetVisibleAttrib(Ihandle* ih, const char* value)
         return 0;
     }
 
-    anchor_view = iupcocoaGetMainView(anchor);
-    if (!anchor_view)
-      anchor_view = iupcocoaGetRootView(anchor);
+    if (is_area)
+    {
+      anchor_view = iupcocoaCommonBaseLayoutGetParentView(anchor);
+      if (anchor_view)
+      {
+        NSRect bounds = [anchor_view bounds];
+        if ([anchor_view isFlipped])
+          anchor_rect = NSMakeRect(ax, ay, aw, ah);
+        else
+          anchor_rect = NSMakeRect(ax, bounds.size.height - ay - ah, aw, ah);
+      }
+    }
+    else
+    {
+      anchor_view = iupcocoaGetMainView(anchor);
+      if (!anchor_view)
+        anchor_view = iupcocoaGetRootView(anchor);
+      if (anchor_view)
+        anchor_rect = [anchor_view bounds];
+    }
 
     if (anchor_view)
     {
       int position = iupPopoverGetPosition(ih);
       NSRectEdge edge;
-      NSRect positioning_rect = [anchor_view bounds];
+      NSRect positioning_rect = NSMakeRect(0, 0, anchor_rect.size.width, anchor_rect.size.height);
 
       switch (position)
       {
@@ -207,6 +229,18 @@ static int cocoaPopoverSetVisibleAttrib(Ihandle* ih, const char* value)
         positioning_rect = NSMakeRect(0, positioning_rect.size.height - 1, positioning_rect.size.width, 1);
         break;
       }
+
+      if (![anchor_view isFlipped])
+      {
+        positioning_rect.origin.y = anchor_rect.size.height - positioning_rect.origin.y - positioning_rect.size.height;
+        if (edge == NSRectEdgeMinY)
+          edge = NSRectEdgeMaxY;
+        else if (edge == NSRectEdgeMaxY)
+          edge = NSRectEdgeMinY;
+      }
+
+      positioning_rect.origin.x += anchor_rect.origin.x;
+      positioning_rect.origin.y += anchor_rect.origin.y;
 
       NSView* positioning_view = anchor_view;
 

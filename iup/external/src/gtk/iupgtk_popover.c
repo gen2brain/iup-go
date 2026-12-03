@@ -321,8 +321,8 @@ static int gtkPopoverSetVisibleAttrib(Ihandle* ih, const char* value)
 
   if (iupStrBoolean(value))
   {
-    Ihandle* anchor = (Ihandle*)iupAttribGet(ih, "_IUP_POPOVER_ANCHOR");
-    if (!anchor || !anchor->handle)
+    int ax, ay, aw, ah;
+    if (!iupPopoverGetAnchorHandle(ih, &ax, &ay, &aw, &ah))
       return 0;
 
     if (!ih->handle)
@@ -346,11 +346,8 @@ static int gtkPopoverSetVisibleAttrib(Ihandle* ih, const char* value)
       int has_arrow = IUP_GTK_POPOVER(popover)->has_arrow;
       GtkPositionType gtk_pos;
       GdkRectangle pointing_to;
-      GtkWidget* anchor_widget = (GtkWidget*)anchor->handle;
-      GtkAllocation alloc;
       int min_w, req_w, min_h, req_h;
 
-      gtk_widget_get_allocation(anchor_widget, &alloc);
       iup_gtk_popover_measure(GTK_WIDGET(popover), GTK_ORIENTATION_HORIZONTAL, -1, &min_w, &req_w);
       iup_gtk_popover_measure(GTK_WIDGET(popover), GTK_ORIENTATION_VERTICAL, req_w, &min_h, &req_h);
 
@@ -380,8 +377,8 @@ static int gtkPopoverSetVisibleAttrib(Ihandle* ih, const char* value)
 
       pointing_to.x = 0;
       pointing_to.y = 0;
-      pointing_to.width = alloc.width;
-      pointing_to.height = alloc.height;
+      pointing_to.width = aw;
+      pointing_to.height = ah;
 
       switch (position)
       {
@@ -392,7 +389,7 @@ static int gtkPopoverSetVisibleAttrib(Ihandle* ih, const char* value)
       case IUP_POPOVER_BOTTOMRIGHT:
       case IUP_POPOVER_TOPRIGHT:
         pointing_to.width = has_arrow ? 1 : req_w;
-        pointing_to.x = alloc.width - pointing_to.width;
+        pointing_to.x = aw - pointing_to.width;
         break;
       case IUP_POPOVER_LEFTTOP:
       case IUP_POPOVER_RIGHTTOP:
@@ -401,12 +398,12 @@ static int gtkPopoverSetVisibleAttrib(Ihandle* ih, const char* value)
       case IUP_POPOVER_LEFTBOTTOM:
       case IUP_POPOVER_RIGHTBOTTOM:
         pointing_to.height = has_arrow ? 1 : req_h;
-        pointing_to.y = alloc.height - pointing_to.height;
+        pointing_to.y = ah - pointing_to.height;
         break;
       }
 
-      pointing_to.x += iupAttribGetInt(ih, "OFFSETX");
-      pointing_to.y += iupAttribGetInt(ih, "OFFSETY");
+      pointing_to.x += ax + iupAttribGetInt(ih, "OFFSETX");
+      pointing_to.y += ay + iupAttribGetInt(ih, "OFFSETY");
 
       gtk_popover_set_pointing_to(popover, &pointing_to);
     }
@@ -471,13 +468,14 @@ static int gtkPopoverMapMethod(Ihandle* ih)
 {
   GtkWidget* popover;
   GtkWidget* inner_parent;
-  Ihandle* anchor;
+  GtkWidget* anchor_widget;
+  int ax, ay, aw, ah;
 
-  anchor = (Ihandle*)iupAttribGet(ih, "_IUP_POPOVER_ANCHOR");
-  if (!anchor || !anchor->handle)
+  anchor_widget = (GtkWidget*)iupPopoverGetAnchorHandle(ih, &ax, &ay, &aw, &ah);
+  if (!anchor_widget)
     return IUP_ERROR;
 
-  popover = g_object_new(iup_gtk_popover_get_type(), "relative-to", (GtkWidget*)anchor->handle, NULL);
+  popover = g_object_new(iup_gtk_popover_get_type(), "relative-to", anchor_widget, NULL);
   if (!popover)
     return IUP_ERROR;
 
@@ -564,13 +562,13 @@ static int gtkPopoverSetVisibleAttrib(Ihandle* ih, const char* value)
 
   if (iupStrBoolean(value))
   {
-    Ihandle* anchor = (Ihandle*)iupAttribGet(ih, "_IUP_POPOVER_ANCHOR");
     GtkWidget* anchor_widget;
     GtkWidget* toplevel;
     int ax, ay, aw, ah;
     int x, y;
 
-    if (!anchor || !anchor->handle)
+    anchor_widget = (GtkWidget*)iupPopoverGetAnchorHandle(ih, &ax, &ay, &aw, &ah);
+    if (!anchor_widget)
       return 0;
 
     if (!ih->handle)
@@ -580,7 +578,6 @@ static int gtkPopoverSetVisibleAttrib(Ihandle* ih, const char* value)
     }
 
     popup = (GtkWindow*)ih->handle;
-    anchor_widget = (GtkWidget*)anchor->handle;
 
     toplevel = gtk_widget_get_toplevel(anchor_widget);
     if (GTK_IS_WINDOW(toplevel))
@@ -594,16 +591,7 @@ static int gtkPopoverSetVisibleAttrib(Ihandle* ih, const char* value)
       }
     }
 
-    {
-      GtkAllocation alloc;
-      gtk_widget_get_allocation(anchor_widget, &alloc);
-      aw = alloc.width;
-      ah = alloc.height;
-
-      ax = 0;
-      ay = 0;
-      iupdrvClientToScreen(anchor, &ax, &ay);
-    }
+    iupgtkClientToScreen(anchor_widget, &ax, &ay);
 
     if (ih->firstchild)
     {

@@ -45,13 +45,16 @@ public final class IupPopoverHelper
 
     /* x/y are screen coords (from iupPopoverCalcPosition). */
     @Keep
-    public static void show(PopupWindow pw, View anchor, int x, int y, int width, int height, boolean autohide)
+    public static void show(PopupWindow pw, Object anchor, int x, int y, int width, int height, boolean autohide)
     {
+        View anchorView = (anchor instanceof View) ? (View)anchor : IupCommon.resolveParentViewGroup(anchor);
+        if (anchorView == null)
+            return;
         pw.setOutsideTouchable(autohide);
         pw.setFocusable(autohide);
         if (width > 0)  pw.setWidth(width);
         if (height > 0) pw.setHeight(height);
-        pw.showAtLocation(anchor, Gravity.NO_GRAVITY, x, y);
+        pw.showAtLocation(anchorView, Gravity.NO_GRAVITY, x, y);
     }
 
     @Keep

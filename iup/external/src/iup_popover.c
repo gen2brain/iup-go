@@ -18,6 +18,7 @@
 #include "iup_drvinfo.h"
 
 #include "iup_popover.h"
+#include "iup_childtree.h"
 
 
 /*****************************************************************************\
@@ -211,6 +212,27 @@ IUP_API void iupPopoverCalcPosition(Ihandle* ih,
 /*****************************************************************************\
 |* Methods                                                                   *|
 \*****************************************************************************/
+
+IUP_SDK_API InativeHandle* iupPopoverGetAnchorHandle(Ihandle* ih, int* x, int* y, int* w, int* h)
+{
+  Ihandle* anchor = (Ihandle*)iupAttribGet(ih, "_IUP_POPOVER_ANCHOR");
+  if (!anchor || !anchor->handle)
+    return NULL;
+
+  *w = anchor->currentwidth;
+  *h = anchor->currentheight;
+
+  if (anchor->iclass->nativetype != IUP_TYPEVOID)
+  {
+    *x = 0;
+    *y = 0;
+    return anchor->handle;
+  }
+
+  *x = anchor->x;
+  *y = anchor->y;
+  return iupChildTreeGetNativeParentHandle(anchor);
+}
 
 static int iPopoverSetAnchorAttrib(Ihandle* ih, const char* value)
 {

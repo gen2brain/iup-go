@@ -134,8 +134,10 @@ static int qtPopoverSetVisibleAttrib(Ihandle* ih, const char* value)
     QWidget* anchor_widget;
     QPoint anchor_pos;
     QSize anchor_size;
+    int ax, ay, aw, ah;
 
-    if (!anchor || !anchor->handle)
+    anchor_widget = reinterpret_cast<QWidget*>(iupPopoverGetAnchorHandle(ih, &ax, &ay, &aw, &ah));
+    if (!anchor_widget)
       return 0;
 
     if (!ih->handle)
@@ -145,7 +147,6 @@ static int qtPopoverSetVisibleAttrib(Ihandle* ih, const char* value)
     }
 
     popover = reinterpret_cast<IupQtPopover*>(ih->handle);
-    anchor_widget = reinterpret_cast<QWidget*>(anchor->handle);
 
     {
       bool autohide = iupAttribGetBoolean(ih, "AUTOHIDE") != 0;
@@ -158,8 +159,11 @@ static int qtPopoverSetVisibleAttrib(Ihandle* ih, const char* value)
         popover->autohide_enabled = autohide;
       }
     }
-    anchor_pos = anchor_widget->mapToGlobal(QPoint(0, 0));
-    anchor_size = anchor_widget->size();
+    anchor_pos = anchor_widget->mapToGlobal(QPoint(ax, ay));
+    if (anchor_widget == reinterpret_cast<QWidget*>(anchor->handle))
+      anchor_size = anchor_widget->size();
+    else
+      anchor_size = QSize(aw, ah);
 
     if (ih->firstchild && ih->firstchild->handle)
     {
@@ -219,12 +223,10 @@ static int qtPopoverMapMethod(Ihandle* ih)
 
   if (!autohide)
   {
-    auto* anchor = reinterpret_cast<Ihandle*>(iupAttribGet(ih, "_IUP_POPOVER_ANCHOR"));
-    if (anchor && anchor->handle)
-    {
-      auto* anchor_widget = reinterpret_cast<QWidget*>(anchor->handle);
+    int ax, ay, aw, ah;
+    auto* anchor_widget = reinterpret_cast<QWidget*>(iupPopoverGetAnchorHandle(ih, &ax, &ay, &aw, &ah));
+    if (anchor_widget)
       anchor_toplevel = anchor_widget->window();
-    }
   }
 
   auto* popover = new IupQtPopover(ih, autohide != 0, anchor_toplevel);

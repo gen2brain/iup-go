@@ -38,7 +38,9 @@ static int androidPopoverSetVisibleAttrib(Ihandle* ih, const char* value)
   if (iupStrBoolean(value))
   {
     Ihandle* anchor = (Ihandle*)iupAttribGet(ih, "_IUP_POPOVER_ANCHOR");
-    if (!anchor || !anchor->handle)
+    int ax, ay, aw, ah;
+    jobject anchor_view = (jobject)iupPopoverGetAnchorHandle(ih, &ax, &ay, &aw, &ah);
+    if (!anchor_view)
     {
       (*jni_env)->DeleteLocalRef(jni_env, java_class);
       return 0;
@@ -60,10 +62,10 @@ static int androidPopoverSetVisibleAttrib(Ihandle* ih, const char* value)
       iupLayoutUpdate(ih);
     }
 
-    int ax = 0, ay = 0;
-    iupdrvClientToScreen(anchor, &ax, &ay);
-    int aw = anchor->currentwidth;
-    int ah = anchor->currentheight;
+    if (anchor_view == (jobject)anchor->handle)
+      iupdrvClientToScreen(anchor, &ax, &ay);
+    else
+      iupAndroid_ViewToScreen(anchor_view, &ax, &ay);
 
     int x, y;
     iupPopoverCalcPosition(ih, ax, ay, aw, ah,
@@ -72,9 +74,9 @@ static int androidPopoverSetVisibleAttrib(Ihandle* ih, const char* value)
     int autohide = iupAttribGetBoolean(ih, "AUTOHIDE");
 
     jmethodID method_id = (*jni_env)->GetStaticMethodID(jni_env, java_class, "show",
-      "(Landroid/widget/PopupWindow;Landroid/view/View;IIIIZ)V");
+      "(Landroid/widget/PopupWindow;Ljava/lang/Object;IIIIZ)V");
     (*jni_env)->CallStaticVoidMethod(jni_env, java_class, method_id,
-      ih->handle, anchor->handle,
+      ih->handle, anchor_view,
       (jint)iupAndroid_DpToPx(x), (jint)iupAndroid_DpToPx(y),
       (jint)iupAndroid_DpToPx(ih->currentwidth), (jint)iupAndroid_DpToPx(ih->currentheight),
       (jboolean)(autohide ? JNI_TRUE : JNI_FALSE));

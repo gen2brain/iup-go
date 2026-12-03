@@ -305,16 +305,21 @@ IUP_SDK_API void iupdrvScreenToClient(Ihandle* ih, int* x, int* y)
   *y -= win_y + dy;
 }
 
-IUP_SDK_API void iupdrvClientToScreen(Ihandle* ih, int* x, int* y)
+IUP_DRV_API void iupgtkClientToScreen(GtkWidget* widget, int* x, int* y)
 {
   gint win_x = 0, win_y = 0;
   gint dx = 0, dy = 0;
-  GtkWidget* wparent = gtkGetWindowedParent(ih->handle);
-  if (ih->handle != wparent)
-    gtk_widget_translate_coordinates(ih->handle, wparent, 0, 0, &dx, &dy); /* widget relative to GDK window */
+  GtkWidget* wparent = gtkGetWindowedParent(widget);
+  if (widget != wparent)
+    gtk_widget_translate_coordinates(widget, wparent, 0, 0, &dx, &dy); /* widget relative to GDK window */
   gdk_window_get_origin(iupgtkGetWindow(wparent), &win_x, &win_y);  /* GDK window relative to screen */
   *x += win_x + dx;
   *y += win_y + dy;
+}
+
+IUP_SDK_API void iupdrvClientToScreen(Ihandle* ih, int* x, int* y)
+{
+  iupgtkClientToScreen(ih->handle, x, y);
 }
 
 IUP_DRV_API gboolean iupgtkShowHelp(GtkWidget* widget, GtkWidgetHelpType* arg1, Ihandle* ih)

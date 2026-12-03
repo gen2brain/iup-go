@@ -489,11 +489,10 @@ IUP_SDK_API void iupdrvBaseUnMapMethod(Ihandle* ih)
   iupAndroid_ReleaseIhandle(jni_env, ih);
 }
 
-static void androidCommonGetViewScreenLocation(Ihandle* ih, int* sx, int* sy)
+static void androidCommonGetObjectScreenLocation(jobject widget, int* sx, int* sy)
 {
   *sx = 0;
   *sy = 0;
-  jobject widget = iupAndroid_RealNativeHandle(ih);
   if (!widget) return;
 
   JNIEnv* jni_env = iupAndroid_GetEnvThreadSafe();
@@ -510,6 +509,19 @@ static void androidCommonGetViewScreenLocation(Ihandle* ih, int* sx, int* sy)
     (*jni_env)->DeleteLocalRef(jni_env, arr);
   }
   (*jni_env)->DeleteLocalRef(jni_env, java_class);
+}
+
+static void androidCommonGetViewScreenLocation(Ihandle* ih, int* sx, int* sy)
+{
+  androidCommonGetObjectScreenLocation(iupAndroid_RealNativeHandle(ih), sx, sy);
+}
+
+IUP_SDK_API void iupAndroid_ViewToScreen(jobject view, int* x, int* y)
+{
+  int sx, sy;
+  androidCommonGetObjectScreenLocation(view, &sx, &sy);
+  *x += sx;
+  *y += sy;
 }
 
 IUP_SDK_API void iupdrvScreenToClient(Ihandle* ih, int* x, int* y)

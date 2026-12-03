@@ -36,6 +36,7 @@ IUP_DRV_API void iupgtkAddToParent(Ihandle* ih);
 IUP_DRV_API const char* iupgtkGetWidgetClassName(GtkWidget* widget);
 IUP_DRV_API void iupgtkSetPosSize(GtkContainer* parent, GtkWidget* widget, int x, int y, int width, int height);
 IUP_DRV_API GdkWindow* iupgtkGetWindow(GtkWidget* widget);
+IUP_DRV_API void iupgtkClientToScreen(GtkWidget* widget, int* x, int* y);
 IUP_DRV_API void iupgtkWindowGetPointer(GdkWindow* window, int* x, int* y, GdkModifierType* mask);
 IUP_DRV_API int iupgtkIsVisible(GtkWidget* widget);
 IUP_DRV_API void iupgtkSetMargin(GtkWidget* widget, int horiz_padding, int vert_padding, int mandatory_gtk3);

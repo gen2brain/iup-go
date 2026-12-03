@@ -430,9 +430,10 @@ public final class IupCommon
     public static int[] getScreenLocation(Object widget)
     {
         int[] loc = new int[2];
-        if (widget instanceof View)
+        View view = (widget instanceof View) ? (View)widget : resolveParentViewGroup(widget);
+        if (view != null)
         {
-            ((View)widget).getLocationOnScreen(loc);
+            view.getLocationOnScreen(loc);
         }
         return loc;
     }
@@ -1068,7 +1069,7 @@ public final class IupCommon
         return sContextThemeWrapper;
     }
 
-    private static ViewGroup resolveParentViewGroup(Object parentWidget)
+    static ViewGroup resolveParentViewGroup(Object parentWidget)
     {
         /* IUP parent = Activity: return its IupAndroidFixed content view, not the decor view */
         if (parentWidget instanceof IupActivity)
