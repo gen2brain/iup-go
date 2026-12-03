@@ -26,7 +26,6 @@
 
 #include "iup_terminal.h"
 
-#define ITERM_PADDING 2
 #define ITERM_PTY_RATE 25
 #define ITERM_PTY_CHUNK 16384
 #define ITERM_PTY_MAXREAD (256*1024)
@@ -46,6 +45,8 @@ struct _IcontrolData
 
   Iterm term;
   int ch_w, ch_h;
+  int pad_x, pad_y;
+  unsigned int cursor_color, sel_bg, sel_fg;
   int view_offset;
   int has_focus;
   int blink_on;
@@ -80,6 +81,8 @@ struct _IcontrolData
   int pty_eof;
   unsigned int last_paint;
 };
+
+#define ITERM_NOCOLOR 0xFFFFFFFF
 
 static unsigned int itermPackColor(const char* value, unsigned int def)
 {
@@ -911,7 +914,14 @@ static void itermCellDrawColors(Ihandle* ih, ItermCell* cell, int line_id, int c
   itermCellColors(ih, cell, fg, bg);
   if (itermCellSelected(ih, line_id, c))
   {
-    unsigned int sw = *fg; *fg = *bg; *bg = sw;
+    if (ih->data->sel_bg != ITERM_NOCOLOR)
+      *bg = ih->data->sel_bg;
+    else
+    {
+      unsigned int sw = *fg; *fg = *bg; *bg = sw;
+    }
+    if (ih->data->sel_fg != ITERM_NOCOLOR)
+      *fg = ih->data->sel_fg;
   }
   else if (marks && marks[c])
   {
@@ -997,13 +1007,16 @@ static void itermDrawCursor(Ihandle* ih, IdrawCanvas* dc)
     return;
 
   vr = t->cy;
-  x = ITERM_PADDING + t->cx * ih->data->ch_w;
-  y = ITERM_PADDING + vr * ih->data->ch_h;
+  x = ih->data->pad_x + t->cx * ih->data->ch_w;
+  y = ih->data->pad_y + vr * ih->data->ch_h;
 
   line = iupTermScreenLine(t, t->cy);
   cell = &line->cells[t->cx];
   itermCellColors(ih, cell, &fg, &bg);
-  color = itermDrawColor((cell->flags & ITERM_FL_FG_DEFAULT) ? t->def_fg : fg);
+  if (ih->data->cursor_color != ITERM_NOCOLOR)
+    color = itermDrawColor(ih->data->cursor_color);
+  else
+    color = itermDrawColor((cell->flags & ITERM_FL_FG_DEFAULT) ? t->def_fg : fg);
 
   if (!ih->data->has_focus)
   {
@@ -1083,7 +1096,7 @@ static int itermRedraw_CB(Ihandle* ih)
   {
     ItermLine* line = itermVisibleLine(ih, vr);
     int line_id = itermVisibleLineId(ih, vr);
-    int y = ITERM_PADDING + vr * ih->data->ch_h;
+    int y = ih->data->pad_y + vr * ih->data->ch_h;
     int c = 0, ncells;
     unsigned char* row_marks = marks ? marks + vr * t->cols : NULL;
 
@@ -1097,7 +1110,7 @@ static int itermRedraw_CB(Ihandle* ih)
       unsigned int fg, bg;
       unsigned short style = (unsigned short)(cell->flags & ITERM_FL_STYLEMASK);
       int start = c, len = 0, run_cells, has_glyph = 0;
-      int x = ITERM_PADDING + c * ih->data->ch_w;
+      int x = ih->data->pad_x + c * ih->data->ch_w;
       int solo = (cell->cp >= 0x80 || cell->combo);
       int hover = itermCellHovered(ih, cell, line_id, c);
 
@@ -1178,8 +1191,8 @@ static void itermSendInput(Ihandle* ih, const char* bytes, int len)
 
 static void itermXY2Cell(Ihandle* ih, int x, int y, int* col, int* vr)
 {
-  int c = (x - ITERM_PADDING) / ih->data->ch_w;
-  int r = (y - ITERM_PADDING) / ih->data->ch_h;
+  int c = (x - ih->data->pad_x) / ih->data->ch_w;
+  int r = (y - ih->data->pad_y) / ih->data->ch_h;
   if (c < 0) c = 0;
   if (c > ih->data->term.cols) c = ih->data->term.cols;
   if (r < 0) r = 0;
@@ -1364,8 +1377,8 @@ static void itermUpdateGrid(Ihandle* ih)
   if (width <= 0 || height <= 0)
     return;
 
-  cols = (width - 2 * ITERM_PADDING) / ih->data->ch_w;
-  rows = (height - 2 * ITERM_PADDING) / ih->data->ch_h;
+  cols = (width - 2 * ih->data->pad_x) / ih->data->ch_w;
+  rows = (height - 2 * ih->data->pad_y) / ih->data->ch_h;
 
   /* before the first layout there is no room for a grid, resizing to it would drop the contents */
   if (cols < 2 || rows < 1)
@@ -2242,6 +2255,105 @@ static char* itermGetCurrentHostAttrib(Ihandle* ih)
   return iupAttribGet(ih, "_IUPTERM_CURRENTHOST");
 }
 
+static char* itermGetLineValueAttrib(Ihandle* ih, int id)
+{
+  Iterm* t = &ih->data->term;
+  ItermLine* line;
+  char* out;
+  int c, last = -1, len = 0;
+
+  if (id >= 0)
+  {
+    if (id >= t->rows)
+      return NULL;
+    line = iupTermScreenLine(t, id);
+  }
+  else
+  {
+    if (-id > t->sb_count)
+      return NULL;
+    line = iupTermScreenHistoryLine(t, t->sb_count + id);
+  }
+
+  for (c = 0; c < line->ncells; c++)
+  {
+    if (line->cells[c].cp != 0)
+      last = c;
+  }
+
+  out = iupStrGetMemory((last + 1) * ITERM_CELL_TEXT_MAX + 1);
+  for (c = 0; c <= last; c++)
+  {
+    if (line->cells[c].flags & ITERM_FL_WIDECONT)
+      continue;
+    len += iupTermCellText(t, &line->cells[c], out + len);
+  }
+  out[len] = 0;
+  return out;
+}
+
+static char* itermGetHistoryLinesAttrib(Ihandle* ih)
+{
+  return iupStrReturnInt(ih->data->term.sb_count);
+}
+
+static void itermRedrawAll(Ihandle* ih)
+{
+  if (ih->handle)
+  {
+    iupTermScreenDamageAll(&ih->data->term);
+    itermRedraw(ih);
+  }
+}
+
+static int itermSetCursorColorAttrib(Ihandle* ih, const char* value)
+{
+  ih->data->cursor_color = itermPackColor(value, ITERM_NOCOLOR);
+  itermRedrawAll(ih);
+  return 1;
+}
+
+static int itermSetPsColorAttrib(Ihandle* ih, const char* value)
+{
+  ih->data->sel_bg = itermPackColor(value, ITERM_NOCOLOR);
+  itermRedrawAll(ih);
+  return 1;
+}
+
+static int itermSetTextPsColorAttrib(Ihandle* ih, const char* value)
+{
+  ih->data->sel_fg = itermPackColor(value, ITERM_NOCOLOR);
+  itermRedrawAll(ih);
+  return 1;
+}
+
+static int itermSetBoldBrightAttrib(Ihandle* ih, const char* value)
+{
+  ih->data->term.bold_bright = iupStrBoolean(value);
+  return 1;
+}
+
+static int itermSetPaddingAttrib(Ihandle* ih, const char* value)
+{
+  int x = 0, y = 0;
+  iupStrToIntInt(value, &x, &y, 'x');
+  if (x < 0) x = 0;
+  if (y < 0) y = 0;
+  ih->data->pad_x = x;
+  ih->data->pad_y = y;
+  if (ih->handle)
+  {
+    itermUpdateGrid(ih);
+    itermRedrawAll(ih);
+  }
+  return 1;
+}
+
+static char* itermGetPaddingAttrib(Ihandle* ih)
+{
+  return iupStrReturnIntInt(ih->data->pad_x, ih->data->pad_y, 'x');
+}
+
 static int itermPosCompare(int l0, int c0, int l1, int c1)
 {
   if (l0 != l1)
@@ -2671,8 +2783,8 @@ static void itermComputeNaturalSizeMethod(Ihandle* ih, int* w, int* h, int* chil
   ch_w = ih->data->ch_w;
   ch_h = ih->data->ch_h;
 
-  *w = cols * ch_w + 2 * ITERM_PADDING;
-  *h = rows * ch_h + 2 * ITERM_PADDING;
+  *w = cols * ch_w + 2 * ih->data->pad_x;
+  *h = rows * ch_h + 2 * ih->data->pad_y;
   (void)children_expand;
 }
 
@@ -2705,6 +2817,11 @@ static int itermCreateMethod(Ihandle* ih, void** params)
   ih->data->font_size = 10;
   ih->data->ch_w = 8;
   ih->data->ch_h = 16;
+  ih->data->pad_x = 2;
+  ih->data->pad_y = 2;
+  ih->data->cursor_color = ITERM_NOCOLOR;
+  ih->data->sel_bg = ITERM_NOCOLOR;
+  ih->data->sel_fg = ITERM_NOCOLOR;
 
   IupSetAttribute(ih, "SCROLLBAR", "VERTICAL");
   IupSetAttribute(ih, "FONT", "Courier, 10");
@@ -2781,6 +2898,8 @@ Iclass* iupTerminalNewClass(void)
   iupClassRegisterAttribute(ic, "SHELLINTEGRATION", NULL, NULL, IUPAF_SAMEASSYSTEM, "YES", IUPAF_NOT_MAPPED | IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "CURRENTDIR", itermGetCurrentDirAttrib, NULL, NULL, NULL, IUPAF_READONLY | IUPAF_NO_SAVE | IUPAF_NOT_MAPPED | IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "CURRENTHOST", itermGetCurrentHostAttrib, NULL, NULL, NULL, IUPAF_READONLY | IUPAF_NO_SAVE | IUPAF_NOT_MAPPED | IUPAF_NO_INHERIT);
+  iupClassRegisterAttributeId(ic, "LINEVALUE", itermGetLineValueAttrib, NULL, IUPAF_READONLY | IUPAF_NO_SAVE | IUPAF_NOT_MAPPED | IUPAF_NO_INHERIT);
+  iupClassRegisterAttribute(ic, "HISTORYLINES", itermGetHistoryLinesAttrib, NULL, NULL, NULL, IUPAF_READONLY | IUPAF_NO_SAVE | IUPAF_NOT_MAPPED | IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "SCROLLTOPROMPT", NULL, itermSetScrollToPromptAttrib, NULL, NULL, IUPAF_WRITEONLY | IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "TERMNAME", NULL, NULL, IUPAF_SAMEASSYSTEM, "xterm-256color", IUPAF_NOT_MAPPED | IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "SELECTEDTEXT", itermGetSelectedTextAttrib, NULL, NULL, NULL, IUPAF_READONLY | IUPAF_NO_SAVE | IUPAF_NOT_MAPPED | IUPAF_NO_INHERIT);
@@ -2794,6 +2913,11 @@ Iclass* iupTerminalNewClass(void)
   iupClassRegisterAttribute(ic, "FINDMATCHCASE", NULL, NULL, IUPAF_SAMEASSYSTEM, "NO", IUPAF_NOT_MAPPED | IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "FINDCOUNT", itermGetFindCountAttrib, NULL, NULL, NULL, IUPAF_READONLY | IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "FINDHLCOLOR", NULL, NULL, IUPAF_SAMEASSYSTEM, "255 200 60", IUPAF_NOT_MAPPED | IUPAF_NO_INHERIT);
+  iupClassRegisterAttribute(ic, "CURSORCOLOR", NULL, itermSetCursorColorAttrib, NULL, NULL, IUPAF_NOT_MAPPED | IUPAF_NO_INHERIT);
+  iupClassRegisterAttribute(ic, "PSCOLOR", NULL, itermSetPsColorAttrib, NULL, NULL, IUPAF_NOT_MAPPED | IUPAF_NO_INHERIT);
+  iupClassRegisterAttribute(ic, "TEXTPSCOLOR", NULL, itermSetTextPsColorAttrib, NULL, NULL, IUPAF_NOT_MAPPED | IUPAF_NO_INHERIT);
+  iupClassRegisterAttribute(ic, "BOLDBRIGHT", NULL, itermSetBoldBrightAttrib, NULL, NULL, IUPAF_NOT_MAPPED | IUPAF_NO_INHERIT);
+  iupClassRegisterAttribute(ic, "PADDING", itermGetPaddingAttrib, itermSetPaddingAttrib, IUPAF_SAMEASSYSTEM, "2x2", IUPAF_NOT_MAPPED | IUPAF_NO_INHERIT);
 
   iupClassRegisterAttributeId(ic, "COLOR", itermGetColorAttrib, itermSetColorAttrib, IUPAF_NOT_MAPPED | IUPAF_NO_INHERIT);
 

@@ -101,6 +101,7 @@ typedef struct _ItermPen
   unsigned short flags;
   unsigned int ul;
   unsigned int link;
+  unsigned char fg_index;
 } ItermPen;
 
 typedef struct _ItermLink
@@ -158,6 +159,7 @@ typedef struct _Iterm
   int gc_valid, gc_prev, gc_emoji, gc_ri;
   int cmd_running;
   int prompt_redraw;
+  int bold_bright;
 
   unsigned int palette[16];
   unsigned int def_fg, def_bg;

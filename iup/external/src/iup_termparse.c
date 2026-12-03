@@ -198,6 +198,7 @@ static void itermSgr(Iterm* t)
     t->pen.bg = t->def_bg;
     t->pen.ul = 0;
     t->pen.flags = ITERM_FL_FG_DEFAULT | ITERM_FL_BG_DEFAULT;
+    t->pen.fg_index = 0;
     return;
   }
 
@@ -211,6 +212,7 @@ static void itermSgr(Iterm* t)
       t->pen.bg = t->def_bg;
       t->pen.ul = 0;
       t->pen.flags = ITERM_FL_FG_DEFAULT | ITERM_FL_BG_DEFAULT;
+      t->pen.fg_index = 0;
       break;
     case 1: t->pen.flags |= ITERM_FL_BOLD; break;
     case 2: t->pen.flags |= ITERM_FL_DIM; break;
@@ -249,10 +251,12 @@ static void itermSgr(Iterm* t)
     case 38:
       i += itermSgrExtColor(t, i, &t->pen.fg);
       t->pen.flags &= ~ITERM_FL_FG_DEFAULT;
+      t->pen.fg_index = 0;
       break;
     case 39:
       t->pen.fg = t->def_fg;
       t->pen.flags |= ITERM_FL_FG_DEFAULT;
+      t->pen.fg_index = 0;
       break;
     case 48:
       i += itermSgrExtColor(t, i, &t->pen.bg);
@@ -277,6 +281,7 @@ static void itermSgr(Iterm* t)
       {
         t->pen.fg = t->palette[n - 30];
         t->pen.flags &= ~ITERM_FL_FG_DEFAULT;
+        t->pen.fg_index = (unsigned char)(n - 30 + 1);
       }
       else if (n >= 40 && n <= 47)
       {
@@ -287,6 +292,7 @@ static void itermSgr(Iterm* t)
       {
         t->pen.fg = t->palette[n - 82];
         t->pen.flags &= ~ITERM_FL_FG_DEFAULT;
+        t->pen.fg_index = 0;
       }
       else if (n >= 100 && n <= 107)
       {
@@ -296,6 +302,9 @@ static void itermSgr(Iterm* t)
       break;
     }
   }
+
+  if (t->pen.fg_index && !(t->pen.flags & ITERM_FL_FG_DEFAULT))
+    t->pen.fg = t->palette[t->pen.fg_index - 1 + ((t->bold_bright && (t->pen.flags & ITERM_FL_BOLD)) ? 8 : 0)];
 }
 
 static void itermCsiDispatch(Iterm* t, char final)
