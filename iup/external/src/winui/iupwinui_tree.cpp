@@ -249,7 +249,7 @@ static void winuiTreeSetNodeImage(Ihandle* ih, TreeViewNode const& node, void* i
  * Item Template with Font
  ****************************************************************************/
 
-static void winuiTreeApplyItemTemplate(Ihandle* ih, TreeView const& treeView)
+static void winuiTreeApplyItemTemplate(Ihandle* ih, TreeView const& treeView, const char* fgcolor)
 {
   TextBlock tempTb;
   iupwinuiUpdateTextBlockFont(ih, tempTb);
@@ -280,7 +280,6 @@ static void winuiTreeApplyItemTemplate(Ihandle* ih, TreeView const& treeView)
           L"<TextBlock Text='{Binding Content[Title]}' VerticalAlignment='Center'";
 
   unsigned char fr, fg, fb;
-  const char* fgcolor = iupAttribGetStr(ih, "FGCOLOR");
   if (!fgcolor)
     fgcolor = IupGetGlobal("TXTFGCOLOR");
   if (iupStrToRGB(fgcolor, &fr, &fg, &fb))
@@ -2057,9 +2056,10 @@ static int winuiTreeSetFgColorAttrib(Ihandle* ih, const char* value)
     color.G = g;
     color.B = b;
     treeView.Foreground(Media::SolidColorBrush(color));
+    winuiTreeApplyItemTemplate(ih, treeView, value);
   }
 
-  return 0;
+  return 1;
 }
 
 void winuiTreeRefreshThemeColors(Ihandle* ih)
@@ -2068,7 +2068,7 @@ void winuiTreeRefreshThemeColors(Ihandle* ih)
 
   TreeView treeView = winuiTreeGetTreeView(ih);
   if (treeView)
-    winuiTreeApplyItemTemplate(ih, treeView);
+    winuiTreeApplyItemTemplate(ih, treeView, iupAttribGetStr(ih, "FGCOLOR"));
 }
 
 /****************************************************************************
@@ -2135,7 +2135,7 @@ static int winuiTreeSetFontAttrib(Ihandle* ih, const char* value)
 
   auto treeView = winuiGetHandle<TreeView>(ih);
   if (treeView)
-    winuiTreeApplyItemTemplate(ih, treeView);
+    winuiTreeApplyItemTemplate(ih, treeView, iupAttribGetStr(ih, "FGCOLOR"));
 
   return 1;
 }
@@ -2537,7 +2537,7 @@ static int winuiTreeMapMethod(Ihandle* ih)
 
   iupwinuiAttachPointerEvents(ih, treeView, &aux->pointerHandlers);
 
-  winuiTreeApplyItemTemplate(ih, treeView);
+  winuiTreeApplyItemTemplate(ih, treeView, iupAttribGetStr(ih, "FGCOLOR"));
 
   winuiStoreHandle(ih, treeView);
 

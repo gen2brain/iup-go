@@ -30,6 +30,8 @@ extern "C" {
 
 #include "iupfltk_drv.h"
 
+#define IUPFLTK_TREE_CUSTOMCOLOR 0x2
+
 
 /****************************************************************************
  * Helper Functions
@@ -50,7 +52,17 @@ static int fltkTreeGetIdFromItem(Ihandle* ih, Fl_Tree_Item* item)
 
 static int fltkTreeGetNodeKind(Fl_Tree_Item* item)
 {
-  return static_cast<int>(reinterpret_cast<intptr_t>(item->user_data()));
+  return static_cast<int>(reinterpret_cast<intptr_t>(item->user_data())) & ~IUPFLTK_TREE_CUSTOMCOLOR;
+}
+
+static int fltkTreeHasCustomColor(Fl_Tree_Item* item)
+{
+  return (static_cast<int>(reinterpret_cast<intptr_t>(item->user_data())) & IUPFLTK_TREE_CUSTOMCOLOR) != 0;
+}
+
+static void fltkTreeSetCustomColor(Fl_Tree_Item* item)
+{
+  item->user_data(reinterpret_cast<void*>(reinterpret_cast<intptr_t>(item->user_data()) | IUPFLTK_TREE_CUSTOMCOLOR));
 }
 
 static void fltkTreeSetNodeKind(Fl_Tree_Item* item, int kind)
@@ -668,7 +680,11 @@ static Fl_Tree_Item* fltkTreeDragDropCopyItem(Ihandle* src, Ihandle* dst, Fl_Tre
   if (src_item->usericon())
     new_item->usericon(src_item->usericon());
 
-  new_item->labelfgcolor(src_item->labelfgcolor());
+  if (fltkTreeHasCustomColor(src_item))
+  {
+    new_item->labelfgcolor(src_item->labelfgcolor());
+    fltkTreeSetCustomColor(new_item);
+  }
   new_item->labelbgcolor(src_item->labelbgcolor());
   new_item->labelfont(src_item->labelfont());
   new_item->labelsize(src_item->labelsize());
@@ -991,7 +1007,10 @@ static int fltkTreeSetColorAttrib(Ihandle* ih, int id, const char* value)
 
   unsigned char r, g, b;
   if (iupStrToRGB(value, &r, &g, &b))
+  {
     item->labelfgcolor(fl_rgb_color(r, g, b));
+    fltkTreeSetCustomColor(item);
+  }
 
   auto* tree = reinterpret_cast<IupFltkTree*>(ih->handle);
   tree->redraw();
@@ -1090,7 +1109,14 @@ static int fltkTreeSetFgColorAttrib(Ihandle* ih, const char* value)
     return 0;
 
   auto* tree = reinterpret_cast<IupFltkTree*>(ih->handle);
-  tree->item_labelfgcolor(fl_rgb_color(r, g, b));
+  Fl_Color color = fl_rgb_color(r, g, b);
+  tree->item_labelfgcolor(color);
+  for (int id = 0; id < ih->data->node_count; id++)
+  {
+    Fl_Tree_Item* item = fltkTreeGetItemFromId(ih, id);
+    if (item && !fltkTreeHasCustomColor(item))
+      item->labelfgcolor(color);
+  }
   tree->redraw();
   return 1;
 }

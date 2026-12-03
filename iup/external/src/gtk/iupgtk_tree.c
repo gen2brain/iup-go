@@ -57,6 +57,7 @@ enum                   /* comments show cell renderer associations */
   IUPGTK_NODE_CHECK,   /* "active" */
   IUPGTK_NODE_3STATE,  /* "inconsistent" */
   IUPGTK_NODE_TOGGLEVISIBLE, /* "visible" */
+  IUPGTK_NODE_CUSTOMCOLOR,
   IUPGTK_NODE_LAST_DATA  /* used as a count */
 };
 
@@ -104,7 +105,7 @@ static void gtkTreeCopyItem(Ihandle* ih, GtkTreeModel* model, GtkTreeIter* iterI
   GtkTreeStore* store = GTK_TREE_STORE(model);
   int kind;
   char* title;
-  gboolean has_image, has_image_expanded;
+  gboolean has_image, has_image_expanded, custom_color;
   PangoFontDescription* font;
 #if GTK_CHECK_VERSION(3, 4, 0)
   GdkRGBA* rgba;
@@ -125,6 +126,7 @@ static void gtkTreeCopyItem(Ihandle* ih, GtkTreeModel* model, GtkTreeIter* iterI
                                                       IUPGTK_NODE_COLOR, &color,
 #endif
                                                       IUPGTK_NODE_FONT, &font,
+                                                      IUPGTK_NODE_CUSTOMCOLOR, &custom_color,
                                                       -1);
 
   /* Add the new node */
@@ -148,6 +150,7 @@ static void gtkTreeCopyItem(Ihandle* ih, GtkTreeModel* model, GtkTreeIter* iterI
                                           IUPGTK_NODE_COLOR, color,
 #endif
                                           IUPGTK_NODE_FONT, font,
+                                          IUPGTK_NODE_CUSTOMCOLOR, custom_color,
                                           IUPGTK_NODE_SELECTED, 0,
                                           IUPGTK_NODE_CHECK, 0,
                                           IUPGTK_NODE_3STATE, 0,
@@ -1157,11 +1160,11 @@ static int gtkTreeSetColorAttrib(Ihandle* ih, int id, const char* value)
 #if GTK_CHECK_VERSION(3, 4, 0)
   GdkRGBA rgba;
   iupgdkRGBASet(&rgba, r, g, b);
-  gtk_tree_store_set(store, &iterItem, IUPGTK_NODE_COLOR, &rgba, -1);
+  gtk_tree_store_set(store, &iterItem, IUPGTK_NODE_COLOR, &rgba, IUPGTK_NODE_CUSTOMCOLOR, TRUE, -1);
 #else
   GdkColor color;
   iupgdkColorSetRGB(&color, r, g, b);
-  gtk_tree_store_set(store, &iterItem, IUPGTK_NODE_COLOR, &color, -1);
+  gtk_tree_store_set(store, &iterItem, IUPGTK_NODE_COLOR, &color, IUPGTK_NODE_CUSTOMCOLOR, TRUE, -1);
 #endif
 
   return 0;
@@ -2045,13 +2048,25 @@ static int gtkTreeSetBgColorAttrib(Ihandle* ih, const char* value)
   return 1;
 }
 
+static gboolean gtkTreeSetDefaultColorFunc(GtkTreeModel* model, GtkTreePath* path, GtkTreeIter* iter, gpointer data)
+{
+  gboolean custom_color = FALSE;
+  gtk_tree_model_get(model, iter, IUPGTK_NODE_CUSTOMCOLOR, &custom_color, -1);
+  if (!custom_color)
+    gtk_tree_store_set(GTK_TREE_STORE(model), iter, IUPGTK_NODE_COLOR, data, -1);
+  (void)path;
+  return FALSE;
+}
+
 static int gtkTreeSetFgColorAttrib(Ihandle* ih, const char* value)
 {
   unsigned char r, g, b;
+  GtkTreeModel* model;
   if (!iupStrToRGB(value, &r, &g, &b))
     return 0;
 
   iupgtkSetFgColor(ih->handle, r, g, b);
+  model = gtk_tree_view_get_model(GTK_TREE_VIEW(ih->handle));
 
   {
     GtkCellRenderer* renderer_txt = (GtkCellRenderer*)iupAttribGet(ih, "_IUPGTK_RENDERER_TEXT");
@@ -2059,10 +2074,12 @@ static int gtkTreeSetFgColorAttrib(Ihandle* ih, const char* value)
     GdkRGBA rgba;
     iupgdkRGBASet(&rgba, r, g, b);
     g_object_set(G_OBJECT(renderer_txt), "foreground-rgba", &rgba, NULL);
+    gtk_tree_model_foreach(model, gtkTreeSetDefaultColorFunc, &rgba);
 #else
     GdkColor color;
     iupgdkColorSetRGB(&color, r, g, b);
     g_object_set(G_OBJECT(renderer_txt), "foreground-gdk", &color, NULL);
+    gtk_tree_model_foreach(model, gtkTreeSetDefaultColorFunc, &color);
 #endif
   }
 
@@ -3008,7 +3025,7 @@ static void gtkTreeDragDropCopyItem(Ihandle* src, Ihandle* dst, GtkTreeIter* ite
   GtkTreeStore* storeDst = GTK_TREE_STORE(gtk_tree_view_get_model(GTK_TREE_VIEW(dst->handle)));
   int kind;
   char* title;
-  gboolean has_image, has_image_expanded;
+  gboolean has_image, has_image_expanded, custom_color;
   PangoFontDescription* font;
 #if GTK_CHECK_VERSION(3, 4, 0)
   GdkRGBA* rgba;
@@ -3029,6 +3046,7 @@ static void gtkTreeDragDropCopyItem(Ihandle* src, Ihandle* dst, GtkTreeIter* ite
                                                          IUPGTK_NODE_COLOR, &color,
 #endif
                                                          IUPGTK_NODE_FONT, &font,
+                                                         IUPGTK_NODE_CUSTOMCOLOR, &custom_color,
                                                          -1);
 
   /* Add the new node */
@@ -3052,11 +3070,25 @@ static void gtkTreeDragDropCopyItem(Ihandle* src, Ihandle* dst, GtkTreeIter* ite
                                              IUPGTK_NODE_COLOR, color,
 #endif
                                              IUPGTK_NODE_FONT, font,
+                                             IUPGTK_NODE_CUSTOMCOLOR, custom_color,
                                              IUPGTK_NODE_SELECTED, 0,
                                              IUPGTK_NODE_CHECK, 0,
                                              IUPGTK_NODE_3STATE, 0,
                                              IUPGTK_NODE_TOGGLEVISIBLE, 1,
                                              -1);
+
+  if (!custom_color)
+  {
+#if GTK_CHECK_VERSION(3, 4, 0)
+    GdkRGBA dst_rgba;
+    iupgtkGetColor(iupAttribGetStr(dst, "FGCOLOR"), &dst_rgba);
+    gtk_tree_store_set(storeDst, iterNewItem, IUPGTK_NODE_COLOR, &dst_rgba, -1);
+#else
+    GdkColor dst_color;
+    iupgtkGetColor(iupAttribGetStr(dst, "FGCOLOR"), &dst_color);
+    gtk_tree_store_set(storeDst, iterNewItem, IUPGTK_NODE_COLOR, &dst_color, -1);
+#endif
+  }
 
   g_free(title);
   if (image) g_object_unref(image);
@@ -3152,7 +3184,8 @@ static int gtkTreeMapMethod(Ihandle* ih)
     G_TYPE_BOOLEAN,                  /* IUPGTK_NODE_SELECTED */
     G_TYPE_BOOLEAN,                  /* IUPGTK_NODE_CHECK */
     G_TYPE_BOOLEAN,                  /* IUPGTK_NODE_3STATE */
-    G_TYPE_BOOLEAN);                 /* IUPGTK_NODE_TOGGLEVISIBLE */
+    G_TYPE_BOOLEAN,                  /* IUPGTK_NODE_TOGGLEVISIBLE */
+    G_TYPE_BOOLEAN);                 /* IUPGTK_NODE_CUSTOMCOLOR */
 
   ih->handle = gtk_tree_view_new_with_model(GTK_TREE_MODEL(store));
 

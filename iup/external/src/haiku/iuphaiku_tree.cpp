@@ -111,6 +111,13 @@ public:
   {
     rgb_color bg = fHasBgColor ? fBgColor : iuphaikuColor(B_LIST_BACKGROUND_COLOR);
     rgb_color fg = fHasFgColor ? fFgColor : iuphaikuColor(B_LIST_ITEM_TEXT_COLOR);
+    if (!fHasFgColor)
+    {
+      Ihandle* ih = iuphaikuViewIhandle(owner);
+      unsigned char r, g, b;
+      if (ih && iupStrToRGB(iupAttribGetStr(ih, "FGCOLOR"), &r, &g, &b))
+        fg = make_color(r, g, b);
+    }
 
     if (IsSelected())
     {

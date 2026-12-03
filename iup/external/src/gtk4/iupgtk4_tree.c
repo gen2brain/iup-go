@@ -1634,12 +1634,6 @@ IUP_SDK_API void iupdrvTreeAddNode(Ihandle* ih, int id, int kind, const char* ti
       new_node->image_expanded = g_object_ref(ih->data->def_image_expanded);
   }
 
-  {
-    GdkRGBA color;
-    if (iupgtk4GetColor(iupAttribGetStr(ih, "FGCOLOR"), &color))
-      new_node->color = gdk_rgba_copy(&color);
-  }
-
   if (id == -1)
   {
     target_store = root_store;
@@ -2231,8 +2225,10 @@ static int gtkTreeSetMarkedAttrib(Ihandle* ih, int id, const char* value)
 static char* gtkTreeGetColorAttrib(Ihandle* ih, int id)
 {
   IupGtk4TreeNode* node = iupgtk4TreeGetNodeFromId(ih, id);
-  if (!node || !node->color)
+  if (!node)
     return NULL;
+  if (!node->color)
+    return iupAttribGetStr(ih, "FGCOLOR");
 
   return iupStrReturnStrf("%d %d %d",
                           (int)(node->color->red * 255),

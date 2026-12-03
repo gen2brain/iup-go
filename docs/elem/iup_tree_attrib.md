@@ -11,7 +11,8 @@ Default: the global attribute TXTBGCOLOR.
 [EXPAND](../attrib/iup_expand.md) (non-inheritable): Default: "YES".
 
 **FGCOLOR**: default text foreground color.
-Once each node is created it will not change its color when FGCOLOR is changed.
+Nodes without their own COLORid follow it, also when it changes, for example after a change of the global
+APPEARANCE.
 Default: the global attribute TXTFGCOLOR.
 
 **HLCOLOR** (non-inheritable): the background color of the selected node.

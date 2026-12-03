@@ -42,6 +42,7 @@ typedef struct _motTreeItemData
   Pixmap image, image_mask;
   Pixmap image_expanded, image_expanded_mask;
   unsigned char kind;
+  unsigned char has_custom_color;
 } motTreeItemData;
 
 
@@ -981,7 +982,13 @@ static int motTreeSetColorAttrib(Ihandle* ih, int id, const char* value)
 
   color = iupmotColorGetPixelStr(value);
   if (color != (Pixel)-1)
+  {
+    motTreeItemData* itemData;
+    XtVaGetValues(wItem, XmNuserData, &itemData, NULL);
+    if (itemData)
+      itemData->has_custom_color = 1;
     XtVaSetValues(wItem, XmNforeground, color, NULL);
+  }
   return 0;
 }
 
@@ -1702,7 +1709,20 @@ static int motTreeSetFgColorAttrib(Ihandle* ih, const char* value)
 {
   Pixel color = iupmotColorGetPixelStr(value);
   if (color != (Pixel)-1)
+  {
+    int id;
     XtVaSetValues(ih->handle, XmNforeground, color, NULL);
+    for (id = 0; id < ih->data->node_count; id++)
+    {
+      motTreeItemData* itemData = NULL;
+      Widget wItem = iupTreeGetNode(ih, id);
+      if (!wItem)
+        continue;
+      XtVaGetValues(wItem, XmNuserData, &itemData, NULL);
+      if (itemData && !itemData->has_custom_color)
+        XtVaSetValues(wItem, XmNforeground, color, NULL);
+    }
+  }
 
   return 1;
 }
@@ -2730,6 +2750,8 @@ static Widget motTreeDragDropCopyItem(Ihandle* src, Ihandle* dst, Widget wItem, 
   itemDataNew = malloc(sizeof(motTreeItemData));
   memcpy(itemDataNew, itemData, sizeof(motTreeItemData));
   itemData = itemDataNew;
+  if (!itemData->has_custom_color)
+    XtVaGetValues(dst->handle, XmNforeground, &fgcolor, NULL);
 
   iupMOT_SETARG(args, num_args, XmNlabelString, title);
   iupMOT_SETARG(args, num_args, XmNuserData, itemData);

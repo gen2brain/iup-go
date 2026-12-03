@@ -923,8 +923,10 @@ static void cocoaTreeSetFocus(Ihandle* ih, int id);
 {
   NSMutableArray* treeRootTopLevelObjects;
   NSIndexSet* previousSelections;
+  NSColor* defaultTextColor;
 }
 @property(nonatomic, retain) NSMutableArray* treeRootTopLevelObjects;
+@property(nonatomic, retain) NSColor* defaultTextColor;
 - (NSUInteger) insertChild:(IupCocoaTreeItem*)tree_item_child withParent:(IupCocoaTreeItem*)tree_item_parent;
 - (NSUInteger) insertChild:(IupCocoaTreeItem*)tree_item_child withParent:(IupCocoaTreeItem*)tree_item_parent targetChildIndex:(NSInteger)target_child_index;
 - (NSUInteger) insertPeer:(IupCocoaTreeItem*)tree_item_new withSibling:(IupCocoaTreeItem*)tree_item_prev addMode:(int)add;
@@ -1036,6 +1038,7 @@ static NSInteger Helper_FindFlatIndexofTreeItemInOutlineView(IupCocoaTreeDelegat
 
 @implementation IupCocoaTreeDelegate
 @synthesize treeRootTopLevelObjects;
+@synthesize defaultTextColor;
 
 - (instancetype) init
 {
@@ -1051,6 +1054,7 @@ static NSInteger Helper_FindFlatIndexofTreeItemInOutlineView(IupCocoaTreeDelegat
 {
   [treeRootTopLevelObjects release];
   [previousSelections release];
+  [defaultTextColor release];
   [super dealloc];
 }
 
@@ -1503,7 +1507,7 @@ static NSImage* helperGetActiveImageForTreeItem(IupCocoaTreeItem* tree_item, Iup
       [(IupCocoaTreeToggleTableCellView*)table_cell_view setItemFont:item_native_font];
     else
       [(IupCocoaTreeTableCellView*)table_cell_view setItemFont:item_native_font];
-    [text_field setTextColor:([tree_item textColor] ?: [NSColor controlTextColor])];
+    [text_field setTextColor:([tree_item textColor] ?: ([self defaultTextColor] ?: [NSColor controlTextColor]))];
     [text_field setEnabled:is_enabled];
   }
 
@@ -3638,7 +3642,7 @@ static char* cocoaTreeGetColorAttrib(Ihandle* ih, int id)
   NSColor* color = [tree_item textColor];
 
   if (color == nil)
-    return NULL;
+    return iupAttribGetStr(ih, "FGCOLOR");
 
   CGFloat r, g, b, a;
   [color getRed:&r green:&g blue:&b alpha:&a];
@@ -4552,11 +4556,7 @@ static int cocoaTreeSetFgColorAttrib(Ihandle* ih, const char* value)
   NSOutlineView* outline_view = cocoaTreeGetOutlineView(ih);
   IupCocoaTreeDelegate* tree_delegate = (IupCocoaTreeDelegate*)[outline_view dataSource];
 
-  for (IupCocoaTreeItem* tree_item in [tree_delegate treeRootTopLevelObjects])
-  {
-    [tree_item setTextColor:color];
-  }
-
+  [tree_delegate setDefaultTextColor:color];
   [outline_view reloadData];
 
   return 1;
