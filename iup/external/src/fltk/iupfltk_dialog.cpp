@@ -745,7 +745,7 @@ static int fltkDialogSetTitleAttrib(Ihandle* ih, const char* value)
 {
   auto* dialog = reinterpret_cast<IupFltkDialog*>(ih->handle);
   if (dialog)
-    dialog->label(value ? value : "");
+    dialog->copy_label(value ? value : "");
   return 1;
 }
 
@@ -1144,7 +1144,7 @@ static int fltkDialogMapMethod(Ihandle* ih)
 
   const char* title = iupAttribGetStr(ih, "TITLE");
   if (title)
-    dialog->label(title);
+    dialog->copy_label(title);
 
   if (iupAttribGetBoolean(ih, "CUSTOMFRAME") || iupAttribGetBoolean(ih, "HIDETITLEBAR"))
   {

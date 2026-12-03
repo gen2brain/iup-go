@@ -106,7 +106,7 @@ static int fltkFrameSetTitleAttrib(Ihandle* ih, const char* value)
     auto* frame = reinterpret_cast<IupFltkFrame*>(ih->handle);
     if (frame)
     {
-      frame->label(value ? value : "");
+      frame->copy_label(value ? value : "");
       return 1;
     }
   }
@@ -211,7 +211,7 @@ static int fltkFrameMapMethod(Ihandle* ih)
 
   if (title)
   {
-    frame->label(title);
+    frame->copy_label(title);
     frame->align(FL_ALIGN_TOP_LEFT);
     iupAttribSet(ih, "_IUPFRAME_HAS_TITLE", "1");
   }
