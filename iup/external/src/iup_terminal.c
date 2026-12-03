@@ -2541,6 +2541,12 @@ static int itermSetExecAttrib(Ihandle* ih, const char* value)
   char error[256] = "";
   ItermPty* pty;
 
+  if (!ih->handle)
+  {
+    iupAttribSetStr(ih, "_IUPTERM_EXEC", value ? value : "");
+    return 0;
+  }
+
   itermPtyDetach(ih);
   iupAttribSet(ih, "_IUPTERM_PTYERROR", NULL);
 
@@ -2615,6 +2621,15 @@ static int itermMapMethod(Ihandle* ih)
   IupSetCallback(ih->data->paint_timer, "ACTION_CB", itermPaintTimer_CB);
 
   itermUpdateScrollbar(ih);
+
+  {
+    char* exec = iupAttribGet(ih, "_IUPTERM_EXEC");
+    if (exec)
+    {
+      itermSetExecAttrib(ih, exec[0] ? exec : NULL);
+      iupAttribSet(ih, "_IUPTERM_EXEC", NULL);
+    }
+  }
   return IUP_NOERROR;
 }
 
@@ -2750,7 +2765,7 @@ Iclass* iupTerminalNewClass(void)
   iupClassRegisterAttribute(ic, "ALLOWOSC52", NULL, NULL, IUPAF_SAMEASSYSTEM, "NO", IUPAF_NOT_MAPPED | IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "RESET", NULL, itermSetResetAttrib, NULL, NULL, IUPAF_WRITEONLY | IUPAF_NOT_MAPPED | IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "CLEARSCREEN", NULL, itermSetClearScreenAttrib, NULL, NULL, IUPAF_WRITEONLY | IUPAF_NOT_MAPPED | IUPAF_NO_INHERIT);
-  iupClassRegisterAttribute(ic, "EXEC", NULL, itermSetExecAttrib, NULL, NULL, IUPAF_WRITEONLY | IUPAF_NO_INHERIT);
+  iupClassRegisterAttribute(ic, "EXEC", NULL, itermSetExecAttrib, NULL, NULL, IUPAF_WRITEONLY | IUPAF_NOT_MAPPED | IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "KILL", NULL, itermSetKillAttrib, NULL, NULL, IUPAF_WRITEONLY | IUPAF_NOT_MAPPED | IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "PTYPID", itermGetPtyPidAttrib, NULL, NULL, NULL, IUPAF_READONLY | IUPAF_NOT_MAPPED | IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "PTYERROR", itermGetPtyErrorAttrib, NULL, NULL, NULL, IUPAF_READONLY | IUPAF_NOT_MAPPED | IUPAF_NO_INHERIT);
