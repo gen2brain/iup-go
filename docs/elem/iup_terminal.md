@@ -154,6 +154,10 @@ in black or white, whichever contrasts more. Default: "255 200 60".
 
 **CLEARSCREEN** (write-only) (non-inheritable): clears the visible screen.
 
+**RESIZEDELAY** (non-inheritable): time in milliseconds the grid size must stay the same before the EXEC command
+receives it and TERMSIZE_CB is called. The screen is reflowed at once. "0" reports every change at once.
+Default: "100".
+
 **TERMNAME** (non-inheritable): terminal type name, used as TERM for the EXEC command.
 Default: "xterm-256color".
 
@@ -225,7 +229,8 @@ The bytes are encoded in xterm keyboard format. INPUTSOURCE tells what generated
 
 **Returns**: IUP_CLOSE will be processed.
 
-**TERMSIZE_CB**: action generated when the terminal grid is resized.
+**TERMSIZE_CB**: action generated when the terminal grid is resized, after RESIZEDELAY. The first size is reported
+at once.
 
     int function(Ihandle *ih, int columns, int lines);
 

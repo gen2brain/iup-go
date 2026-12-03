@@ -53,6 +53,8 @@ struct _IcontrolData
   int blink_on;
   Ihandle* blink_timer;
   Ihandle* sync_timer;
+  Ihandle* size_timer;
+  int size_cols, size_rows;
   Ihandle* paint_timer;
   int output_pending;
   int mouse_col, mouse_row;
@@ -1383,6 +1385,31 @@ static void itermAfterOutput(Ihandle* ih)
     ih->data->view_offset = 0;
 }
 
+static void itermNotifySize(Ihandle* ih)
+{
+  Iterm* t = &ih->data->term;
+  IFnii cb;
+
+  if (t->cols == ih->data->size_cols && t->rows == ih->data->size_rows)
+    return;
+  ih->data->size_cols = t->cols;
+  ih->data->size_rows = t->rows;
+
+  if (ih->data->pty)
+    iupTermPtyResize(ih->data->pty, t->cols, t->rows);
+  cb = (IFnii)IupGetCallback(ih, "TERMSIZE_CB");
+  if (cb && cb(ih, t->cols, t->rows) == IUP_CLOSE)
+    IupExitLoop();
+}
+
+static int itermSizeTimer_CB(Ihandle* timer)
+{
+  Ihandle* ih = (Ihandle*)iupAttribGet(timer, "_IUPTERM_IH");
+  IupSetAttribute(timer, "RUN", "NO");
+  itermNotifySize(ih);
+  return IUP_DEFAULT;
+}
+
 static void itermUpdateGrid(Ihandle* ih)
 {
   Iterm* t = &ih->data->term;
@@ -1402,16 +1429,21 @@ static void itermUpdateGrid(Ihandle* ih)
 
   if (cols != t->cols || rows != t->rows)
   {
-    IFnii cb;
+    int delay = iupAttribGetInt(ih, "RESIZEDELAY");
     iupTermScreenResize(t, cols, rows);
     ih->data->sel_valid = 0;
     itermSetHover(ih, 0, 0, 0);
     itermUpdateScrollbar(ih);
-    if (ih->data->pty)
-      iupTermPtyResize(ih->data->pty, cols, rows);
-    cb = (IFnii)IupGetCallback(ih, "TERMSIZE_CB");
-    if (cb && cb(ih, cols, rows) == IUP_CLOSE)
-      IupExitLoop();
+
+    if (ih->data->size_timer)
+      IupSetAttribute(ih->data->size_timer, "RUN", "NO");
+    if (delay <= 0 || !ih->data->size_timer || ih->data->size_cols == 0)
+      itermNotifySize(ih);
+    else
+    {
+      IupSetInt(ih->data->size_timer, "TIME", delay);
+      IupSetAttribute(ih->data->size_timer, "RUN", "YES");
+    }
   }
 }
 
@@ -2771,6 +2803,10 @@ static int itermMapMethod(Ihandle* ih)
   iupAttribSet(ih->data->sync_timer, "_IUPTERM_IH", (char*)ih);
   IupSetCallback(ih->data->sync_timer, "ACTION_CB", itermSyncTimer_CB);
 
+  ih->data->size_timer = IupTimer();
+  iupAttribSet(ih->data->size_timer, "_IUPTERM_IH", (char*)ih);
+  IupSetCallback(ih->data->size_timer, "ACTION_CB", itermSizeTimer_CB);
+
   ih->data->paint_timer = IupTimer();
   IupSetInt(ih->data->paint_timer, "TIME", ITERM_PTY_RATE);
   iupAttribSet(ih->data->paint_timer, "_IUPTERM_IH", (char*)ih);
@@ -2800,6 +2836,8 @@ static void itermDestroyMethod(Ihandle* ih)
     IupDestroy(ih->data->blink_timer);
   if (ih->data->sync_timer)
     IupDestroy(ih->data->sync_timer);
+  if (ih->data->size_timer)
+    IupDestroy(ih->data->size_timer);
   if (ih->data->paint_timer)
     IupDestroy(ih->data->paint_timer);
   iupTermScreenRelease(&ih->data->term);
@@ -2941,6 +2979,7 @@ Iclass* iupTerminalNewClass(void)
   iupClassRegisterAttributeId(ic, "LINEVALUE", itermGetLineValueAttrib, NULL, IUPAF_READONLY | IUPAF_NO_SAVE | IUPAF_NOT_MAPPED | IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "HISTORYLINES", itermGetHistoryLinesAttrib, NULL, NULL, NULL, IUPAF_READONLY | IUPAF_NO_SAVE | IUPAF_NOT_MAPPED | IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "SCROLLTOPROMPT", NULL, itermSetScrollToPromptAttrib, NULL, NULL, IUPAF_WRITEONLY | IUPAF_NO_INHERIT);
+  iupClassRegisterAttribute(ic, "RESIZEDELAY", NULL, NULL, IUPAF_SAMEASSYSTEM, "100", IUPAF_NOT_MAPPED | IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "TERMNAME", NULL, NULL, IUPAF_SAMEASSYSTEM, "xterm-256color", IUPAF_NOT_MAPPED | IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "SELECTEDTEXT", itermGetSelectedTextAttrib, NULL, NULL, NULL, IUPAF_READONLY | IUPAF_NO_SAVE | IUPAF_NOT_MAPPED | IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "SELECTION", NULL, itermSetSelectionAttrib, NULL, NULL, IUPAF_WRITEONLY | IUPAF_NOT_MAPPED | IUPAF_NO_INHERIT);
