@@ -10,6 +10,7 @@
 #include <stdlib.h>
 #include <stdint.h>
 #include "iup.h"
+#include "iup_key.h"
 
 #if defined(_WIN32)
 #define CGO_EXPORT __declspec(dllexport)
@@ -109,6 +110,17 @@ static void goIupSetTipsFunc(Ihandle *ih) {
 CGO_EXPORT extern int goIupKAnyCB(void *, int c);
 static void goIupSetKAnyFunc(Ihandle *ih) {
 	IupSetCallback(ih, "K_ANY", (Icallback) goIupKAnyCB);
+}
+
+CGO_EXPORT extern int goIupKeyCB(void *, int c, char *name);
+static int goIupKeyNameCB(Ihandle *ih, int c) {
+	char *name = iupKeyCodeToName(c);
+	if (!name)
+		return IUP_DEFAULT;
+	return goIupKeyCB(ih, c, name);
+}
+static void goIupSetKeyFunc(Ihandle *ih, const char *name) {
+	IupSetCallback(ih, name, (Icallback) goIupKeyNameCB);
 }
 
 CGO_EXPORT extern int goIupHelpCB(void *);
@@ -604,6 +616,11 @@ static void goIupSetTableEditChangedFunc(Ihandle *ih) {
 CGO_EXPORT extern int goIupTableRightClickCB(void *, int lin, int col);
 static void goIupSetTableRightClickFunc(Ihandle *ih) {
 	IupSetCallback(ih, "RIGHTCLICK_CB", (Icallback) goIupTableRightClickCB);
+}
+
+CGO_EXPORT extern int goIupTerminalRightClickCB(void *, int lin, int col);
+static void goIupSetTerminalRightClickFunc(Ihandle *ih) {
+	IupSetCallback(ih, "RIGHTCLICK_CB", (Icallback) goIupTerminalRightClickCB);
 }
 
 CGO_EXPORT extern int goIupCellSelectionCB(void *, int lin1, int col1, int lin2, int col2);

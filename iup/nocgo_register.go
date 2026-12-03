@@ -84,6 +84,8 @@ var (
 	iupSetFunction func(name string, cb uintptr) uintptr
 	iupGetFunction func(name string) uintptr
 
+	iupKeyCodeToName func(code int32) uintptr
+
 	iupButton  func(title *byte) uintptr
 	iupLabel   func(title *byte) uintptr
 	iupFill    func() uintptr
@@ -435,6 +437,7 @@ func ensureBase() {
 		reg(&iupGetRGBId2, "IupGetRGBId2")
 
 		reg(&iupSetCallback, "IupSetCallback")
+		reg(&iupKeyCodeToName, "iupKeyCodeToName")
 		reg(&iupGetCallback, "IupGetCallback")
 		reg(&iupSetFunction, "IupSetFunction")
 		reg(&iupGetFunction, "IupGetFunction")

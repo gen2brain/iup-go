@@ -225,6 +225,16 @@ with OSC 133.
 
 **Returns**: IUP_CLOSE will be processed.
 
+**RIGHTCLICK_CB**: Action generated when the right mouse button is pressed over the terminal.
+Not generated while the application uses mouse reporting, unless Shift is pressed.
+
+    int function(Ihandle *ih, int lin, int col);
+
+**ih**: identifier of the element that activated the event.\
+**lin**, **col**: cell under the mouse, in the visible area, starting at 1.
+
+**Returns**: IUP_CLOSE will be processed.
+
 **LINK_CB**: Action generated when a link is clicked with Ctrl pressed (Cmd in macOS). When the
 application uses mouse reporting, Shift must also be pressed.
 
@@ -264,6 +274,10 @@ single-width, and a flag is double-width. Clustering is DEC private mode 2027, s
 it places each character in its own cell, with combining marks joined to the previous one.
 
 Tab is consumed by the terminal and sent to the application; it does not move the focus to the next control.
+
+The terminal encodes and sends every key it receives in K_ANY. To use a key as an application shortcut, set its
+[K_* callback](../call/iup_k_any.md) on the terminal, for example K_cM for Ctrl+M: it is called instead of K_ANY, so the
+key is not sent to the application running in the terminal.
 
 With Num Lock off, the numeric keypad navigation keys send the same sequences as the main navigation keys.
 With Num Lock on, its digits and operators send their characters and Enter sends CR, unless the application

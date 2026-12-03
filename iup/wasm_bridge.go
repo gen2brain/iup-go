@@ -478,6 +478,8 @@ func dispatch(ih Ihandle, name string, i1, i2, i3, i4 int, sarg string) int {
 		ret = f(ih, i1, i2, i3, i4)
 	case TableRightClickFunc:
 		ret = f(ih, i1, i2)
+	case TerminalRightClickFunc:
+		ret = f(ih, i1, i2)
 	case CellSelectionFunc:
 		ret = f(ih, i1, i2, i3, i4)
 	case TableValueChangedFunc:

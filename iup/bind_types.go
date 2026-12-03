@@ -192,6 +192,9 @@ type TerminalCommandExitFunc func(ih Ihandle, status int) int
 // TerminalDirChangedFunc for Terminal DIRCHANGED_CB callback.
 type TerminalDirChangedFunc func(ih Ihandle, path string) int
 
+// TerminalRightClickFunc for Terminal RIGHTCLICK_CB callback.
+type TerminalRightClickFunc func(ih Ihandle, lin, col int) int
+
 // TextInputFunc for TEXTINPUT_CB callback.
 type TextInputFunc func(ih Ihandle, text string) int
 

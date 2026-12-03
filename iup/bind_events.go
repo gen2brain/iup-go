@@ -284,6 +284,8 @@ func SetCallback(ih Ihandle, name string, fn interface{}) {
 			setRightClickFunc(ih, v)
 		case TableRightClickFunc:
 			setTableRightClickFunc(ih, v)
+		case TerminalRightClickFunc:
+			setTerminalRightClickFunc(ih, v)
 		}
 	case "FLAT_BUTTON_CB":
 		setFlatButtonFunc(ih, fn.(ButtonFunc))
@@ -580,6 +582,10 @@ func SetCallback(ih Ihandle, name string, fn interface{}) {
 		setFrameFunc(ih, fn.(FrameFunc))
 	case "SAMPLES_CB":
 		setSamplesFunc(ih, fn.(SamplesFunc))
+	default:
+		if isKeyCallback(name) {
+			setKeyFunc(ih, name, fn.(KAnyFunc))
+		}
 	}
 }
 

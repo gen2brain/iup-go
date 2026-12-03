@@ -9,6 +9,7 @@
 
 #include "iup.h"
 #include "iupcbs.h"
+#include "iup_key.h"
 
 
 /* ih crosses as a plain number (the wasm32 pointer); i1..i4/sarg are per-callback args. */
@@ -39,6 +40,11 @@ static int wasmCbListAction(Ihandle* ih, char* t, int item, int state) { return 
 static int wasmCbLinkAction(Ihandle* ih, char* url) { return iupwasmGoDispatch(ih, "ACTION", 0, 0, 0, 0, url); }
 static int wasmCbValueChanged(Ihandle* ih) { return iupwasmGoDispatch(ih, "VALUECHANGED_CB", 0, 0, 0, 0, 0); }
 static int wasmCbKAny(Ihandle* ih, int c) { return iupwasmGoDispatch(ih, "K_ANY", c, 0, 0, 0, 0); }
+static int wasmCbKey(Ihandle* ih, int c)
+{
+  const char* name = iupKeyCodeToName(c);
+  return name ? iupwasmGoDispatch(ih, name, c, 0, 0, 0, 0) : IUP_DEFAULT;
+}
 static int wasmCbDblclick(Ihandle* ih, int item, char* t) { return iupwasmGoDispatch(ih, "DBLCLICK_CB", item, 0, 0, 0, t); }
 static int wasmCbMultiselect(Ihandle* ih, char* t) { return iupwasmGoDispatch(ih, "MULTISELECT_CB", 0, 0, 0, 0, t); }
 static int wasmCbCaret(Ihandle* ih, int lin, int col, int pos) { return iupwasmGoDispatch(ih, "CARET_CB", lin, col, pos, 0, 0); }
@@ -453,6 +459,8 @@ EMSCRIPTEN_KEEPALIVE void iupwasmGoSetCallback(Ihandle* ih, const char* name)
     IupSetCallback(ih, name, (Icallback)wasmCbDropData);
   else if (strcmp(name, "K_ANY") == 0)
     IupSetCallback(ih, name, (Icallback)wasmCbKAny);
+  else if (strncmp(name, "K_", 2) == 0)
+    IupSetCallback(ih, name, (Icallback)wasmCbKey);
   else if (strcmp(name, "DBLCLICK_CB") == 0)
     IupSetCallback(ih, name, (Icallback)wasmCbDblclick);
   else if (strcmp(name, "MULTISELECT_CB") == 0)
@@ -484,7 +492,7 @@ EMSCRIPTEN_KEEPALIVE void iupwasmGoSetCallback(Ihandle* ih, const char* name)
   else if (strcmp(name, "RIGHTCLICK_CB") == 0)
   {
     const char* cls = IupGetClassName(ih);
-    if (cls && strcmp(cls, "table") == 0)
+    if (cls && (strcmp(cls, "table") == 0 || strcmp(cls, "terminal") == 0))
       IupSetCallback(ih, name, (Icallback)wasmCbTableRightClick);
     else
       IupSetCallback(ih, name, (Icallback)wasmCbRightClick);

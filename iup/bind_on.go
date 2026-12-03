@@ -32,6 +32,11 @@ func newCallback[F any](name string) Callback[F] {
 	return Callback[F]{name}
 }
 
+// isKeyCallback reports whether name is a K_* key callback such as K_cM, called with the K_ANY signature.
+func isKeyCallback(name string) bool {
+	return strings.HasPrefix(name, "K_") && name != "K_ANY"
+}
+
 func checkCallback(name string, fn any) any {
 	v := reflect.ValueOf(fn)
 	if v.Kind() == reflect.Func && v.IsNil() {
@@ -39,6 +44,9 @@ func checkCallback(name string, fn any) any {
 	}
 
 	types, ok := callbackTypes[name]
+	if !ok && isKeyCallback(name) {
+		types, ok = callbackTypes["K_ANY"]
+	}
 	if !ok {
 		panic(fmt.Sprintf("iup: unknown callback %q", name))
 	}
@@ -268,6 +276,7 @@ var (
 	TerminalExecExitCB            = newCallback[TerminalExecExitFunc]("EXECEXIT_CB")
 	TerminalInputCB               = newCallback[TerminalInputFunc]("INPUT_CB")
 	TerminalSizeCB                = newCallback[TerminalSizeFunc]("TERMSIZE_CB")
+	TerminalRightClickCB          = newCallback[TerminalRightClickFunc]("RIGHTCLICK_CB")
 	TerminalTitleChangedCB        = newCallback[TerminalTitleChangedFunc]("TITLECHANGED_CB")
 	TextActionCB                  = newCallback[TextActionFunc]("ACTION")
 	TextInputCB                   = newCallback[TextInputFunc]("TEXTINPUT_CB")

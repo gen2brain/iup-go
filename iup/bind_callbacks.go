@@ -403,6 +403,25 @@ func setKAnyFunc(ih Ihandle, f KAnyFunc) {
 	C.goIupSetKAnyFunc(ih.ptr())
 }
 
+//export goIupKeyCB
+func goIupKeyCB(ih unsafe.Pointer, c C.int, name *C.char) C.int {
+	f, ok := loadCallback((Ihandle)(ih), "_IUPGO_"+C.GoString(name)).Value().(KAnyFunc)
+	if !ok {
+		return C.int(DEFAULT)
+	}
+
+	return C.int(f((Ihandle)(ih), int(c)))
+}
+
+// setKeyFunc for the K_* key callbacks, such as K_cM.
+func setKeyFunc(ih Ihandle, name string, f KAnyFunc) {
+	storeCallback(ih, "_IUPGO_"+name, f)
+
+	cName := C.CString(name)
+	defer C.free(unsafe.Pointer(cName))
+	C.goIupSetKeyFunc(ih.ptr(), cName)
+}
+
 //--------------------
 
 //export goIupHelpCB
@@ -1923,6 +1942,19 @@ func goIupTableRightClickCB(ih unsafe.Pointer, lin, col C.int) C.int {
 func setTableRightClickFunc(ih Ihandle, f TableRightClickFunc) {
 	storeCallback(ih, "_IUPGO_RIGHTCLICK_CB", f)
 	C.goIupSetTableRightClickFunc(ih.ptr())
+}
+
+//export goIupTerminalRightClickCB
+func goIupTerminalRightClickCB(ih unsafe.Pointer, lin, col C.int) C.int {
+	f := loadCallback((Ihandle)(ih), "_IUPGO_RIGHTCLICK_CB").Value().(TerminalRightClickFunc)
+
+	return C.int(f((Ihandle)(ih), int(lin), int(col)))
+}
+
+// setTerminalRightClickFunc for RIGHTCLICK_CB (Terminal version).
+func setTerminalRightClickFunc(ih Ihandle, f TerminalRightClickFunc) {
+	storeCallback(ih, "_IUPGO_RIGHTCLICK_CB", f)
+	C.goIupSetTerminalRightClickFunc(ih.ptr())
 }
 
 //--------------------

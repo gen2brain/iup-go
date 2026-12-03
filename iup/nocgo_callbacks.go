@@ -262,6 +262,8 @@ func SetCallback(ih Ihandle, name string, fn interface{}) {
 			setRightClickFunc(ih, v)
 		case TableRightClickFunc:
 			setTableRightClickFunc(ih, v)
+		case TerminalRightClickFunc:
+			setTerminalRightClickFunc(ih, v)
 		}
 	case "SELECT_CB":
 		switch v := fn.(type) {
@@ -590,6 +592,10 @@ func SetCallback(ih Ihandle, name string, fn interface{}) {
 		setFrameFunc(ih, fn.(FrameFunc))
 	case "SAMPLES_CB":
 		setSamplesFunc(ih, fn.(SamplesFunc))
+	default:
+		if isKeyCallback(name) {
+			setKeyFunc(ih, name, fn.(KAnyFunc))
+		}
 	}
 }
 
@@ -930,6 +936,22 @@ var kAnyCB = purego.NewCallback(func(ih uintptr, c int32) int {
 func setKAnyFunc(ih Ihandle, f KAnyFunc) {
 	storeCallback(ih, "_IUPGO_K_ANY", f)
 	iupSetCallback(uintptr(ih), "K_ANY", kAnyCB)
+}
+
+var keyCB = purego.NewCallback(func(ih uintptr, c int32) int {
+	name := goString(iupKeyCodeToName(c))
+	if name == "" {
+		return DEFAULT
+	}
+	if f, ok := loadCallback(Ihandle(ih), "_IUPGO_"+name).(KAnyFunc); ok {
+		return f(Ihandle(ih), int(c))
+	}
+	return DEFAULT
+})
+
+func setKeyFunc(ih Ihandle, name string, f KAnyFunc) {
+	storeCallback(ih, "_IUPGO_"+name, f)
+	iupSetCallback(uintptr(ih), name, keyCB)
 }
 
 var keyPressCB = purego.NewCallback(func(ih uintptr, c, press int32) int {
@@ -1877,6 +1899,18 @@ var tableRightClickCB = purego.NewCallback(func(ih uintptr, lin, col int32) int 
 func setTableRightClickFunc(ih Ihandle, f TableRightClickFunc) {
 	storeCallback(ih, "_IUPGO_RIGHTCLICK_CB", f)
 	iupSetCallback(uintptr(ih), "RIGHTCLICK_CB", tableRightClickCB)
+}
+
+var terminalRightClickCB = purego.NewCallback(func(ih uintptr, lin, col int32) int {
+	if f, ok := loadCallback(Ihandle(ih), "_IUPGO_RIGHTCLICK_CB").(TerminalRightClickFunc); ok {
+		return f(Ihandle(ih), int(lin), int(col))
+	}
+	return 0
+})
+
+func setTerminalRightClickFunc(ih Ihandle, f TerminalRightClickFunc) {
+	storeCallback(ih, "_IUPGO_RIGHTCLICK_CB", f)
+	iupSetCallback(uintptr(ih), "RIGHTCLICK_CB", terminalRightClickCB)
 }
 
 var cellSelectionCB = purego.NewCallback(func(ih uintptr, lin1, col1, lin2, col2 int32) int {

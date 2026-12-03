@@ -1534,6 +1534,14 @@ static int itermButton_CB(Ihandle* ih, int button, int pressed, int x, int y, ch
     return IUP_DEFAULT;
   }
 
+  if (button == IUP_BUTTON3 && pressed)
+  {
+    IFnii cb = (IFnii)IupGetCallback(ih, "RIGHTCLICK_CB");
+    if (cb && cb(ih, vr + 1, (col < ih->data->term.cols ? col : ih->data->term.cols - 1) + 1) == IUP_CLOSE)
+      IupExitLoop();
+    return IUP_DEFAULT;
+  }
+
   if (button != IUP_BUTTON1)
     return IUP_DEFAULT;
 
@@ -2713,6 +2721,7 @@ Iclass* iupTerminalNewClass(void)
   iupClassRegisterCallback(ic, "BELL_CB", "");
   iupClassRegisterCallback(ic, "TERMSIZE_CB", "ii");
   iupClassRegisterCallback(ic, "EXECEXIT_CB", "i");
+  iupClassRegisterCallback(ic, "RIGHTCLICK_CB", "ii");
   iupClassRegisterCallback(ic, "LINK_CB", "s");
   iupClassRegisterCallback(ic, "COMMANDEXIT_CB", "i");
   iupClassRegisterCallback(ic, "DIRCHANGED_CB", "s");
