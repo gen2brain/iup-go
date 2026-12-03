@@ -600,6 +600,18 @@ static void itermOscDispatch(Iterm* t)
     switch (t->osc_buf[0])
     {
     case 'A':
+      {
+        const char* redraw = strstr(t->osc_buf, ";redraw=");
+        t->prompt_redraw = 1;
+        if (redraw)
+        {
+          redraw += 8;
+          if (redraw[0] == '0' && (redraw[1] == 0 || redraw[1] == ';'))
+            t->prompt_redraw = 0;
+          else if (strncmp(redraw, "last", 4) == 0 && (redraw[4] == 0 || redraw[4] == ';'))
+            t->prompt_redraw = 2;
+        }
+      }
       iupTermScreenMark(t, ITERM_MARK_PROMPT);
       t->cmd_running = 0;
       break;

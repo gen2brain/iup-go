@@ -304,6 +304,10 @@ later. Other shells that already emit these sequences work as well.
 
 When the terminal is resized, lines wrapped by the terminal are wrapped again at the new width, the history included, and the cursor keeps its place in the text.
 A taller terminal brings lines back from the history. The alternate screen is not reflowed.
+When the shell marks its prompts with OSC 133 and is waiting at the prompt, the prompt is not reflowed: its rows are cleared
+and keep their number.
+The prompt mark can carry the redraw option of kitty: "redraw=0" (the shell does not redraw, the prompt is reflowed),
+"redraw=last" (only the last line of the prompt is cleared, as bash redraws) or "redraw=1", the default (the whole prompt is cleared).
 
 ### Examples
 

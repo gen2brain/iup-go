@@ -146,7 +146,7 @@ static const char* iterm_bash_rc =
   "[ -r \"$HOME/.bashrc\" ] && . \"$HOME/.bashrc\"\n"
   "__iupterm_prompt() {\n"
   "  local s=$?\n"
-  "  printf '\\033]133;D;%s\\007\\033]7;file://%s%s\\007\\033]133;A\\007' \"$s\" \"$HOSTNAME\" \"${PWD//\\%/%25}\"\n"
+  "  printf '\\033]133;D;%s\\007\\033]7;file://%s%s\\007\\033]133;A;redraw=last\\007' \"$s\" \"$HOSTNAME\" \"${PWD//\\%/%25}\"\n"
   "  return $s\n"
   "}\n"
   "PROMPT_COMMAND=\"__iupterm_prompt${PROMPT_COMMAND:+;$PROMPT_COMMAND}\"\n"

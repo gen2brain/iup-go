@@ -157,6 +157,7 @@ typedef struct _Iterm
 
   int gc_valid, gc_prev, gc_emoji, gc_ri;
   int cmd_running;
+  int prompt_redraw;
 
   unsigned int palette[16];
   unsigned int def_fg, def_bg;

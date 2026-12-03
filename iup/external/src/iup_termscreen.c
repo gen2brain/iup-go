@@ -1420,6 +1420,40 @@ static void itermReflowSplit(Iterm* t, ItermLineList* out, ItermCell* cells, int
   }
 }
 
+static int itermPromptRedrawRows(Iterm* t, int* start, int* end)
+{
+  int r, mark_row = -1;
+
+  if ((t->modes & ITERM_MODE_ALTSCREEN) || !t->prompt_redraw || t->cmd_running)
+    return 0;
+
+  for (r = t->cy; r >= 0; r--)
+  {
+    if (t->lines[r].mark & ITERM_MARK_PROMPT)
+    {
+      mark_row = r;
+      break;
+    }
+    if (t->lines[r].mark & ITERM_MARK_OUTPUT)
+      return 0;
+  }
+  if (mark_row < 0)
+    return 0;
+
+  r = (t->prompt_redraw == 2) ? t->cy : mark_row;
+  while (r > 0 && t->lines[r - 1].wrapped)
+    r--;
+  if (r == 0 && t->sb_count > 0 && iupTermScreenHistoryLine(t, t->sb_count - 1)->wrapped)
+    return 0;
+  *start = r;
+
+  r = t->cy;
+  while (r < t->rows - 1 && t->lines[r].wrapped)
+    r++;
+  *end = r;
+  return 1;
+}
+
 static void itermReflowMain(Iterm* t, int cols, int rows)
 {
   ItermReflowPoint pts[2];
@@ -1427,6 +1461,8 @@ static void itermReflowMain(Iterm* t, int cols, int rows)
   ItermCell* cells = NULL;
   int cells_alloc = 0, npts, end, total, k, i, first, hist, logical = 0;
   int alt = (t->modes & ITERM_MODE_ALTSCREEN) != 0;
+  int redraw_start = 0, redraw_end = 0;
+  int redraw = itermPromptRedrawRows(t, &redraw_start, &redraw_end);
 
   if (alt)
   {
@@ -1461,6 +1497,30 @@ static void itermReflowMain(Iterm* t, int cols, int rows)
   {
     int len = 0, first_out;
     unsigned char mark = 0;
+
+    if (redraw && k == t->sb_count + redraw_start)
+    {
+      int r;
+      for (r = redraw_start; r <= redraw_end; r++)
+      {
+        itermLineListAdd(t, &out, cols);
+        out.lines[out.count - 1].mark = t->lines[r].mark;
+        for (i = 0; i < npts; i++)
+        {
+          if (pts[i].row == r)
+          {
+            pts[i].index = out.count - 1;
+            pts[i].new_col = pts[i].col < cols ? pts[i].col : cols - 1;
+            pts[i].new_pending = 0;
+            pts[i].found = -1;
+          }
+        }
+        itermLineFree(t, &t->lines[r]);
+      }
+      k = t->sb_count + redraw_end + 1;
+      continue;
+    }
+
     logical++;
     for (;;)
     {
