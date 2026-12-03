@@ -172,21 +172,48 @@ void iupUpdateFontAttrib(Ihandle* ih)
   iupAttribSetClassObject(ih, "FONT", iupGetFontValue(ih));
 }
 
+static int iFontSizeCacheGet(Ihandle* ih, const char* prefix, const char* font, const char* str, int markup, int charwidth, int charheight, int* width, int* height)
+{
+  char name[64];
+  char* last_font;
+  char* last_str;
+  char* last_value;
+  int last_markup, last_charwidth, last_charheight;
+
+  snprintf(name, sizeof(name), "%s_FONT", prefix);
+  last_font = iupAttribGet(ih, name);
+  snprintf(name, sizeof(name), "%s_STR", prefix);
+  last_str = iupAttribGet(ih, name);
+  snprintf(name, sizeof(name), "%s_VALUE", prefix);
+  last_value = iupAttribGet(ih, name);
+
+  return last_font && last_str && last_value &&
+         sscanf(last_value, "%d %d %d %d %d", &last_markup, &last_charwidth, &last_charheight, width, height) == 5 &&
+         last_markup == markup && last_charwidth == charwidth && last_charheight == charheight &&
+         iupStrEqual(font, last_font) && iupStrEqual(str, last_str);
+}
+
+static void iFontSizeCacheSet(Ihandle* ih, const char* prefix, const char* font, const char* str, int markup, int charwidth, int charheight, int width, int height)
+{
+  char name[64];
+  snprintf(name, sizeof(name), "%s_FONT", prefix);
+  iupAttribSetStr(ih, name, font);
+  snprintf(name, sizeof(name), "%s_STR", prefix);
+  iupAttribSetStr(ih, name, str);
+  snprintf(name, sizeof(name), "%s_VALUE", prefix);
+  iupAttribSetStrf(ih, name, "%d %d %d %d %d", markup, charwidth, charheight, width, height);
+}
+
 IUP_SDK_API void iupFontGetMultiLineStringSize(Ihandle* ih, const char* str, int* w, int* h)
 {
   char* font = iupGetFontValue(ih);
   int markup = iupAttribGetBoolean(ih, "MARKUP");
-  int width, height;
+  int width, height, charwidth = 0, charheight = 0;
 
   if (str && font)
   {
-    char* last_font = iupAttribGet(ih, "_IUPFONT_SIZE_FONT");
-    char* last_str = iupAttribGet(ih, "_IUPFONT_SIZE_STR");
-
-    if (last_font && last_str &&
-        markup == iupAttribGetInt(ih, "_IUPFONT_SIZE_MARKUP") &&
-        iupStrEqual(font, last_font) && iupStrEqual(str, last_str) &&
-        iupStrToIntInt(iupAttribGet(ih, "_IUPFONT_SIZE_VALUE"), &width, &height, 'x') == 2)
+    iupdrvFontGetCharSize(ih, &charwidth, &charheight);
+    if (iFontSizeCacheGet(ih, "_IUPFONT_SIZE", font, str, markup, charwidth, charheight, &width, &height))
     {
       if (w) *w = width;
       if (h) *h = height;
@@ -199,12 +226,28 @@ IUP_SDK_API void iupFontGetMultiLineStringSize(Ihandle* ih, const char* str, int
   if (h) *h = height;
 
   if (str && font)
+    iFontSizeCacheSet(ih, "_IUPFONT_SIZE", font, str, markup, charwidth, charheight, width, height);
+}
+
+IUP_SDK_API int iupFontGetStringWidth(Ihandle* ih, const char* str)
+{
+  char* font = iupGetFontValue(ih);
+  int markup = iupAttribGetBoolean(ih, "MARKUP");
+  int width, height = 0, charwidth = 0, charheight = 0;
+
+  if (str && font)
   {
-    iupAttribSetStr(ih, "_IUPFONT_SIZE_FONT", font);
-    iupAttribSetStr(ih, "_IUPFONT_SIZE_STR", str);
-    iupAttribSetInt(ih, "_IUPFONT_SIZE_MARKUP", markup);
-    iupAttribSetStrf(ih, "_IUPFONT_SIZE_VALUE", "%dx%d", width, height);
+    iupdrvFontGetCharSize(ih, &charwidth, &charheight);
+    if (iFontSizeCacheGet(ih, "_IUPFONT_WIDTH", font, str, markup, charwidth, charheight, &width, &height))
+      return width;
   }
+
+  width = iupdrvFontGetStringWidth(ih, str);
+
+  if (str && font)
+    iFontSizeCacheSet(ih, "_IUPFONT_WIDTH", font, str, markup, charwidth, charheight, width, height);
+
+  return width;
 }
 
 #define IFONT_ZEROS_MAX 20

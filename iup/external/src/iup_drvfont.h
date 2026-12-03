@@ -78,9 +78,14 @@ IUP_SDK_API int iupFontGetFamilyFlagsByMeasure(const char* family);
 IUP_SDK_API char* iupGetFontValue(Ihandle* ih);
 
 /** Cached wrapper for \ref iupdrvFontGetMultiLineStringSize.
- * Reuses the last measured size when font, markup and string are unchanged.
+ * Reuses the last measured size when font, character size, markup and string are unchanged.
  *\ingroup drvfont */
 IUP_SDK_API void iupFontGetMultiLineStringSize(Ihandle* ih, const char* str, int* w, int* h);
+
+/** Cached wrapper for \ref iupdrvFontGetStringWidth.
+ * Reuses the last measured width when font, character size, markup and string are unchanged.
+ *\ingroup drvfont */
+IUP_SDK_API int iupFontGetStringWidth(Ihandle* ih, const char* str);
 
 /** Width of count (1 to 20) "0" characters, cached per font and character size.
  *\ingroup drvfont */

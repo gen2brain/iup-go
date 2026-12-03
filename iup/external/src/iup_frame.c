@@ -117,7 +117,7 @@ static void iFrameComputeNaturalSizeMethod(Ihandle* ih, int* w, int* h, int* chi
     {
       int charwidth, title_width;
       iupdrvFontGetCharSize(ih, &charwidth, NULL);
-      title_width = decorwidth + iupdrvFontGetStringWidth(ih, title) + 2 * charwidth;
+      title_width = decorwidth + iupFontGetStringWidth(ih, title) + 2 * charwidth;
       if (*w < title_width)
         *w = title_width;
     }
