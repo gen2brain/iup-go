@@ -2709,6 +2709,7 @@ Iclass* iupTerminalNewClass(void)
   ic->nativetype = IUP_TYPECANVAS;
   ic->childtype = IUP_CHILDNONE;
   ic->is_interactive = 1;
+  ic->has_attrib_id = 1;
 
   ic->New = iupTerminalNewClass;
   ic->Create = itermCreateMethod;
