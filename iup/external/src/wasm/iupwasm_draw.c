@@ -351,6 +351,26 @@ EM_JS(void, iupwasmJsDrawImage, (int cid, int imgId, int x, int y, int w, int h,
   ctx.imageSmoothingEnabled = old;
 })
 
+EM_JS(void, iupwasmJsDrawBitmap, (int cid, int ptr, int width, int height, int stride, int x, int y, int w, int h, int smooth), {
+  var ctx = globalThis.__iupCtx(cid); if (!ctx) return;
+  var cv = globalThis.__iupBitmapCanvas;
+  if (!cv) cv = globalThis.__iupBitmapCanvas = (typeof document !== 'undefined') ? document.createElement('canvas') : new OffscreenCanvas(width, height);
+  if (cv.width !== width || cv.height !== height) { cv.width = width; cv.height = height; }
+  var img = new ImageData(width, height);
+  var d = img.data;
+  for (var yy = 0; yy < height; yy++) {
+    var sp = ptr + yy * stride, dp = yy * width * 4;
+    for (var xx = 0; xx < width; xx++, sp += 4, dp += 4) {
+      d[dp] = HEAPU8[sp + 2]; d[dp + 1] = HEAPU8[sp + 1]; d[dp + 2] = HEAPU8[sp]; d[dp + 3] = 255;
+    }
+  }
+  cv.getContext("2d").putImageData(img, 0, 0);
+  var old = ctx.imageSmoothingEnabled;
+  ctx.imageSmoothingEnabled = !!smooth;
+  ctx.drawImage(cv, 0, 0, width, height, x, y, w, h);
+  ctx.imageSmoothingEnabled = old;
+})
+
 EM_JS(void, iupwasmJsClipRect, (int cid, int x, int y, int w, int h), {
   var ctx = globalThis.__iupCtx(cid); if (!ctx) return;
   var m = ctx.__iupTransform || [1, 0, 0, 1, 0, 0];
@@ -667,17 +687,11 @@ IUP_SDK_API void iupdrvDrawText(IdrawCanvas* dc, const char* text, int len, int 
 
 IUP_SDK_API int iupdrvDrawBitmap(IdrawCanvas* dc, const unsigned char* data, int width, int height, int stride, int x, int y, int w, int h, int quality)
 {
-  (void)dc;
-  (void)data;
-  (void)width;
-  (void)height;
-  (void)stride;
-  (void)x;
-  (void)y;
-  (void)w;
-  (void)h;
-  (void)quality;
-  return 0;
+  if (!dc || width <= 0 || height <= 0)
+    return 0;
+
+  iupwasmJsDrawBitmap(dc->cid, (int)(intptr_t)data, width, height, stride, x, y, w, h, quality != IUP_DRAW_IMAGE_NEAREST);
+  return 1;
 }
 
 IUP_SDK_API void iupdrvDrawImage(IdrawCanvas* dc, const char* name, int make_inactive, const char* bgcolor, long tint, int opacity, int x, int y, int w, int h, int sx, int sy, int sw, int sh, int quality)

@@ -2512,6 +2512,100 @@ IUP_API void IupDrawImage(Ihandle* ih, const char* name, int x, int y, int w, in
   iupdrvDrawImage((IdrawCanvas*)iupAttribGet(ih, "_IUP_DRAW_DC"), name, make_inactive, bgcolor, tint, opacity, x, y, w, h, sx, sy, sw, sh, quality);
 }
 
+static void iDrawBitmapAsImage(IdrawCanvas* dc, const unsigned char* data, int width, int height, int stride, int x, int y, int w, int h, int quality)
+{
+  unsigned char* rgb;
+  int line, col;
+  Ihandle* image = IupImageRGB(width, height, NULL);
+  if (!image)
+    return;
+
+  rgb = (unsigned char*)iupAttribGet(image, "WID");
+  for (line = 0; line < height; line++)
+  {
+    const unsigned char* sp = data + (size_t)line * stride;
+    for (col = 0; col < width; col++, sp += 4, rgb += 3)
+    {
+      rgb[0] = sp[2];
+      rgb[1] = sp[1];
+      rgb[2] = sp[0];
+    }
+  }
+
+  iupAttribSetHandleName(image);
+  iupdrvDrawImage(dc, iupAttribGetHandleName(image), 0, NULL, IUP_DRAW_NO_TINT, 255, x, y, w, h, 0, 0, -1, -1, quality);
+  IupDestroy(image);
+}
+
+IUP_API void IupDrawBitmap(Ihandle* ih, const unsigned char* data, int width, int height, int stride, int x, int y, int w, int h)
+{
+  char* value;
+  int quality, sx = 0, sy = 0, sw = width, sh = height;
+  iSvgCanvas* svg;
+
+  iupASSERT(iupObjectCheck(ih));
+  if (!iupObjectCheck(ih))
+    return;
+
+  if (!iupAttribGet(ih, "_IUP_DRAW_DC") || !data || width <= 0 || height <= 0 || stride < width * 4)
+    return;
+
+  quality = IUP_DRAW_IMAGE_LINEAR;
+  if (iupStrEqualNoCase(iupAttribGetStr(ih, "DRAWIMAGEQUALITY"), "NEAREST"))
+    quality = IUP_DRAW_IMAGE_NEAREST;
+
+  value = iupAttribGetStr(ih, "DRAWIMAGESRCRECT");
+  if (value && iupStrToRect(value, &sx, &sy, &sw, &sh) && sw >= sx && sh >= sy)
+  {
+    sw = sw - sx + 1;
+    sh = sh - sy + 1;
+    if (sx < 0) sx = 0;
+    if (sy < 0) sy = 0;
+    if (sx > width - 1) sx = width - 1;
+    if (sy > height - 1) sy = height - 1;
+    if (sx + sw > width) sw = width - sx;
+    if (sy + sh > height) sh = height - sy;
+  }
+  else
+  {
+    sx = 0;
+    sy = 0;
+    sw = width;
+    sh = height;
+  }
+
+  data += (size_t)sy * stride + (size_t)sx * 4;
+  if (w == -1 || w == 0) w = sw;
+  if (h == -1 || h == 0) h = sh;
+
+  svg = IUP_SVG_GET(ih);
+  if (svg)
+  {
+    unsigned char* rgba = (unsigned char*)malloc((size_t)sw * sh * 4);
+    int line, col;
+    if (!rgba)
+      return;
+    for (line = 0; line < sh; line++)
+    {
+      const unsigned char* sp = data + (size_t)line * stride;
+      unsigned char* dp = rgba + (size_t)line * sw * 4;
+      for (col = 0; col < sw; col++, sp += 4, dp += 4)
+      {
+        dp[0] = sp[2];
+        dp[1] = sp[1];
+        dp[2] = sp[0];
+        dp[3] = 255;
+      }
+    }
+    iupSvgDrawImageRGBA(svg, rgba, sw, sh, x, y, w, h, quality);
+    free(rgba);
+    return;
+  }
+
+  if (!iupdrvDrawBitmap((IdrawCanvas*)iupAttribGet(ih, "_IUP_DRAW_DC"), data, sw, sh, stride, x, y, w, h, quality))
+    iDrawBitmapAsImage((IdrawCanvas*)iupAttribGet(ih, "_IUP_DRAW_DC"), data, sw, sh, stride, x, y, w, h, quality);
+}
+
 IUP_API void IupDrawSetClipRect(Ihandle* ih, int x1, int y1, int x2, int y2)
 {
   iSvgCanvas* svg;

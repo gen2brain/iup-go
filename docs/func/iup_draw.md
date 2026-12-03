@@ -308,6 +308,16 @@ The **DRAWIMAGEOPACITY** attribute scales the opacity of the drawn image (0-255)
 
 The **DRAWIMAGEQUALITY** attribute controls the interpolation used when the image is scaled. Can be: LINEAR or NEAREST. Default: LINEAR.
 
+    void IupDrawBitmap(Ihandle* ih, const unsigned char* data, int width, int height, int stride, int x, int y, int w, int h);
+
+Draws pixels from a buffer owned by the application, without creating an [IupImage](../elem/iup_image.md).
+Each pixel is 4 bytes in the order B, G, R and an unused byte; the image is opaque.
+width and height are the size of the buffer in pixels, stride is the number of bytes from one line to the next.
+The buffer is not kept, it can be changed or released after the call.
+w and h are optional and can be -1 or 0, then the source size will be used, and no zoom will be performed.
+**DRAWIMAGESRCRECT** selects a source sub-rectangle of the buffer and **DRAWIMAGEQUALITY** the interpolation, as in IupDrawImage;
+only the selected part of the buffer is read.
+
     void IupDrawSelectRect(Ihandle* ih, int x1, int y1, int x2, int y2);
 
 Draws a selection rectangle.

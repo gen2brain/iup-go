@@ -89,6 +89,7 @@ IUP_API void IupDrawResetSource(Ihandle* ih);
 
 IUP_API void IupDrawText(Ihandle* ih, const char* text, int len, int x, int y, int w, int h);
 IUP_API void IupDrawImage(Ihandle* ih, const char* name, int x, int y, int w, int h);
+IUP_API void IupDrawBitmap(Ihandle* ih, const unsigned char* data, int width, int height, int stride, int x, int y, int w, int h);
 IUP_API void IupDrawSelectRect(Ihandle* ih, int x1, int y1, int x2, int y2);
 IUP_API void IupDrawFocusRect(Ihandle* ih, int x1, int y1, int x2, int y2);
 

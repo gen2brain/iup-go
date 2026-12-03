@@ -941,17 +941,26 @@ IUP_SDK_API void iupdrvDrawText(IdrawCanvas* dc, const char* text, int len, int 
 
 IUP_SDK_API int iupdrvDrawBitmap(IdrawCanvas* dc, const unsigned char* data, int width, int height, int stride, int x, int y, int w, int h, int quality)
 {
-  (void)dc;
-  (void)data;
-  (void)width;
-  (void)height;
-  (void)stride;
-  (void)x;
-  (void)y;
-  (void)w;
-  (void)h;
-  (void)quality;
-  return 0;
+	CGDataProviderRef provider;
+	CGImageRef image;
+
+	if (!dc || !dc->cgContext || __BYTE_ORDER__ != __ORDER_LITTLE_ENDIAN__)
+		return 0;
+
+	provider = CGDataProviderCreateWithData(NULL, data, (size_t)stride * (height - 1) + (size_t)width * 4, NULL);
+	image = CGImageCreate(width, height, 8, 32, stride, iupCocoaTouchGetRGBColorSpace(), kCGImageAlphaNoneSkipFirst | kCGBitmapByteOrder32Little, provider, NULL, false, kCGRenderingIntentDefault);
+	CGDataProviderRelease(provider);
+	if (!image)
+		return 0;
+
+	CGContextSaveGState(dc->cgContext);
+	CGContextSetInterpolationQuality(dc->cgContext, quality == IUP_DRAW_IMAGE_NEAREST ? kCGInterpolationNone : kCGInterpolationDefault);
+	CGContextTranslateCTM(dc->cgContext, x, y + h);
+	CGContextScaleCTM(dc->cgContext, 1.0, -1.0);
+	CGContextDrawImage(dc->cgContext, CGRectMake(0, 0, w, h), image);
+	CGContextRestoreGState(dc->cgContext);
+	CGImageRelease(image);
+	return 1;
 }
 
 IUP_SDK_API void iupdrvDrawImage(IdrawCanvas* dc, const char* name, int make_inactive, const char* bgcolor, long tint, int opacity, int x, int y, int w, int h, int sx, int sy, int sw, int sh, int quality)

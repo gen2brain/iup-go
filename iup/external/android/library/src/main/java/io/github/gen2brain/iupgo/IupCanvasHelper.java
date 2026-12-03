@@ -312,6 +312,17 @@ public final class IupCanvasHelper
     }
 
     @Keep
+    public static void drawPixels(IupAndroidCanvas view, int[] pixels, int width, int height, int x, int y, int w, int h, boolean filter)
+    {
+        Canvas c = view.getBackCanvas(); if (c == null || pixels == null) return;
+        Bitmap bmp = Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888);
+        Paint p = new Paint();
+        p.setFilterBitmap(filter);
+        c.drawBitmap(bmp, new Rect(0, 0, width, height), new Rect(x, y, x + w, y + h), p);
+        bmp.recycle();
+    }
+
+    @Keep
     public static void setTransform(IupAndroidCanvas view, float a, float b, float c, float d, float e, float f)
     {
         view.setDrawTransform(a, b, c, d, e, f);

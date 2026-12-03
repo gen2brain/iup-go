@@ -1312,6 +1312,15 @@ IUP_SDK_API void iupdrvDrawText(IdrawCanvas* dc, const char* text, int len, int 
   }
 }
 
+#ifdef GNUSTEP
+static void cocoaDrawFreeBitmapData(void* info, const void* data, size_t size)
+{
+  (void)info;
+  (void)size;
+  free((void*)data);
+}
+#endif
+
 IUP_SDK_API int iupdrvDrawBitmap(IdrawCanvas* dc, const unsigned char* data, int width, int height, int stride, int x, int y, int w, int h, int quality)
 {
   CGContextRef cg_context = dc->cgContext;
@@ -1323,8 +1332,31 @@ IUP_SDK_API int iupdrvDrawBitmap(IdrawCanvas* dc, const unsigned char* data, int
     return 0;
 
   cs = iupcocoaGetRGBColorSpace();
-  provider = CGDataProviderCreateWithData(NULL, data, (size_t)stride * height, NULL);
+#ifdef GNUSTEP
+  {
+    unsigned char* rgba = (unsigned char*)malloc((size_t)width * height * 4);
+    int line, col;
+    if (!rgba)
+      return 0;
+    for (line = 0; line < height; line++)
+    {
+      const unsigned char* sp = data + (size_t)line * stride;
+      unsigned char* dp = rgba + (size_t)line * width * 4;
+      for (col = 0; col < width; col++, sp += 4, dp += 4)
+      {
+        dp[0] = sp[2];
+        dp[1] = sp[1];
+        dp[2] = sp[0];
+        dp[3] = 255;
+      }
+    }
+    provider = CGDataProviderCreateWithData(NULL, rgba, (size_t)width * height * 4, cocoaDrawFreeBitmapData);
+    image = CGImageCreate(width, height, 8, 32, (size_t)width * 4, cs, kCGImageAlphaLast | kCGBitmapByteOrder32Big, provider, NULL, false, kCGRenderingIntentDefault);
+  }
+#else
+  provider = CGDataProviderCreateWithData(NULL, data, (size_t)stride * (height - 1) + (size_t)width * 4, NULL);
   image = CGImageCreate(width, height, 8, 32, stride, cs, kCGImageAlphaNoneSkipFirst | kCGBitmapByteOrder32Little, provider, NULL, false, kCGRenderingIntentDefault);
+#endif
   CGDataProviderRelease(provider);
   if (!image)
     return 0;

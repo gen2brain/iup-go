@@ -457,17 +457,46 @@ IUP_SDK_API void iupdrvDrawText(IdrawCanvas* dc, const char* text, int len, int 
 
 IUP_SDK_API int iupdrvDrawBitmap(IdrawCanvas* dc, const unsigned char* data, int width, int height, int stride, int x, int y, int w, int h, int quality)
 {
-  (void)dc;
-  (void)data;
-  (void)width;
-  (void)height;
-  (void)stride;
-  (void)x;
-  (void)y;
-  (void)w;
-  (void)h;
-  (void)quality;
-  return 0;
+  JNIEnv* jni_env;
+  jclass java_class;
+  jmethodID method_id;
+  jintArray pixels;
+  jint* buf;
+  int xx, yy;
+
+  if (!dc || !dc->view || width <= 0 || height <= 0)
+    return 0;
+
+  buf = (jint*)malloc((size_t)width * height * sizeof(jint));
+  if (!buf)
+    return 0;
+
+  for (yy = 0; yy < height; yy++)
+  {
+    const unsigned char* sp = data + (size_t)yy * stride;
+    jint* dp = buf + (size_t)yy * width;
+    for (xx = 0; xx < width; xx++, sp += 4)
+      dp[xx] = (jint)(0xFF000000u | ((unsigned int)sp[2] << 16) | ((unsigned int)sp[1] << 8) | sp[0]);
+  }
+
+  jni_env = iupAndroid_GetEnvThreadSafe();
+  pixels = (*jni_env)->NewIntArray(jni_env, width * height);
+  if (!pixels)
+  {
+    free(buf);
+    return 0;
+  }
+  (*jni_env)->SetIntArrayRegion(jni_env, pixels, 0, width * height, buf);
+  free(buf);
+
+  java_class = androidDrawFindHelper(jni_env);
+  method_id = (*jni_env)->GetStaticMethodID(jni_env, java_class, "drawPixels", "(Lio/github/gen2brain/iupgo/IupAndroidCanvas;[IIIIIIIZ)V");
+  (*jni_env)->CallStaticVoidMethod(jni_env, java_class, method_id, dc->view, pixels, (jint)width, (jint)height,
+                                   (jint)x, (jint)y, (jint)w, (jint)h, (jboolean)(quality != IUP_DRAW_IMAGE_NEAREST));
+  iupAndroid_CheckException(jni_env, "IupCanvasHelper.drawPixels");
+  (*jni_env)->DeleteLocalRef(jni_env, java_class);
+  (*jni_env)->DeleteLocalRef(jni_env, pixels);
+  return 1;
 }
 
 IUP_SDK_API void iupdrvDrawImage(IdrawCanvas* dc, const char* name, int make_inactive, const char* bgcolor, long tint, int opacity, int x, int y, int w, int h, int sx, int sy, int sw, int sh, int quality)

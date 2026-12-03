@@ -866,6 +866,24 @@ func DrawImage(ih Ihandle, name string, x, y, w, h int) {
 	ccall("IupDrawImage", "", []interface{}{"number", "string", "number", "number", "number", "number"}, []interface{}{int(ih), name, x, y, w, h})
 }
 
+// DrawBitmap draws pixels from data, 4 bytes per pixel in the order B, G, R and an unused byte.
+//
+// https://gen2brain.github.io/iup-go/func/iup_draw.html
+func DrawBitmap(ih Ihandle, data []byte, width, height, stride, x, y, w, h int) {
+	if width <= 0 || height <= 0 || stride < width*4 || len(data) < (height-1)*stride+width*4 {
+		return
+	}
+
+	ptr := wasmMalloc(len(data))
+	if ptr == 0 {
+		return
+	}
+	defer wasmFree(ptr)
+	wasmWriteBytes(ptr, data)
+
+	ccall("IupDrawBitmap", "", []interface{}{"number", "number", "number", "number", "number", "number", "number", "number", "number"}, []interface{}{int(ih), ptr, width, height, stride, x, y, w, h})
+}
+
 // DrawSelectRect draws a selection rectangle.
 //
 // https://gen2brain.github.io/iup-go/func/iup_draw.html

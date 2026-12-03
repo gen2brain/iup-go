@@ -134,6 +134,15 @@ func DrawImage(ih Ihandle, name string, x, y, w, h int) {
 	iupDrawImage(uintptr(ih), name, int32(x), int32(y), int32(w), int32(h))
 }
 
+func DrawBitmap(ih Ihandle, data []byte, width, height, stride, x, y, w, h int) {
+	if width <= 0 || height <= 0 || stride < width*4 || len(data) < (height-1)*stride+width*4 {
+		return
+	}
+
+	iupDrawBitmap(uintptr(ih), uintptr(unsafe.Pointer(unsafe.SliceData(data))), int32(width), int32(height), int32(stride), int32(x), int32(y), int32(w), int32(h))
+	runtime.KeepAlive(data)
+}
+
 func DrawSelectRect(ih Ihandle, x1, y1, x2, y2 int) {
 	iupDrawSelectRect(uintptr(ih), int32(x1), int32(y1), int32(x2), int32(y2))
 }
