@@ -20,7 +20,12 @@ to the screen and sends user input to the command, and INPUT_CB is not called.
 ### Attributes
 
 **WRITE** (write-only) (non-inheritable): feeds bytes to the terminal. The value is processed
-by the escape sequence parser and displayed. Cannot contain embedded NUL bytes.
+by the escape sequence parser and displayed. Cannot contain embedded NUL bytes; use WRITEDATA for arbitrary bytes.
+
+**WRITEDATA** (write-only) (non-inheritable): same as WRITE, but feeds WRITEDATASIZE bytes from the given buffer, which may contain
+any byte value. The buffer is not kept.
+
+**WRITEDATASIZE** (non-inheritable): number of bytes used by WRITEDATA. Must be set before WRITEDATA.
 
 **APPEND** (write-only) (non-inheritable): same as WRITE, appending "\r\n" after the value.
 

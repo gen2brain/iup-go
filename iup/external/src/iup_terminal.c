@@ -1877,6 +1877,17 @@ static int itermSetWriteAttrib(Ihandle* ih, const char* value)
   return 0;
 }
 
+static int itermSetWriteDataAttrib(Ihandle* ih, const char* value)
+{
+  int size = iupAttribGetInt(ih, "WRITEDATASIZE");
+  if (value && size > 0)
+  {
+    iupTermParseBytes(&ih->data->term, value, size);
+    itermAfterOutput(ih);
+  }
+  return 0;
+}
+
 static int itermSetAppendAttrib(Ihandle* ih, const char* value)
 {
   if (value)
@@ -2634,6 +2645,8 @@ Iclass* iupTerminalNewClass(void)
 
   iupClassRegisterAttribute(ic, "WRITE", NULL, itermSetWriteAttrib, NULL, NULL, IUPAF_WRITEONLY | IUPAF_NOT_MAPPED | IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "APPEND", NULL, itermSetAppendAttrib, NULL, NULL, IUPAF_WRITEONLY | IUPAF_NOT_MAPPED | IUPAF_NO_INHERIT);
+  iupClassRegisterAttribute(ic, "WRITEDATA", NULL, itermSetWriteDataAttrib, NULL, NULL, IUPAF_NO_STRING | IUPAF_WRITEONLY | IUPAF_NOT_MAPPED | IUPAF_NO_INHERIT);
+  iupClassRegisterAttribute(ic, "WRITEDATASIZE", NULL, NULL, NULL, NULL, IUPAF_NOT_MAPPED | IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "COLUMNS", itermGetColumnsAttrib, NULL, NULL, NULL, IUPAF_READONLY | IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "LINES", itermGetLinesAttrib, NULL, NULL, NULL, IUPAF_READONLY | IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "VISIBLECOLUMNS", NULL, NULL, IUPAF_SAMEASSYSTEM, "80", IUPAF_NOT_MAPPED | IUPAF_NO_INHERIT);
