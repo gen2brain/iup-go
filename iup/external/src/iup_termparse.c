@@ -76,6 +76,7 @@ static void itermDecMode(Iterm* t, int mode, int set)
     break;
   case 7: itermSetMode(t, ITERM_MODE_AUTOWRAP, set); break;
   case 12: itermSetMode(t, ITERM_MODE_CURSORBLK, set); break;
+  case 66: itermSetMode(t, ITERM_MODE_KEYPAD, set); break;
   case 25:
     itermSetMode(t, ITERM_MODE_CURSORVIS, set);
     iupTermScreenDamageAll(t);
@@ -121,6 +122,7 @@ static int itermDecModeState(Iterm* t, int mode)
   case 7: flag = ITERM_MODE_AUTOWRAP; break;
   case 12: flag = ITERM_MODE_CURSORBLK; break;
   case 25: flag = ITERM_MODE_CURSORVIS; break;
+  case 66: flag = ITERM_MODE_KEYPAD; break;
   case 47:
   case 1047:
   case 1049: flag = ITERM_MODE_ALTSCREEN; break;
@@ -665,6 +667,8 @@ static void itermEscDispatch(Iterm* t, char c)
     break;
   case 'H': iupTermScreenSetTab(t); break;
   case 'M': iupTermScreenReverseLineFeed(t); break;
+  case '=': t->modes |= ITERM_MODE_KEYPAD; break;
+  case '>': t->modes &= ~ITERM_MODE_KEYPAD; break;
   case 'c':
     iupTermScreenClearScrollback(t);
     iupTermScreenReset(t);

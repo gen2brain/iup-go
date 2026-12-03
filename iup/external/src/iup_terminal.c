@@ -1679,6 +1679,53 @@ static int itermKAny_CB(Ihandle* ih, int c)
 
   switch (base)
   {
+  case K_KP_UP:    base = K_UP; break;
+  case K_KP_DOWN:  base = K_DOWN; break;
+  case K_KP_RIGHT: base = K_RIGHT; break;
+  case K_KP_LEFT:  base = K_LEFT; break;
+  case K_KP_HOME:  base = K_HOME; break;
+  case K_KP_END:   base = K_END; break;
+  case K_KP_PGUP:  base = K_PGUP; break;
+  case K_KP_PGDN:  base = K_PGDN; break;
+  case K_KP_INS:   base = K_INS; break;
+  case K_KP_DEL:   base = K_DEL; break;
+  }
+
+  {
+    char kp_char = 0, kp_app = 0;
+    switch (base)
+    {
+    case K_KP_0: case K_KP_1: case K_KP_2: case K_KP_3: case K_KP_4:
+    case K_KP_5: case K_KP_6: case K_KP_7: case K_KP_8: case K_KP_9:
+      kp_char = (char)('0' + (base - K_KP_0));
+      kp_app = (char)('p' + (base - K_KP_0));
+      break;
+    case K_KP_DECIMAL: kp_char = '.'; kp_app = 'n'; break;
+    case K_KP_SEP:     kp_char = ','; kp_app = 'l'; break;
+    case K_KP_PLUS:    kp_char = '+'; kp_app = 'k'; break;
+    case K_KP_MINUS:   kp_char = '-'; kp_app = 'm'; break;
+    case K_KP_MULT:    kp_char = '*'; kp_app = 'j'; break;
+    case K_KP_DIV:     kp_char = '/'; kp_app = 'o'; break;
+    case K_KP_EQUAL:   kp_char = '='; kp_app = 'X'; break;
+    case K_KP_CR:      kp_char = '\r'; kp_app = 'M'; break;
+    case K_KP_MIDDLE:  kp_app = 'E'; break;
+    }
+    if (kp_app)
+    {
+      if (base == K_KP_MIDDLE)
+        len = sprintf(buf, (t->modes & ITERM_MODE_CKM) ? "\033OE" : "\033[E");
+      else if (t->modes & ITERM_MODE_KEYPAD)
+        len = sprintf(buf, "\033O%c", kp_app);
+      else
+        buf[len++] = kp_char;
+      itermSendInput(ih, buf, len);
+      itermScrollOnKey(ih);
+      return IUP_IGNORE;
+    }
+  }
+
+  switch (base)
+  {
   case K_UP:    seq = "A"; break;
   case K_DOWN:  seq = "B"; break;
   case K_RIGHT: seq = "C"; break;
@@ -1703,7 +1750,16 @@ static int itermKAny_CB(Ihandle* ih, int c)
     switch (base)
     {
     case K_INS:  num = 2; break;
-    case K_DEL:  num = 3; break;
+    case K_DEL:
+      if (mod == 1 && iupStrEqualNoCase(iupAttribGetStr(ih, "DELETEKEY"), "DEL"))
+      {
+        buf[len++] = 0x7F;
+        itermSendInput(ih, buf, len);
+        itermScrollOnKey(ih);
+        return IUP_IGNORE;
+      }
+      num = 3;
+      break;
     case K_PGUP: num = 5; break;
     case K_PGDN: num = 6; break;
     case K_F1: case K_F2: case K_F3: case K_F4:
@@ -1752,7 +1808,16 @@ static int itermKAny_CB(Ihandle* ih, int c)
   switch (base)
   {
   case K_CR:  buf[len++] = '\r'; break;
-  case K_BS:  buf[len++] = 0x7F; break;
+  case K_BS:
+    {
+      int bs = iupStrEqualNoCase(iupAttribGetStr(ih, "BACKSPACEKEY"), "BS");
+      if (ctrl)
+        bs = !bs;
+      if (alt)
+        buf[len++] = 0x1B;
+      buf[len++] = bs ? 0x08 : 0x7F;
+    }
+    break;
   case K_TAB:
     if (shift)
       len = sprintf(buf, "\033[Z");
@@ -1775,11 +1840,23 @@ static int itermKAny_CB(Ihandle* ih, int c)
     {
       if (alt)
       {
-        buf[len++] = 0x1B;
         if (base >= 'A' && base <= 'Z' && !shift)
           base += 'a' - 'A';
+        if (iupStrEqualNoCase(iupAttribGetStr(ih, "ALTKEY"), "8BIT"))
+        {
+          buf[len++] = (char)(0xC0 | ((base | 0x80) >> 6));
+          buf[len++] = (char)(0x80 | (base & 0x3F));
+          break;
+        }
+        buf[len++] = 0x1B;
       }
       buf[len++] = (char)base;
+    }
+    else if (alt && !ctrl && base >= 160 && base <= 255)
+    {
+      buf[len++] = 0x1B;
+      buf[len++] = (char)(0xC0 | (base >> 6));
+      buf[len++] = (char)(0x80 | (base & 0x3F));
     }
     break;
   }
@@ -2647,6 +2724,9 @@ Iclass* iupTerminalNewClass(void)
   iupClassRegisterAttribute(ic, "APPEND", NULL, itermSetAppendAttrib, NULL, NULL, IUPAF_WRITEONLY | IUPAF_NOT_MAPPED | IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "WRITEDATA", NULL, itermSetWriteDataAttrib, NULL, NULL, IUPAF_NO_STRING | IUPAF_WRITEONLY | IUPAF_NOT_MAPPED | IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "WRITEDATASIZE", NULL, NULL, NULL, NULL, IUPAF_NOT_MAPPED | IUPAF_NO_INHERIT);
+  iupClassRegisterAttribute(ic, "BACKSPACEKEY", NULL, NULL, IUPAF_SAMEASSYSTEM, "DEL", IUPAF_NOT_MAPPED | IUPAF_NO_INHERIT);
+  iupClassRegisterAttribute(ic, "DELETEKEY", NULL, NULL, IUPAF_SAMEASSYSTEM, "SEQUENCE", IUPAF_NOT_MAPPED | IUPAF_NO_INHERIT);
+  iupClassRegisterAttribute(ic, "ALTKEY", NULL, NULL, IUPAF_SAMEASSYSTEM, "ESCAPE", IUPAF_NOT_MAPPED | IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "COLUMNS", itermGetColumnsAttrib, NULL, NULL, NULL, IUPAF_READONLY | IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "LINES", itermGetLinesAttrib, NULL, NULL, NULL, IUPAF_READONLY | IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "VISIBLECOLUMNS", NULL, NULL, IUPAF_SAMEASSYSTEM, "80", IUPAF_NOT_MAPPED | IUPAF_NO_INHERIT);

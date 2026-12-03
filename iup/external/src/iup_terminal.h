@@ -53,6 +53,7 @@ extern "C" {
 #define ITERM_MODE_FOCUS     0x0800
 #define ITERM_MODE_SYNC      0x1000
 #define ITERM_MODE_GRAPHEME  0x2000
+#define ITERM_MODE_KEYPAD    0x4000
 
 #define ITERM_CURSOR_BLOCK     0
 #define ITERM_CURSOR_UNDERLINE 1

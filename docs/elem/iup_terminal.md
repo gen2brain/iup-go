@@ -55,6 +55,16 @@ Also changed by the DECSCUSR escape sequence. Default: "BLOCK".
 instead of the character the keyboard layout composes. Can be YES or NO. Default: "NO".
 In the other drivers, the key is reported as Alt. While YES, Option no longer composes accented characters or dead keys.
 
+**BACKSPACEKEY** (non-inheritable): byte sent by the Backspace key. Can be "DEL" (0x7F) or "BS" (0x08).
+Ctrl+Backspace sends the other one. Default: "DEL".
+
+**DELETEKEY** (non-inheritable): what the Delete key sends. Can be "SEQUENCE" (ESC [ 3 ~) or "DEL" (0x7F).
+Delete with modifiers always sends the sequence. Default: "SEQUENCE".
+
+**ALTKEY** (non-inheritable): how Alt modifies a character. Can be "ESCAPE" (the character prefixed with ESC) or "8BIT"
+(the character with bit 8 set, encoded in UTF-8). "8BIT" applies to ASCII characters only; Latin-1 characters are prefixed with ESC.
+Default: "ESCAPE".
+
 **ALLOWOSC52** (non-inheritable): allow the OSC 52 escape sequence to set the system clipboard.
 Can be YES or NO. Default: "NO". The clipboard read form, OSC 52 with "?", is not supported and is ignored.
 
@@ -238,7 +248,7 @@ Supported escape sequences: cursor movement (CUU, CUD, CUF, CUB, CNL, CPL, CHA, 
 VPA, HPR, VPR), erase (ED, EL, ECH), editing (ICH, DCH, IL, DL, REP), scrolling (SU, SD,
 DECSTBM), tabs (HTS, TBC, CHT, CBT), SGR text attributes with 16/256/truecolor, underline styles
 (SGR 4:1 to 4:5, 21) and underline color (SGR 58, 59), save/restore
-cursor (DECSC, DECRC, SCOSC, SCORC), DEC private modes 1, 6, 7, 12, 25, 47, 1047, 1048, 1049,
+cursor (DECSC, DECRC, SCOSC, SCORC), DEC private modes 1, 6, 7, 12, 25, 47, 66, 1047, 1048, 1049,
 1000, 1002, 1003, 1004, 1006, 2004, 2026, 2027, cursor style (DECSCUSR), DEC Special Graphics charset, OSC 0/2 title,
 OSC 4 palette, OSC 7 current directory, OSC 8 hyperlinks, OSC 10/11 default colors, OSC 52 clipboard (see ALLOWOSC52), OSC 104 palette reset, OSC 133 prompt marks,
 and the reports DSR, CPR, DA1, DA2, XTVERSION, DECRQM and XTWINOPS 18. Unknown sequences are consumed and ignored.
@@ -254,6 +264,11 @@ single-width, and a flag is double-width. Clustering is DEC private mode 2027, s
 it places each character in its own cell, with combining marks joined to the previous one.
 
 Tab is consumed by the terminal and sent to the application; it does not move the focus to the next control.
+
+With Num Lock off, the numeric keypad navigation keys send the same sequences as the main navigation keys.
+With Num Lock on, its digits and operators send their characters and Enter sends CR, unless the application
+selected the keypad application mode (DECKPAM, ESC =, or DEC private mode 66), where they send ESC O followed by a letter,
+as a VT100. ESC > (DECKPNM) restores the numeric mode.
 
 The scrollbar and the mouse wheel navigate the history. The view snaps to the bottom on new output
 or key input (see SCROLLONOUTPUT and SCROLLONKEY). The alternate screen has no history, so there the wheel is translated to cursor keys.
