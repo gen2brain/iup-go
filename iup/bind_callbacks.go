@@ -558,6 +558,19 @@ func setTerminalInputFunc(ih Ihandle, f TerminalInputFunc) {
 
 //--------------------
 
+//export goIupTerminalOutputCB
+func goIupTerminalOutputCB(ih, b unsafe.Pointer, length C.int) C.int {
+	f := loadCallback((Ihandle)(ih), "_IUPGO_TERMINAL_OUTPUT").Value().(TerminalOutputFunc)
+	return C.int(f((Ihandle)(ih), C.GoBytes(b, length)))
+}
+
+func setTerminalOutputFunc(ih Ihandle, f TerminalOutputFunc) {
+	storeCallback(ih, "_IUPGO_TERMINAL_OUTPUT", f)
+	C.goIupSetTerminalOutputFunc(ih.ptr())
+}
+
+//--------------------
+
 //export goIupTerminalTitleChangedCB
 func goIupTerminalTitleChangedCB(ih, title unsafe.Pointer) C.int {
 	f := loadCallback((Ihandle)(ih), "_IUPGO_TITLECHANGED_CB").Value().(TerminalTitleChangedFunc)

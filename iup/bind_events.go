@@ -184,6 +184,8 @@ func SetCallback(ih Ihandle, name string, fn interface{}) {
 		setPrintPageFunc(ih, fn.(PrintPageFunc))
 	case "INPUT_CB":
 		setTerminalInputFunc(ih, fn.(TerminalInputFunc))
+	case "OUTPUT_CB":
+		setTerminalOutputFunc(ih, fn.(TerminalOutputFunc))
 	case "TITLECHANGED_CB":
 		setTerminalTitleChangedFunc(ih, fn.(TerminalTitleChangedFunc))
 	case "BELL_CB":

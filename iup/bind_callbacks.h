@@ -168,6 +168,11 @@ static void goIupSetTerminalInputFunc(Ihandle *ih) {
 	IupSetCallback(ih, "INPUT_CB", (Icallback) goIupTerminalInputCB);
 }
 
+CGO_EXPORT extern int goIupTerminalOutputCB(void *, void *bytes, int len);
+static void goIupSetTerminalOutputFunc(Ihandle *ih) {
+	IupSetCallback(ih, "OUTPUT_CB", (Icallback) goIupTerminalOutputCB);
+}
+
 CGO_EXPORT extern int goIupTerminalTitleChangedCB(void *, void *title);
 static void goIupSetTerminalTitleChangedFunc(Ihandle *ih) {
 	IupSetCallback(ih, "TITLECHANGED_CB", (Icallback) goIupTerminalTitleChangedCB);

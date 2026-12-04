@@ -180,6 +180,9 @@ type GestureFunc func(ih Ihandle, gesture, state, x, y int, v1, v2 float64) int
 // TerminalInputFunc for Terminal INPUT_CB callback.
 type TerminalInputFunc func(ih Ihandle, bytes []byte) int
 
+// TerminalOutputFunc for Terminal OUTPUT_CB callback.
+type TerminalOutputFunc func(ih Ihandle, bytes []byte) int
+
 // TerminalTitleChangedFunc for Terminal TITLECHANGED_CB callback.
 type TerminalTitleChangedFunc func(ih Ihandle, title string) int
 

@@ -349,6 +349,8 @@ func SetCallback(ih Ihandle, name string, fn interface{}) {
 		setPrintPageFunc(ih, fn.(PrintPageFunc))
 	case "INPUT_CB":
 		setTerminalInputFunc(ih, fn.(TerminalInputFunc))
+	case "OUTPUT_CB":
+		setTerminalOutputFunc(ih, fn.(TerminalOutputFunc))
 	case "TITLECHANGED_CB":
 		setTerminalTitleChangedFunc(ih, fn.(TerminalTitleChangedFunc))
 	case "BELL_CB":
@@ -1172,6 +1174,22 @@ var terminalInputCB = purego.NewCallback(func(ih, b uintptr, length int32) int {
 func setTerminalInputFunc(ih Ihandle, f TerminalInputFunc) {
 	storeCallback(ih, "_IUPGO_TERMINAL_INPUT", f)
 	iupSetCallback(uintptr(ih), "INPUT_CB", terminalInputCB)
+}
+
+var terminalOutputCB = purego.NewCallback(func(ih, b uintptr, length int32) int {
+	if f, ok := loadCallback(Ihandle(ih), "_IUPGO_TERMINAL_OUTPUT").(TerminalOutputFunc); ok {
+		out := make([]byte, int(length))
+		if length > 0 {
+			copy(out, unsafe.Slice((*byte)(goPtr(b)), int(length)))
+		}
+		return f(Ihandle(ih), out)
+	}
+	return 0
+})
+
+func setTerminalOutputFunc(ih Ihandle, f TerminalOutputFunc) {
+	storeCallback(ih, "_IUPGO_TERMINAL_OUTPUT", f)
+	iupSetCallback(uintptr(ih), "OUTPUT_CB", terminalOutputCB)
 }
 
 var terminalTitleChangedCB = purego.NewCallback(func(ih, title uintptr) int {

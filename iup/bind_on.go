@@ -279,6 +279,7 @@ var (
 	TerminalDirChangedCB          = newCallback[TerminalDirChangedFunc]("DIRCHANGED_CB")
 	TerminalExecExitCB            = newCallback[TerminalExecExitFunc]("EXECEXIT_CB")
 	TerminalInputCB               = newCallback[TerminalInputFunc]("INPUT_CB")
+	TerminalOutputCB              = newCallback[TerminalOutputFunc]("OUTPUT_CB")
 	TerminalSizeCB                = newCallback[TerminalSizeFunc]("TERMSIZE_CB")
 	TerminalRightClickCB          = newCallback[TerminalRightClickFunc]("RIGHTCLICK_CB")
 	TerminalTitleChangedCB        = newCallback[TerminalTitleChangedFunc]("TITLECHANGED_CB")

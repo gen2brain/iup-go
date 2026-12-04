@@ -213,6 +213,19 @@ The bytes are encoded in xterm keyboard format. INPUTSOURCE tells what generated
 **Returns**: IUP_CLOSE will be processed. With EXEC, IUP_IGNORE drops the bytes, any other value sends them to the
 command.
 
+**OUTPUT_CB**: action generated when the EXEC command writes output, for each block of bytes read from the
+pseudo-terminal, before it is displayed. Not generated for WRITE, WRITEDATA and APPEND.
+
+    int function(Ihandle *ih, char *bytes, int len);
+
+**ih**: identifier of the element that activated the event.\
+**bytes**: output bytes, including escape sequences. Not NUL terminated.\
+**len**: number of bytes.
+
+In Windows, the console pseudo-terminal rewrites the output of the command and adds its own escape sequences.
+
+**Returns**: IUP_CLOSE will be processed.
+
 **TITLECHANGED_CB**: action generated when the application sets the window title (OSC 0 or OSC 2).
 
     int function(Ihandle *ih, char *title);

@@ -2642,9 +2642,18 @@ static int itermPtyReadAvailable(Ihandle* ih)
     int n = iupTermPtyRead(ih->data->pty, buf, sizeof(buf));
     if (n > 0)
     {
+      IFnsi cb = (IFnsi)IupGetCallback(ih, "OUTPUT_CB");
+      if (cb)
+      {
+        int ret = cb(ih, buf, n);
+        if (!iupObjectCheck(ih))
+          return 0;
+        if (ret == IUP_CLOSE)
+          IupExitLoop();
+      }
       iupTermParseBytes(&ih->data->term, buf, n);
       total += n;
-      if (total >= ITERM_PTY_MAXREAD)
+      if (total >= ITERM_PTY_MAXREAD || !ih->data->pty)
         break;
       continue;
     }
@@ -2678,6 +2687,8 @@ static int itermPtyTimer_CB(Ihandle* timer)
     return IUP_DEFAULT;
 
   itermPtyReadAvailable(ih);
+  if (!iupObjectCheck(ih) || !ih->data->pty)
+    return IUP_DEFAULT;
 
   /* the child can still be running after it closed the terminal, so keep polling for its status */
   if (ih->data->pty_eof)
@@ -2711,11 +2722,16 @@ static void itermPtyStartTimer(Ihandle* ih)
 static int itermPtyWatch_CB(Ihandle* watch)
 {
   Ihandle* ih = (Ihandle*)iupAttribGet(watch, "_IUPTERM_IH");
+  int total;
 
   if (!ih || !ih->data->pty)
     return IUP_DEFAULT;
 
-  if (itermPtyReadAvailable(ih) && ih->handle && !(ih->data->term.modes & ITERM_MODE_SYNC) &&
+  total = itermPtyReadAvailable(ih);
+  if (!iupObjectCheck(ih) || !ih->data->pty)
+    return IUP_DEFAULT;
+
+  if (total && ih->handle && !(ih->data->term.modes & ITERM_MODE_SYNC) &&
       iupdrvGetTickCount() - ih->data->last_paint >= ITERM_PTY_RATE)
     IupRedraw(ih, 0);
 
@@ -2943,6 +2959,7 @@ Iclass* iupTerminalNewClass(void)
   ic->ComputeNaturalSize = itermComputeNaturalSizeMethod;
 
   iupClassRegisterCallback(ic, "INPUT_CB", "si");
+  iupClassRegisterCallback(ic, "OUTPUT_CB", "si");
   iupClassRegisterCallback(ic, "TITLECHANGED_CB", "s");
   iupClassRegisterCallback(ic, "BELL_CB", "");
   iupClassRegisterCallback(ic, "TERMSIZE_CB", "ii");
