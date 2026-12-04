@@ -20,6 +20,11 @@
 #include "iupgtk4_drv.h"
 #include "iupgtk4_x11.h"
 
+#if !defined(_WIN32) && !defined(__APPLE__)
+#include <glib-unix.h>
+#include "iupunix_portal.h"
+#endif
+
 
 static gboolean gtk4_input_callbacks_enabled = FALSE;
 static const char* IUPGTK4_GLOBAL_CONTROLLER = "_IUPGTK4_GLOBAL_CONTROLLER";
@@ -338,20 +343,63 @@ IUP_SDK_API char* iupdrvGetGlobal(const char* name)
   return NULL;
 }
 
-IUP_SDK_API int iupdrvHotKeyRegister(int key)
-{
 #if defined(GDK_WINDOWING_X11) && !defined(_WIN32) && !defined(__APPLE__)
-  if (iupgtk4X11IsBackend())
-    return iupgtk4X11HotKeyRegister(key);
-#endif
-  (void)key;
-  return 0;
+static int gtk4HotKeyRegister(int key)
+{
+  return iupgtk4X11HotKeyRegister(key);
 }
+#endif
 
-IUP_SDK_API void iupdrvHotKeyUnregisterAll(void)
+static void gtk4HotKeyUnregisterAll(void)
 {
 #if defined(GDK_WINDOWING_X11) && !defined(_WIN32) && !defined(__APPLE__)
   if (iupgtk4X11IsBackend())
     iupgtk4X11HotKeyUnregisterAll();
+#endif
+}
+
+#if !defined(_WIN32) && !defined(__APPLE__)
+static guint gtk4_hotkey_portal_source = 0;
+
+static gboolean gtk4HotKeyPortalWatch(gint fd, GIOCondition condition, gpointer data)
+{
+  (void)fd;
+  (void)condition;
+  (void)data;
+
+  if (!iupUnixPortalHotKeysDispatch())
+  {
+    gtk4_hotkey_portal_source = 0;
+    return G_SOURCE_REMOVE;
+  }
+  return G_SOURCE_CONTINUE;
+}
+#endif
+
+IUP_SDK_API void iupdrvHotKeySet(const int* keys, const char** descs, int count, int* granted)
+{
+  int i;
+
+  gtk4HotKeyUnregisterAll();
+  for (i = 0; i < count; i++)
+    granted[i] = 0;
+
+#if defined(GDK_WINDOWING_X11) && !defined(_WIN32) && !defined(__APPLE__)
+  if (iupgtk4X11IsBackend())
+  {
+    for (i = 0; i < count; i++)
+      granted[i] = gtk4HotKeyRegister(keys[i]);
+    return;
+  }
+#endif
+
+#if !defined(_WIN32) && !defined(__APPLE__)
+  {
+    int fd = iupUnixPortalHotKeysSet(keys, descs, count);
+    if (fd >= 0 && !gtk4_hotkey_portal_source)
+      gtk4_hotkey_portal_source = g_unix_fd_add(fd, G_IO_IN | G_IO_HUP | G_IO_ERR, gtk4HotKeyPortalWatch, NULL);
+  }
+#else
+  (void)descs;
 #endif
 }

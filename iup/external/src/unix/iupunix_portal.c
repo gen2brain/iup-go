@@ -33,6 +33,8 @@
 #define PORTAL_REQUEST     "org.freedesktop.portal.Request"
 #define PORTAL_SETTINGS    "org.freedesktop.portal.Settings"
 #define PORTAL_APPEARANCE  "org.freedesktop.appearance"
+#define PORTAL_SHORTCUTS   "org.freedesktop.portal.GlobalShortcuts"
+#define PORTAL_SESSION     "org.freedesktop.portal.Session"
 
 #define PORTAL_TIMEOUT_FILE 120
 #define PORTAL_TIMEOUT_URI  10
@@ -1212,4 +1214,405 @@ void iupUnixPortalSetAccentColor(void)
 {
   if (portal_accent_set)
     iupGlobalSetDefaultColorAttrib("ACCENTCOLOR", portal_accent[0], portal_accent[1], portal_accent[2]);
+}
+
+/****************************************************************************
+ * Global Shortcuts
+ ****************************************************************************/
+
+#define PORTAL_HOTKEY_MAX 64
+
+static DBusConnection* portal_hotkey_connection = NULL;
+static char portal_hotkey_session[512] = "";
+static char portal_hotkey_create_request[512] = "";
+static char portal_hotkey_bind_request[512] = "";
+static char* portal_hotkey_descs[PORTAL_HOTKEY_MAX];
+static int portal_hotkey_keys[PORTAL_HOTKEY_MAX];
+static int portal_hotkey_count = 0;
+
+static void portalHotKeyTrigger(const char* desc, char* trigger, int size)
+{
+  static const struct { const char* name; const char* sym; } keys[] = {
+    { "Esc", "Escape" }, { "Tab", "Tab" }, { "Space", "space" }, { "Enter", "Return" }, { "Backspace", "BackSpace" },
+    { "Del", "Delete" }, { "Ins", "Insert" }, { "Home", "Home" }, { "End", "End" }, { "PgUp", "Page_Up" },
+    { "PgDn", "Page_Down" }, { "Left", "Left" }, { "Right", "Right" }, { "Up", "Up" }, { "Down", "Down" } };
+  const char* p = desc;
+  int i;
+
+  trigger[0] = 0;
+  for (;;)
+  {
+    const char* plus = strchr(p, '+');
+    if (!plus || !plus[1])
+      break;
+    if (iupStrEqualNoCasePartial(p, "Ctrl+")) iupStrCopyN(trigger + strlen(trigger), size - (int)strlen(trigger), "CTRL+");
+    else if (iupStrEqualNoCasePartial(p, "Alt+")) iupStrCopyN(trigger + strlen(trigger), size - (int)strlen(trigger), "ALT+");
+    else if (iupStrEqualNoCasePartial(p, "Shift+")) iupStrCopyN(trigger + strlen(trigger), size - (int)strlen(trigger), "SHIFT+");
+    else if (iupStrEqualNoCasePartial(p, "Sys+")) iupStrCopyN(trigger + strlen(trigger), size - (int)strlen(trigger), "LOGO+");
+    p = plus + 1;
+  }
+
+  if (p[0] && !p[1])
+  {
+    char key[2];
+    key[0] = (p[0] >= 'A' && p[0] <= 'Z') ? (char)(p[0] - 'A' + 'a') : p[0];
+    key[1] = 0;
+    if ((key[0] >= 'a' && key[0] <= 'z') || (key[0] >= '0' && key[0] <= '9'))
+      iupStrCopyN(trigger + strlen(trigger), size - (int)strlen(trigger), key);
+    else
+      trigger[0] = 0;
+    return;
+  }
+
+  if ((p[0] == 'F' || p[0] == 'f') && p[1] >= '0' && p[1] <= '9')
+  {
+    snprintf(trigger + strlen(trigger), size - (int)strlen(trigger), "F%s", p + 1);
+    return;
+  }
+
+  for (i = 0; i < (int)(sizeof(keys) / sizeof(keys[0])); i++)
+  {
+    if (iupStrEqualNoCase(p, keys[i].name))
+    {
+      iupStrCopyN(trigger + strlen(trigger), size - (int)strlen(trigger), keys[i].sym);
+      return;
+    }
+  }
+
+  trigger[0] = 0;
+}
+
+static void portalHotKeyFree(void)
+{
+  int i;
+  for (i = 0; i < portal_hotkey_count; i++)
+    free(portal_hotkey_descs[i]);
+  portal_hotkey_count = 0;
+}
+
+static int portalHotKeySend(DBusMessage* msg)
+{
+  int ok = dbus_connection_send(portal_hotkey_connection, msg, NULL);
+  dbus_message_unref(msg);
+  dbus_connection_flush(portal_hotkey_connection);
+  return ok;
+}
+
+static void portalHotKeyCloseSession(void)
+{
+  if (portal_hotkey_session[0])
+  {
+    DBusMessage* msg = dbus_message_new_method_call(PORTAL_BUS_NAME, portal_hotkey_session, PORTAL_SESSION, "Close");
+    if (msg)
+      portalHotKeySend(msg);
+    portal_hotkey_session[0] = 0;
+  }
+  portal_hotkey_create_request[0] = 0;
+  portal_hotkey_bind_request[0] = 0;
+}
+
+static void portalHotKeyBind(void)
+{
+  DBusMessage* msg;
+  DBusMessageIter iter, array_iter, struct_iter, dict_iter;
+  const char* session = portal_hotkey_session;
+  const char* parent_window = "";
+  char token[64];
+  int i;
+
+  msg = dbus_message_new_method_call(PORTAL_BUS_NAME, PORTAL_OBJECT_PATH, PORTAL_SHORTCUTS, "BindShortcuts");
+  if (!msg)
+    return;
+
+  portalGenerateToken(token, sizeof(token));
+  portalBuildRequestPath(dbus_bus_get_unique_name(portal_hotkey_connection), token, portal_hotkey_bind_request, sizeof(portal_hotkey_bind_request));
+
+  dbus_message_iter_init_append(msg, &iter);
+  dbus_message_iter_append_basic(&iter, DBUS_TYPE_OBJECT_PATH, &session);
+
+  dbus_message_iter_open_container(&iter, DBUS_TYPE_ARRAY, "(sa{sv})", &array_iter);
+  for (i = 0; i < portal_hotkey_count; i++)
+  {
+    const char* id = portal_hotkey_descs[i];
+    char trigger[128];
+
+    portalHotKeyTrigger(id, trigger, sizeof(trigger));
+
+    dbus_message_iter_open_container(&array_iter, DBUS_TYPE_STRUCT, NULL, &struct_iter);
+    dbus_message_iter_append_basic(&struct_iter, DBUS_TYPE_STRING, &id);
+    dbus_message_iter_open_container(&struct_iter, DBUS_TYPE_ARRAY, "{sv}", &dict_iter);
+    portalAppendDictEntry_String(&dict_iter, "description", id);
+    if (trigger[0])
+      portalAppendDictEntry_String(&dict_iter, "preferred_trigger", trigger);
+    dbus_message_iter_close_container(&struct_iter, &dict_iter);
+    dbus_message_iter_close_container(&array_iter, &struct_iter);
+  }
+  dbus_message_iter_close_container(&iter, &array_iter);
+
+  dbus_message_iter_append_basic(&iter, DBUS_TYPE_STRING, &parent_window);
+  dbus_message_iter_open_container(&iter, DBUS_TYPE_ARRAY, "{sv}", &dict_iter);
+  portalAppendDictEntry_String(&dict_iter, "handle_token", token);
+  dbus_message_iter_close_container(&iter, &dict_iter);
+
+  portalHotKeySend(msg);
+}
+
+static int portalHotKeyResults(DBusMessage* message, DBusMessageIter* results_iter)
+{
+  DBusMessageIter iter;
+  dbus_uint32_t response = 2;
+
+  if (!dbus_message_iter_init(message, &iter) || dbus_message_iter_get_arg_type(&iter) != DBUS_TYPE_UINT32)
+    return 0;
+  dbus_message_iter_get_basic(&iter, &response);
+  if (response != 0 || !dbus_message_iter_next(&iter) || dbus_message_iter_get_arg_type(&iter) != DBUS_TYPE_ARRAY)
+    return 0;
+  dbus_message_iter_recurse(&iter, results_iter);
+  return 1;
+}
+
+static int portalHotKeyFindResult(DBusMessageIter* results_iter, const char* name, DBusMessageIter* value_iter)
+{
+  while (dbus_message_iter_get_arg_type(results_iter) == DBUS_TYPE_DICT_ENTRY)
+  {
+    DBusMessageIter entry_iter;
+    const char* key = NULL;
+
+    dbus_message_iter_recurse(results_iter, &entry_iter);
+    if (dbus_message_iter_get_arg_type(&entry_iter) == DBUS_TYPE_STRING)
+      dbus_message_iter_get_basic(&entry_iter, &key);
+    if (key && strcmp(key, name) == 0 && dbus_message_iter_next(&entry_iter) &&
+        dbus_message_iter_get_arg_type(&entry_iter) == DBUS_TYPE_VARIANT)
+    {
+      dbus_message_iter_recurse(&entry_iter, value_iter);
+      return 1;
+    }
+    dbus_message_iter_next(results_iter);
+  }
+  return 0;
+}
+
+static void portalHotKeyBound(DBusMessage* message)
+{
+  DBusMessageIter results_iter, value_iter, array_iter;
+  char granted[1024] = "";
+
+  if (portalHotKeyResults(message, &results_iter) && portalHotKeyFindResult(&results_iter, "shortcuts", &value_iter) &&
+      dbus_message_iter_get_arg_type(&value_iter) == DBUS_TYPE_ARRAY)
+  {
+    dbus_message_iter_recurse(&value_iter, &array_iter);
+    while (dbus_message_iter_get_arg_type(&array_iter) == DBUS_TYPE_STRUCT)
+    {
+      DBusMessageIter struct_iter;
+      const char* id = NULL;
+
+      dbus_message_iter_recurse(&array_iter, &struct_iter);
+      if (dbus_message_iter_get_arg_type(&struct_iter) == DBUS_TYPE_STRING)
+        dbus_message_iter_get_basic(&struct_iter, &id);
+      if (id && strlen(granted) + strlen(id) + 2 < sizeof(granted))
+      {
+        if (granted[0])
+          strcat(granted, " ");
+        strcat(granted, id);
+      }
+      dbus_message_iter_next(&array_iter);
+    }
+  }
+
+  iupHotKeySetGranted(granted);
+}
+
+static DBusHandlerResult portalHotKeyFilter(DBusConnection* connection, DBusMessage* message, void* user_data)
+{
+  const char* path = dbus_message_get_path(message);
+  (void)connection;
+  (void)user_data;
+
+  if (dbus_message_is_signal(message, PORTAL_REQUEST, "Response") && path)
+  {
+    if (portal_hotkey_create_request[0] && strcmp(path, portal_hotkey_create_request) == 0)
+    {
+      DBusMessageIter results_iter, value_iter;
+      const char* session = NULL;
+
+      portal_hotkey_create_request[0] = 0;
+      if (portalHotKeyResults(message, &results_iter) && portalHotKeyFindResult(&results_iter, "session_handle", &value_iter) &&
+          (dbus_message_iter_get_arg_type(&value_iter) == DBUS_TYPE_STRING || dbus_message_iter_get_arg_type(&value_iter) == DBUS_TYPE_OBJECT_PATH))
+        dbus_message_iter_get_basic(&value_iter, &session);
+      if (session)
+      {
+        iupStrCopyN(portal_hotkey_session, sizeof(portal_hotkey_session), session);
+        portalHotKeyBind();
+      }
+      return DBUS_HANDLER_RESULT_HANDLED;
+    }
+
+    if (portal_hotkey_bind_request[0] && strcmp(path, portal_hotkey_bind_request) == 0)
+    {
+      portal_hotkey_bind_request[0] = 0;
+      portalHotKeyBound(message);
+      return DBUS_HANDLER_RESULT_HANDLED;
+    }
+  }
+
+  if (dbus_message_is_signal(message, PORTAL_SHORTCUTS, "Activated"))
+  {
+    DBusMessageIter iter;
+    const char* session = NULL;
+    const char* id = NULL;
+
+    if (dbus_message_iter_init(message, &iter) && dbus_message_iter_get_arg_type(&iter) == DBUS_TYPE_OBJECT_PATH)
+    {
+      dbus_message_iter_get_basic(&iter, &session);
+      if (dbus_message_iter_next(&iter) && dbus_message_iter_get_arg_type(&iter) == DBUS_TYPE_STRING)
+        dbus_message_iter_get_basic(&iter, &id);
+    }
+
+    if (session && id && strcmp(session, portal_hotkey_session) == 0)
+    {
+      int i;
+      for (i = 0; i < portal_hotkey_count; i++)
+      {
+        if (strcmp(id, portal_hotkey_descs[i]) == 0)
+        {
+          iupHotKeyCall(portal_hotkey_keys[i]);
+          break;
+        }
+      }
+    }
+    return DBUS_HANDLER_RESULT_HANDLED;
+  }
+
+  return DBUS_HANDLER_RESULT_NOT_YET_HANDLED;
+}
+
+static void portalHotKeyRegisterApp(void)
+{
+  DBusMessage* msg;
+  DBusMessage* reply;
+  DBusMessageIter iter, dict_iter;
+  char exe[1024];
+  const char* app_id = IupGetGlobal("APPID");
+
+  if (!app_id || !app_id[0])
+  {
+    ssize_t len = readlink("/proc/self/exe", exe, sizeof(exe) - 1);
+    if (len <= 0)
+      return;
+    exe[len] = 0;
+    app_id = strrchr(exe, '/') ? strrchr(exe, '/') + 1 : exe;
+  }
+
+  msg = dbus_message_new_method_call(PORTAL_BUS_NAME, PORTAL_OBJECT_PATH, "org.freedesktop.host.portal.Registry", "Register");
+  if (!msg)
+    return;
+
+  dbus_message_iter_init_append(msg, &iter);
+  dbus_message_iter_append_basic(&iter, DBUS_TYPE_STRING, &app_id);
+  dbus_message_iter_open_container(&iter, DBUS_TYPE_ARRAY, "{sv}", &dict_iter);
+  dbus_message_iter_close_container(&iter, &dict_iter);
+
+  reply = dbus_connection_send_with_reply_and_block(portal_hotkey_connection, msg, 1000, NULL);
+  dbus_message_unref(msg);
+  if (reply)
+    dbus_message_unref(reply);
+}
+
+static int portalHotKeyOpen(void)
+{
+  DBusError error;
+
+  if (portal_hotkey_connection)
+    return 1;
+
+#ifdef IUPDBUS_USE_DLOPEN
+  if (!iupDBusOpen() || !dbus_bus_get_private || !dbus_connection_get_unix_fd ||
+      !dbus_connection_set_exit_on_disconnect || !dbus_connection_get_is_connected)
+    return 0;
+#endif
+
+  dbus_error_init(&error);
+  portal_hotkey_connection = dbus_bus_get_private(DBUS_BUS_SESSION, &error);
+  if (dbus_error_is_set(&error))
+    dbus_error_free(&error);
+  if (!portal_hotkey_connection)
+    return 0;
+
+  dbus_connection_set_exit_on_disconnect(portal_hotkey_connection, FALSE);
+
+  if (!dbus_bus_name_has_owner(portal_hotkey_connection, PORTAL_BUS_NAME, NULL))
+  {
+    dbus_connection_close(portal_hotkey_connection);
+    dbus_connection_unref(portal_hotkey_connection);
+    portal_hotkey_connection = NULL;
+    return 0;
+  }
+
+  portalHotKeyRegisterApp();
+
+  dbus_connection_add_filter(portal_hotkey_connection, portalHotKeyFilter, NULL, NULL);
+  dbus_bus_add_match(portal_hotkey_connection, "type='signal',interface='" PORTAL_REQUEST "',member='Response'", NULL);
+  dbus_bus_add_match(portal_hotkey_connection, "type='signal',interface='" PORTAL_SHORTCUTS "',member='Activated'", NULL);
+  return 1;
+}
+
+int iupUnixPortalHotKeysSet(const int* keys, const char** descs, int count)
+{
+  DBusMessage* msg;
+  DBusMessageIter iter, dict_iter;
+  char token[64], session_token[64];
+  int i, fd = -1;
+
+  if (count == 0 && !portal_hotkey_connection)
+    return -1;
+
+  if (!portalHotKeyOpen())
+    return -1;
+
+  portalHotKeyCloseSession();
+  portalHotKeyFree();
+
+  for (i = 0; i < count && i < PORTAL_HOTKEY_MAX; i++)
+  {
+    portal_hotkey_keys[i] = keys[i];
+    portal_hotkey_descs[i] = iupStrDup(descs[i]);
+  }
+  portal_hotkey_count = i;
+
+  if (!dbus_connection_get_unix_fd(portal_hotkey_connection, &fd))
+    return -1;
+
+  if (portal_hotkey_count == 0)
+    return fd;
+
+  msg = dbus_message_new_method_call(PORTAL_BUS_NAME, PORTAL_OBJECT_PATH, PORTAL_SHORTCUTS, "CreateSession");
+  if (!msg)
+    return -1;
+
+  portalGenerateToken(token, sizeof(token));
+  portalGenerateToken(session_token, sizeof(session_token));
+  portalBuildRequestPath(dbus_bus_get_unique_name(portal_hotkey_connection), token, portal_hotkey_create_request, sizeof(portal_hotkey_create_request));
+
+  dbus_message_iter_init_append(msg, &iter);
+  dbus_message_iter_open_container(&iter, DBUS_TYPE_ARRAY, "{sv}", &dict_iter);
+  portalAppendDictEntry_String(&dict_iter, "handle_token", token);
+  portalAppendDictEntry_String(&dict_iter, "session_handle_token", session_token);
+  dbus_message_iter_close_container(&iter, &dict_iter);
+
+  if (!portalHotKeySend(msg))
+    return -1;
+  return fd;
+}
+
+int iupUnixPortalHotKeysDispatch(void)
+{
+  if (!portal_hotkey_connection)
+    return 0;
+
+  if (!dbus_connection_read_write(portal_hotkey_connection, 0) || !dbus_connection_get_is_connected(portal_hotkey_connection))
+    return 0;
+
+  while (dbus_connection_get_dispatch_status(portal_hotkey_connection) == DBUS_DISPATCH_DATA_REMAINS)
+    dbus_connection_dispatch(portal_hotkey_connection);
+  return 1;
 }

@@ -23,6 +23,8 @@ static void iupUnixPortalSettingsClose(void) { }
 static int iupUnixPortalSettingsDispatch(void) { return 0; }
 static int iupUnixPortalGetDarkMode(int fallback) { return fallback; }
 static void iupUnixPortalSetAccentColor(void) { }
+static int iupUnixPortalHotKeysSet(const int* keys, const char** descs, int count) { (void)keys; (void)descs; (void)count; return -1; }
+static int iupUnixPortalHotKeysDispatch(void) { return 0; }
 
 #else
 
@@ -35,6 +37,9 @@ void iupUnixPortalSettingsClose(void);
 int iupUnixPortalSettingsDispatch(void);
 int iupUnixPortalGetDarkMode(int fallback);
 void iupUnixPortalSetAccentColor(void);
+
+int iupUnixPortalHotKeysSet(const int* keys, const char** descs, int count);
+int iupUnixPortalHotKeysDispatch(void);
 
 #endif
 

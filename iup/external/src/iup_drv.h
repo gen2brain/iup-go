@@ -41,17 +41,16 @@ IUP_SDK_API void iupdrvSetEntryFunction(Icallback func);
  * \ingroup drv */
 IUP_SDK_API void iupdrvSetClipboardChangedFunction(Icallback func);
 
-/** Registers a system-wide hot key given as an IUP key code. Returns nonzero when the system granted it.
- * Called from IupSetGlobal("HOTKEYS").
+/** Replaces the system-wide hot keys with the given IUP key codes and their key descriptions; count 0 removes them.
+ * Sets granted[i] to nonzero for each key the system granted at once. Called from IupSetGlobal("HOTKEYS").
  * \ingroup drv */
-IUP_SDK_API int iupdrvHotKeyRegister(int key);
-
-/** Unregisters all the hot keys registered with iupdrvHotKeyRegister.
- * \ingroup drv */
-IUP_SDK_API void iupdrvHotKeyUnregisterAll(void);
+IUP_SDK_API void iupdrvHotKeySet(const int* keys, const char** descs, int count, int* granted);
 
 /** Called by the driver when a registered hot key is pressed. Calls the HOTKEY_CB function. */
 IUP_SDK_API void iupHotKeyCall(int key);
+
+/** Called by a driver that grants the hot keys later, with the granted key descriptions separated by spaces. */
+IUP_SDK_API void iupHotKeySetGranted(const char* list);
 
 /** Opens a native scope around one call into the driver. Called from the class dispatch.
  * \ingroup drv */

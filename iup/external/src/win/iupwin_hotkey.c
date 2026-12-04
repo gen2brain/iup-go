@@ -64,7 +64,7 @@ static UINT winHotKeyVirtualKey(int base)
   return 0;
 }
 
-IUP_SDK_API int iupdrvHotKeyRegister(int key)
+static int winHotKeyRegister(int key)
 {
   UINT vk = winHotKeyVirtualKey(iup_XkeyBase(key));
   UINT mods = MOD_NOREPEAT;
@@ -100,7 +100,7 @@ IUP_SDK_API int iupdrvHotKeyRegister(int key)
   return 1;
 }
 
-IUP_SDK_API void iupdrvHotKeyUnregisterAll(void)
+static void winHotKeyUnregisterAll(void)
 {
   int i;
 
@@ -113,4 +113,13 @@ IUP_SDK_API void iupdrvHotKeyUnregisterAll(void)
 
   DestroyWindow(win_hotkey_hwnd);
   win_hotkey_hwnd = NULL;
+}
+
+IUP_SDK_API void iupdrvHotKeySet(const int* keys, const char** descs, int count, int* granted)
+{
+  int i;
+  (void)descs;
+  winHotKeyUnregisterAll();
+  for (i = 0; i < count; i++)
+    granted[i] = winHotKeyRegister(keys[i]);
 }

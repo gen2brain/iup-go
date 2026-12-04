@@ -16,7 +16,9 @@ extern "C" {
 #if QT_VERSION >= QT_VERSION_CHECK(6, 2, 0) && !defined(Q_OS_WIN) && !defined(Q_OS_MACOS) && !defined(Q_OS_HAIKU)
   #include <QAbstractNativeEventFilter>
   #include <QtGui/qguiapplication_platform.h>
+  #include <QSocketNotifier>
   #include "iupunix_hotkey.h"
+  #include "iupunix_portal.h"
   #define IUP_QT_HOTKEY_X11 1
 #endif
 
@@ -60,9 +62,9 @@ static void* qtHotKeyDisplay(void)
 }
 #endif
 
-extern "C" IUP_SDK_API int iupdrvHotKeyRegister(int key)
-{
 #ifdef IUP_QT_HOTKEY_X11
+static int qtHotKeyRegister(int key)
+{
   void* xdisplay = qtHotKeyDisplay();
   if (!xdisplay || !iupUnixHotKeyGrab(xdisplay, 0, key))
     return 0;
@@ -72,13 +74,10 @@ extern "C" IUP_SDK_API int iupdrvHotKeyRegister(int key)
     QCoreApplication::instance()->installNativeEventFilter(qt_hotkey_filter);
   }
   return 1;
-#else
-  (void)key;
-  return 0;
-#endif
 }
+#endif
 
-extern "C" IUP_SDK_API void iupdrvHotKeyUnregisterAll(void)
+static void qtHotKeyUnregisterAll(void)
 {
 #ifdef IUP_QT_HOTKEY_X11
   void* xdisplay = qtHotKeyDisplay();
@@ -91,5 +90,46 @@ extern "C" IUP_SDK_API void iupdrvHotKeyUnregisterAll(void)
     delete qt_hotkey_filter;
     qt_hotkey_filter = nullptr;
   }
+#endif
+}
+
+#ifdef IUP_QT_HOTKEY_X11
+static QSocketNotifier* qt_hotkey_portal_notifier = nullptr;
+#endif
+
+extern "C" IUP_SDK_API void iupdrvHotKeySet(const int* keys, const char** descs, int count, int* granted)
+{
+  int i;
+
+  qtHotKeyUnregisterAll();
+  for (i = 0; i < count; i++)
+    granted[i] = 0;
+
+#ifdef IUP_QT_HOTKEY_X11
+  if (qtHotKeyDisplay())
+  {
+    for (i = 0; i < count; i++)
+      granted[i] = qtHotKeyRegister(keys[i]);
+    return;
+  }
+
+  {
+    int fd = iupUnixPortalHotKeysSet(keys, descs, count);
+    if (fd >= 0 && !qt_hotkey_portal_notifier)
+    {
+      qt_hotkey_portal_notifier = new QSocketNotifier(fd, QSocketNotifier::Read);
+      QObject::connect(qt_hotkey_portal_notifier, &QSocketNotifier::activated, []() {
+        if (!iupUnixPortalHotKeysDispatch() && qt_hotkey_portal_notifier)
+        {
+          qt_hotkey_portal_notifier->setEnabled(false);
+          qt_hotkey_portal_notifier->deleteLater();
+          qt_hotkey_portal_notifier = nullptr;
+        }
+      });
+    }
+  }
+#else
+  (void)keys;
+  (void)descs;
 #endif
 }

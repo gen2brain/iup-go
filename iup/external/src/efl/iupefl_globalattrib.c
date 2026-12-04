@@ -464,7 +464,7 @@ static Eina_Bool eflHotKeyDown(void* data, int type, void* event)
 }
 #endif
 
-IUP_SDK_API int iupdrvHotKeyRegister(int key)
+static int eflHotKeyRegister(int key)
 {
 #ifdef HAVE_ECORE_X
   void* xdisplay = ecore_x_display_get();
@@ -479,7 +479,7 @@ IUP_SDK_API int iupdrvHotKeyRegister(int key)
 #endif
 }
 
-IUP_SDK_API void iupdrvHotKeyUnregisterAll(void)
+static void eflHotKeyUnregisterAll(void)
 {
 #ifdef HAVE_ECORE_X
   void* xdisplay = ecore_x_display_get();
@@ -491,4 +491,13 @@ IUP_SDK_API void iupdrvHotKeyUnregisterAll(void)
     efl_hotkey_handler = NULL;
   }
 #endif
+}
+
+IUP_SDK_API void iupdrvHotKeySet(const int* keys, const char** descs, int count, int* granted)
+{
+  int i;
+  (void)descs;
+  eflHotKeyUnregisterAll();
+  for (i = 0; i < count; i++)
+    granted[i] = eflHotKeyRegister(keys[i]);
 }

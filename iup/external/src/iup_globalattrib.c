@@ -270,6 +270,8 @@ void iupGlobalSetDefaultColorAttrib(const char* name, int r, int g, int b)
   }
 }
 
+#define IGLOBAL_HOTKEY_MAX 64
+
 static void iGlobalTableSet(const char* name, const char* value, int store)
 {
   if (!value)
@@ -396,38 +398,48 @@ static void iGlobalSet(const char* name, const char* value, int store)
   }
   if (iupStrEqual(name, "HOTKEYS"))
   {
-    char granted[1024] = "";
-    char token[64];
-    const char* p = value;
+    char tokens[1024];
+    char granted_list[1024] = "";
+    char* descs[IGLOBAL_HOTKEY_MAX];
+    int keys[IGLOBAL_HOTKEY_MAX], granted[IGLOBAL_HOTKEY_MAX];
+    int count = 0, i;
+    char* p = tokens;
 
-    iupdrvHotKeyUnregisterAll();
-
-    while (p && *p)
+    iupStrCopyN(tokens, sizeof(tokens), value ? value : "");
+    while (*p && count < IGLOBAL_HOTKEY_MAX)
     {
-      int len, code;
+      char* end;
       while (*p == ' ')
         p++;
-      len = 0;
-      while (p[len] && p[len] != ' ')
-        len++;
-      if (len == 0)
+      if (!*p)
         break;
-      if (len < (int)sizeof(token))
+      end = p;
+      while (*end && *end != ' ')
+        end++;
+      if (*end)
+        *end++ = 0;
+      keys[count] = iupKeyDescriptionToCode(p);
+      if (keys[count])
       {
-        memcpy(token, p, len);
-        token[len] = 0;
-        code = iupKeyDescriptionToCode(token);
-        if (code && iupdrvHotKeyRegister(code) && strlen(granted) + len + 2 < sizeof(granted))
-        {
-          if (granted[0])
-            strcat(granted, " ");
-          strcat(granted, token);
-        }
+        descs[count] = p;
+        count++;
       }
-      p += len;
+      p = end;
     }
 
-    iGlobalTableSet(name, granted[0] ? granted : NULL, 1);
+    iupdrvHotKeySet(keys, (const char**)descs, count, granted);
+
+    for (i = 0; i < count; i++)
+    {
+      if (granted[i] && strlen(granted_list) + strlen(descs[i]) + 2 < sizeof(granted_list))
+      {
+        if (granted_list[0])
+          strcat(granted_list, " ");
+        strcat(granted_list, descs[i]);
+      }
+    }
+
+    iGlobalTableSet(name, granted_list[0] ? granted_list : NULL, 1);
     return;
   }
   if (iupStrEqual(name, "APPID"))
@@ -450,6 +462,11 @@ static void iGlobalSet(const char* name, const char* value, int store)
   }
   else if (iupdrvSetGlobal(name, value))
     iGlobalTableSet(name, value, store);
+}
+
+IUP_SDK_API void iupHotKeySetGranted(const char* list)
+{
+  iGlobalTableSet("HOTKEYS", (list && list[0]) ? list : NULL, 1);
 }
 
 IUP_SDK_API void iupHotKeyCall(int key)

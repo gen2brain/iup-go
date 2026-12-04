@@ -527,7 +527,7 @@ static OSStatus cocoaHotKeyHandler(IupCarbonRef call, IupCarbonRef event, void* 
 }
 #endif
 
-IUP_SDK_API int iupdrvHotKeyRegister(int key)
+static int cocoaHotKeyRegister(int key)
 {
 #ifndef GNUSTEP
   IupCarbonHotKeyID hotkey_id;
@@ -563,7 +563,7 @@ IUP_SDK_API int iupdrvHotKeyRegister(int key)
 #endif
 }
 
-IUP_SDK_API void iupdrvHotKeyUnregisterAll(void)
+static void cocoaHotKeyUnregisterAll(void)
 {
 #ifndef GNUSTEP
   int i;
@@ -577,4 +577,13 @@ IUP_SDK_API void iupdrvHotKeyUnregisterAll(void)
     cocoa_hotkey_handler = NULL;
   }
 #endif
+}
+
+IUP_SDK_API void iupdrvHotKeySet(const int* keys, const char** descs, int count, int* granted)
+{
+  int i;
+  (void)descs;
+  cocoaHotKeyUnregisterAll();
+  for (i = 0; i < count; i++)
+    granted[i] = cocoaHotKeyRegister(keys[i]);
 }

@@ -313,10 +313,16 @@ System-wide hot keys, pressed in any application. The value is a list of key des
 for example "Ctrl+Alt+V Sys+F12", using the syntax of a menu item shortcut (see [IupMenuItem](../elem/iup_menuitem.md)).
 Setting it replaces the registered keys; NULL removes them all.
 When retrieved, returns the keys the system has granted; a key already taken by another application is not granted.
-When a key is pressed the global callback [HOTKEY_CB](../call/iup_hotkey_cb.md) is called.
-In macOS, Sys is the Command key.
-Supported in Win32, WinUI, macOS and the X11 drivers (GTK, GTK 4, Qt 6.2 or newer, QML, Motif, FLTK and EFL).
-Not supported in Wayland, in GNUstep, Haiku, Android, iOS and WebAssembly, and in the GTK, Qt, FLTK and EFL drivers in Windows and macOS.
+When a key is pressed, the global callback [HOTKEY_CB](../call/iup_hotkey_cb.md) is called. Default: NULL.
+In macOS, Sys is the Command key and Ctrl the Control key.
+In Wayland, the keys are requested through the GlobalShortcuts desktop portal, where the desktop provides it: the desktop asks
+the user to confirm them the first time and the user can assign other keys. HOTKEYS returns NULL until the user
+confirms, then returns the accepted keys; HOTKEY_CB receives the code of the requested key also when the user
+assigned another one. The portal needs an application identifier with an installed desktop file:
+[APPID](#appid), or the executable name when it is not set, must match the name of the application's .desktop file.
+In Qt and QML, it needs Qt 6.2 or newer.
+Not supported in GNUstep, Haiku, Android, iOS and WebAssembly, in FLTK and EFL in Wayland, and in the GTK, Qt, FLTK and EFL
+drivers in Windows and macOS.
 
 ### INPUTCALLBACKS
 

@@ -30,6 +30,11 @@
 #include "iupunix_hotkey.h"
 #endif
 
+#if GTK_CHECK_VERSION(3, 0, 0) && !defined(_WIN32) && !defined(__APPLE__)
+#include <glib-unix.h>
+#include "iupunix_portal.h"
+#endif
+
 
 static void iGdkEventFunc(GdkEvent* evt, gpointer data)
 {
@@ -382,9 +387,9 @@ static Display* gtkHotKeyDisplay(void)
 }
 #endif
 
-IUP_SDK_API int iupdrvHotKeyRegister(int key)
-{
 #ifdef IUPGTK_HOTKEY_X11
+static int gtkHotKeyRegister(int key)
+{
   Display* xdisplay = gtkHotKeyDisplay();
   if (!xdisplay || !iupUnixHotKeyGrab(xdisplay, gdk_x11_get_default_root_xwindow(), key))
     return 0;
@@ -394,13 +399,10 @@ IUP_SDK_API int iupdrvHotKeyRegister(int key)
     gtk_hotkey_filter = 1;
   }
   return 1;
-#else
-  (void)key;
-  return 0;
-#endif
 }
+#endif
 
-IUP_SDK_API void iupdrvHotKeyUnregisterAll(void)
+static void gtkHotKeyUnregisterAll(void)
 {
 #ifdef IUPGTK_HOTKEY_X11
   Display* xdisplay = gtkHotKeyDisplay();
@@ -411,5 +413,51 @@ IUP_SDK_API void iupdrvHotKeyUnregisterAll(void)
     gdk_window_remove_filter(gdk_get_default_root_window(), gtkHotKeyFilter, NULL);
     gtk_hotkey_filter = 0;
   }
+#endif
+}
+
+#if GTK_CHECK_VERSION(3, 0, 0) && !defined(_WIN32) && !defined(__APPLE__)
+static guint gtk_hotkey_portal_source = 0;
+
+static gboolean gtkHotKeyPortalWatch(gint fd, GIOCondition condition, gpointer data)
+{
+  (void)fd;
+  (void)condition;
+  (void)data;
+
+  if (!iupUnixPortalHotKeysDispatch())
+  {
+    gtk_hotkey_portal_source = 0;
+    return G_SOURCE_REMOVE;
+  }
+  return G_SOURCE_CONTINUE;
+}
+#endif
+
+IUP_SDK_API void iupdrvHotKeySet(const int* keys, const char** descs, int count, int* granted)
+{
+  int i;
+
+  gtkHotKeyUnregisterAll();
+  for (i = 0; i < count; i++)
+    granted[i] = 0;
+
+#ifdef IUPGTK_HOTKEY_X11
+  if (gtkHotKeyDisplay())
+  {
+    for (i = 0; i < count; i++)
+      granted[i] = gtkHotKeyRegister(keys[i]);
+    return;
+  }
+#endif
+
+#if GTK_CHECK_VERSION(3, 0, 0) && !defined(_WIN32) && !defined(__APPLE__)
+  {
+    int fd = iupUnixPortalHotKeysSet(keys, descs, count);
+    if (fd >= 0 && !gtk_hotkey_portal_source)
+      gtk_hotkey_portal_source = g_unix_fd_add(fd, G_IO_IN | G_IO_HUP | G_IO_ERR, gtkHotKeyPortalWatch, NULL);
+  }
+#else
+  (void)descs;
 #endif
 }

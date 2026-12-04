@@ -279,7 +279,7 @@ static int fltkHotKeyHandler(void* event, void* data)
 }
 #endif
 
-extern "C" IUP_SDK_API int iupdrvHotKeyRegister(int key)
+static int fltkHotKeyRegister(int key)
 {
 #if defined(FLTK_USE_X11)
   fl_open_display();
@@ -297,7 +297,7 @@ extern "C" IUP_SDK_API int iupdrvHotKeyRegister(int key)
 #endif
 }
 
-extern "C" IUP_SDK_API void iupdrvHotKeyUnregisterAll(void)
+static void fltkHotKeyUnregisterAll(void)
 {
 #if defined(FLTK_USE_X11)
   if (iupfltkIsX11() && fl_display)
@@ -308,4 +308,13 @@ extern "C" IUP_SDK_API void iupdrvHotKeyUnregisterAll(void)
     fltk_hotkey_handler = 0;
   }
 #endif
+}
+
+extern "C" IUP_SDK_API void iupdrvHotKeySet(const int* keys, const char** descs, int count, int* granted)
+{
+  int i;
+  (void)descs;
+  fltkHotKeyUnregisterAll();
+  for (i = 0; i < count; i++)
+    granted[i] = fltkHotKeyRegister(keys[i]);
 }
