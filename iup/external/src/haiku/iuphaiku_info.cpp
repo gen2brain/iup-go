@@ -91,6 +91,15 @@ extern "C" IUP_SDK_API void iupdrvGetCursorPos(int* x, int* y)
   if (y) *y = static_cast<int>(where.y);
 }
 
+extern "C" IUP_SDK_API void iupdrvGetLockKeyState(char* key)
+{
+  uint32 mods = modifiers();
+  key[0] = (mods & B_CAPS_LOCK) ? 'C' : ' ';
+  key[1] = (mods & B_NUM_LOCK) ? 'N' : ' ';
+  key[2] = (mods & B_SCROLL_LOCK) ? 'S' : ' ';
+  key[3] = 0;
+}
+
 extern "C" IUP_SDK_API void iupdrvGetKeyState(char* key)
 {
   if (!key) return;

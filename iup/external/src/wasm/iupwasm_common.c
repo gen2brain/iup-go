@@ -337,6 +337,11 @@ int iupwasmKeyIgnored(int seq)
   return hit;
 }
 
+EMSCRIPTEN_KEEPALIVE void iupwasmSetScanCode(int scancode)
+{
+  iupKeySetScanCode(scancode);
+}
+
 EMSCRIPTEN_KEEPALIVE int iupwasmDispatchKeyText(int id, int code, const char* text, int seq)
 {
   int ret;

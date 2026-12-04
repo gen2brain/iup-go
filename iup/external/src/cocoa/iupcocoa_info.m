@@ -203,6 +203,14 @@ static void cocoaGetKeyState(char* key)
   key[4] = 0;
 }
 
+IUP_SDK_API void iupdrvGetLockKeyState(char* key)
+{
+  key[0] = ([NSEvent modifierFlags] & NSEventModifierFlagCapsLock) ? 'C' : ' ';
+  key[1] = ' ';
+  key[2] = ' ';
+  key[3] = 0;
+}
+
 IUP_SDK_API void iupdrvGetKeyState(char* key)
 {
   @autoreleasepool {

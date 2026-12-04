@@ -4381,7 +4381,7 @@ globalThis.__iupMediaPick = function (kind, index) {
       var SP = { Escape: 0xFF1B, Home: 0xFF50, ArrowLeft: 0xFF51, ArrowUp: 0xFF52,
                  ArrowRight: 0xFF53, ArrowDown: 0xFF54, PageUp: 0xFF55, PageDown: 0xFF56,
                  End: 0xFF57, Insert: 0xFF63, Delete: 0xFFFF, Backspace: 8, Tab: 9,
-                 Enter: 13, Pause: 0xFF13 };
+                 Enter: 13, Pause: 0xFF13, ContextMenu: 0xFF67 };
       var KPC = { NumpadDivide: 0xFFAF, NumpadMultiply: 0xFFAA, NumpadSubtract: 0xFFAD,
                   NumpadAdd: 0xFFAB, NumpadEnter: 0xFF8D, NumpadEqual: 0xFFBD, NumpadComma: 0xFFAC };
       var KPN = { Numpad0: [0xFFB0, 0xFF9E], Numpad1: [0xFFB1, 0xFF9C], Numpad2: [0xFFB2, 0xFF99],
@@ -4397,8 +4397,31 @@ globalThis.__iupMediaPick = function (kind, index) {
       };
       // shared globals read by iupdrvGetCursorPos / iupdrvGetKeyState over the SAB
       var stashMods = function (e) {
-        globalThis.__iupMods = (e.shiftKey ? 1 : 0) | (e.ctrlKey ? 2 : 0) | (e.altKey ? 4 : 0) | (e.metaKey ? 8 : 0);
+        var lock = function (n) { return e.getModifierState && e.getModifierState(n); };
+        globalThis.__iupMods = (e.shiftKey ? 1 : 0) | (e.ctrlKey ? 2 : 0) | (e.altKey ? 4 : 0) | (e.metaKey ? 8 : 0) |
+          (lock('CapsLock') ? 16 : 0) | (lock('NumLock') ? 32 : 0) | (lock('ScrollLock') ? 64 : 0);
       };
+      // KeyboardEvent.code to the XT set 1 scancode (extended keys as 0xE0nn)
+      var XT = (function () {
+        var t = { Escape: 0x01, Minus: 0x0C, Equal: 0x0D, Backspace: 0x0E, Tab: 0x0F, BracketLeft: 0x1A, BracketRight: 0x1B,
+          Enter: 0x1C, ControlLeft: 0x1D, Semicolon: 0x27, Quote: 0x28, Backquote: 0x29, ShiftLeft: 0x2A, Backslash: 0x2B,
+          Comma: 0x33, Period: 0x34, Slash: 0x35, ShiftRight: 0x36, NumpadMultiply: 0x37, AltLeft: 0x38, Space: 0x39,
+          CapsLock: 0x3A, NumLock: 0x45, ScrollLock: 0x46, NumpadSubtract: 0x4A, NumpadAdd: 0x4E, NumpadDecimal: 0x53,
+          IntlBackslash: 0x56, F11: 0x57, F12: 0x58, NumpadEqual: 0x59, IntlRo: 0x73, KanaMode: 0x70, Convert: 0x79,
+          NonConvert: 0x7B, IntlYen: 0x7D, NumpadComma: 0x7E, NumpadEnter: 0xE01C, ControlRight: 0xE01D,
+          NumpadDivide: 0xE035, PrintScreen: 0xE037, AltRight: 0xE038, Pause: 0xE046, Home: 0xE047, ArrowUp: 0xE048,
+          PageUp: 0xE049, ArrowLeft: 0xE04B, ArrowRight: 0xE04D, End: 0xE04F, ArrowDown: 0xE050, PageDown: 0xE051,
+          Insert: 0xE052, Delete: 0xE053, MetaLeft: 0xE05B, MetaRight: 0xE05C, ContextMenu: 0xE05D, F24: 0x76 };
+        var row = function (keys, first) { for (var i = 0; i < keys.length; i++) t['Key' + keys[i]] = first + i; };
+        row('QWERTYUIOP', 0x10); row('ASDFGHJKL', 0x1E); row('ZXCVBNM', 0x2C);
+        for (var d = 1; d <= 9; d++) t['Digit' + d] = 0x01 + d;
+        t.Digit0 = 0x0B;
+        for (var f = 1; f <= 10; f++) t['F' + f] = 0x3A + f;
+        for (var g = 13; g <= 23; g++) t['F' + g] = 0x64 + (g - 13);
+        var np = [0x52, 0x4F, 0x50, 0x51, 0x4B, 0x4C, 0x4D, 0x47, 0x48, 0x49];
+        for (var n = 0; n <= 9; n++) t['Numpad' + n] = np[n];
+        return t;
+      })();
       document.addEventListener('keyup', stashMods, true);
       // committed text (incl. dead-key results) arrives in e.key as a single grapheme
       var textInput = function (id, text) {
@@ -4427,6 +4450,7 @@ globalThis.__iupMediaPick = function (kind, index) {
           txt = k;
         if (code) { }
         else if (Object.prototype.hasOwnProperty.call(SP, k)) code = SP[k];
+        else if (k === 'Meta' || k === 'OS') code = e.code === 'MetaRight' ? 0xFFEC : 0xFFEB;
         else if (k && k.length === 1) code = k.charCodeAt(0);
         else if (/^F([1-9]|1[0-9]|20)$/.test(k)) code = 0xFFBE + (parseInt(k.slice(1)) - 1);
         if (!code && !txt) return;
@@ -4435,6 +4459,7 @@ globalThis.__iupMediaPick = function (kind, index) {
         if (e.ctrlKey) code |= 0x20000000;
         if (e.altKey) code |= 0x40000000;
         if (e.shiftKey && (mod || !(k && k.length === 1))) code |= 0x10000000;
+        D('iupwasmSetScanCode', XT[e.code] || 0);
         // the edit this key causes carries the same sequence, so a K_ANY veto can be matched to it
         var seq = globalThis.__iupKeySeq = (globalThis.__iupKeySeq || 0) + 1;
         globalThis.__iupKeyPend = seq;

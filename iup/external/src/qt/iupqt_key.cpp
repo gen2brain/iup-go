@@ -130,6 +130,8 @@ static Iqt2iupkey other_remap[] = {
   { Qt::Key_Control, K_LCTRL  },
   { Qt::Key_Alt,     K_LALT   },
   { Qt::Key_AltGr,   K_RALT   },
+  { Qt::Key_Super_L, K_LSUPER },
+  { Qt::Key_Super_R, K_RSUPER },
 };
 
 /****************************************************************************
@@ -221,6 +223,22 @@ static int qtKeyMap2Iup(int keyval, Qt::KeyboardModifiers modifiers)
  * Key Decoding (Qt event to IUP code)
  ****************************************************************************/
 
+static int qtKeyScanCode(QKeyEvent* evt)
+{
+#if defined(Q_OS_WIN)
+  quint32 sc = evt->nativeScanCode();
+  if (evt->key() == Qt::Key_Pause)
+    return 0xE046;
+  if (evt->key() == Qt::Key_NumLock)
+    return 0x45;
+  return iupKeyScanCodeFromWin((int)(sc & 0xFF), (sc & 0x100) != 0);
+#elif defined(Q_OS_MACOS)
+  return iupKeyScanCodeFromMac((int)evt->nativeVirtualKey());
+#else
+  return iupKeyScanCodeFromEvdev((int)evt->nativeScanCode() - 8);
+#endif
+}
+
 static int qtKeyDecode(QKeyEvent* evt)
 {
   int key = evt->key();
@@ -228,6 +246,12 @@ static int qtKeyDecode(QKeyEvent* evt)
   if (key == Qt::Key_Backtab)
     modifiers |= Qt::ShiftModifier;
 
+#ifndef Q_OS_MACOS
+  if (key == Qt::Key_Meta)
+    key = (qtKeyScanCode(evt) == 0xE05C) ? Qt::Key_Super_R : Qt::Key_Super_L;
+#endif
+
+  bool remapped = false;
   if (modifiers & Qt::KeypadModifier)
   {
     int count = sizeof(keypad_remap) / sizeof(keypad_remap[0]);
@@ -236,11 +260,12 @@ static int qtKeyDecode(QKeyEvent* evt)
       if (keypad_remap[i].qtkey == key)
       {
         key = keypad_remap[i].iupcode;
+        remapped = true;
         break;
       }
     }
   }
-  else
+  if (!remapped)
   {
     int count = sizeof(other_remap) / sizeof(other_remap[0]);
     for (int i = 0; i < count; i++)
@@ -251,6 +276,16 @@ static int qtKeyDecode(QKeyEvent* evt)
         break;
       }
     }
+  }
+
+  {
+    int sc = qtKeyScanCode(evt);
+    if (key == K_LSHIFT && sc == 0x36)
+      key = K_RSHIFT;
+    else if (key == K_LCTRL && sc == 0xE01D)
+      key = K_RCTRL;
+    else if (key == K_LALT && sc == 0xE038)
+      key = K_RALT;
   }
 
   QString text = evt->text();
@@ -360,6 +395,7 @@ IUP_DRV_API int iupqtKeyPressEvent(QWidget* widget, QKeyEvent* evt, Ihandle* ih)
       return 0;
   }
 
+  iupKeySetScanCode(qtKeyScanCode(evt));
   result = iupKeyCallKeyCb(ih, code);
   if (result == IUP_CLOSE)
   {
@@ -417,6 +453,7 @@ IUP_DRV_API int iupqtKeyReleaseEvent(QWidget* widget, QKeyEvent* evt, Ihandle* i
   if (code == 0)
     return 0;
 
+  iupKeySetScanCode(qtKeyScanCode(evt));
   result = iupKeyCallKeyPressCb(ih, code, 0);
   if (result == IUP_CLOSE)
   {

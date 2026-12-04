@@ -7,6 +7,9 @@
 #include <gtk/gtk.h>
 
 #include <stdlib.h>
+#ifdef _WIN32
+#include <windows.h>
+#endif
 
 #include "iup.h"
 #include "iupkey.h"
@@ -197,13 +200,26 @@ static gboolean gtk4KeyImFilter(GtkEventControllerKey* controller, guint keyval,
   return FALSE;
 }
 
+static int gtk4KeyScanCode(guint keycode)
+{
+#if defined(_WIN32)
+  int sc;
+  if (keycode == VK_PAUSE)
+    return 0xE046;
+  sc = (int)MapVirtualKeyW(keycode, MAPVK_VK_TO_VSC_EX);
+  return iupKeyScanCodeFromWin(sc & 0xFF, (sc & 0xFF00) != 0);
+#elif defined(__APPLE__)
+  return iupKeyScanCodeFromMac((int)keycode);
+#else
+  return iupKeyScanCodeFromEvdev((int)keycode - 8);
+#endif
+}
+
 IUP_DRV_API gboolean iupgtk4KeyPressEvent(GtkEventControllerKey* controller, guint keyval, guint keycode, GdkModifierType state, Ihandle* ih)
 {
   int result;
   int code;
   GtkWidget* widget;
-
-  (void)keycode;
 
   if (gtk4KeyImFilter(controller, keyval, state, ih))
     return TRUE;
@@ -224,6 +240,7 @@ IUP_DRV_API gboolean iupgtk4KeyPressEvent(GtkEventControllerKey* controller, gui
       return FALSE;
   }
 
+  iupKeySetScanCode(gtk4KeyScanCode(keycode));
   result = iupKeyCallKeyCb(ih, code);
   if (result == IUP_CLOSE)
   {
@@ -273,8 +290,6 @@ IUP_DRV_API gboolean iupgtk4KeyReleaseEvent(GtkEventControllerKey* controller, g
   int result;
   int code;
 
-  (void)keycode;
-
   if (gtk4KeyImFilter(controller, keyval, state, ih))
     return TRUE;
 
@@ -283,6 +298,7 @@ IUP_DRV_API gboolean iupgtk4KeyReleaseEvent(GtkEventControllerKey* controller, g
   if (code == 0)
     return FALSE;
 
+  iupKeySetScanCode(gtk4KeyScanCode(keycode));
   result = iupKeyCallKeyPressCb(ih, code, 0);
   if (result == IUP_CLOSE)
   {

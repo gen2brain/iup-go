@@ -146,7 +146,7 @@ JNIEXPORT jboolean JNICALL Java_io_github_gen2brain_iupgo_IupCanvasHelper_wantsT
   return IupGetCallback(ih, "TEXTINPUT_CB") ? JNI_TRUE : JNI_FALSE;
 }
 
-JNIEXPORT jboolean JNICALL Java_io_github_gen2brain_iupgo_IupCanvasHelper_dispatchKey(JNIEnv* jni_env, jclass cls, jlong ihandle_ptr, jint keycode, jint unicode, jint meta_state)
+JNIEXPORT jboolean JNICALL Java_io_github_gen2brain_iupgo_IupCanvasHelper_dispatchKey(JNIEnv* jni_env, jclass cls, jlong ihandle_ptr, jint keycode, jint unicode, jint meta_state, jint scan_code)
 {
   Ihandle* ih = (Ihandle*)(intptr_t)ihandle_ptr;
   int code;
@@ -161,6 +161,8 @@ JNIEXPORT jboolean JNICALL Java_io_github_gen2brain_iupgo_IupCanvasHelper_dispat
   if (!code)
     return JNI_FALSE;
 
+  iupandroidKeySetLockState(meta_state);
+  iupKeySetScanCode(iupKeyScanCodeFromEvdev(scan_code));
   if (iupKeyCallKeyCb(ih, code) == IUP_IGNORE)
     return JNI_TRUE;
   return JNI_FALSE;

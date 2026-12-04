@@ -597,6 +597,7 @@ IUP_DRV_API int iupwinBaseMsgProc(Ihandle* ih, UINT msg, WPARAM wp, LPARAM lp, L
 
       if (winTextInputSkipsKey(ih, (int)wp, extended))
         break;
+      iupwinKeySetScanCode(lp);
       if (!iupwinKeyEvent(ih, (int)wp, extended, 1))
       {
         *result = 0;
@@ -608,6 +609,7 @@ IUP_DRV_API int iupwinBaseMsgProc(Ihandle* ih, UINT msg, WPARAM wp, LPARAM lp, L
   case WM_KEYUP:
     {
       int ret;
+      iupwinKeySetScanCode(lp);
       if (wp == VK_SNAPSHOT) /* called only on key up */
       {
         ret = iupwinKeyEvent(ih, (int)wp, (lp & 0x01000000)? 1: 0, 1);

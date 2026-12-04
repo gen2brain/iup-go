@@ -16,6 +16,7 @@ extern "C" {
 #include "iupcbs.h"
 #include "iup_drv.h"
 #include "iup_str.h"
+#include "iup_key.h"
 #include "iup_object.h"
 #include "iup_loop.h"
 #include "iup_dlglist.h"
@@ -95,6 +96,12 @@ static int winuiLoopProcessMessage(MSG* msg)
   {
     winui_quit_pending = 0;
     return IUP_CLOSE;
+  }
+
+  if (msg->message == WM_KEYDOWN || msg->message == WM_SYSKEYDOWN ||
+      msg->message == WM_KEYUP || msg->message == WM_SYSKEYUP)
+  {
+    iupKeySetScanCode(iupKeyScanCodeFromWin(static_cast<int>((msg->lParam >> 16) & 0xFF), (msg->lParam & 0x01000000) != 0));
   }
 
   if (msg->wParam == VK_MENU)

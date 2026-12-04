@@ -285,6 +285,7 @@ IUP_DRV_API void iupmotCanvasKeyReleaseEvent(Widget w, Ihandle* ih, XEvent* evt,
     int code = iupmotKeyDecode((XKeyEvent*)evt);
     if (code == 0)
       return;
+    iupKeySetScanCode(iupKeyScanCodeFromEvdev((int)((XKeyEvent*)evt)->keycode - 8));
     result = iupKeyCallKeyPressCb(ih, code, 0);
     if (result == IUP_CLOSE)
     {
@@ -361,6 +362,7 @@ IUP_DRV_API void iupmotKeyPressEvent(Widget w, Ihandle* ih, XEvent* evt, Boolean
       return;
   }
 
+  iupKeySetScanCode(iupKeyScanCodeFromEvdev((int)((XKeyEvent*)evt)->keycode - 8));
   result = iupKeyCallKeyCb(ih, code);
   if (result == IUP_CLOSE)
   {

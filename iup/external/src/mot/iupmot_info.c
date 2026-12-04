@@ -17,6 +17,7 @@
 #include <X11/Xlib.h>
 #include <X11/Xutil.h>
 #include <X11/Xatom.h>
+#include <X11/XKBlib.h>
 
 #include "iup_export.h"
 #include "iup_drvinfo.h"
@@ -195,6 +196,23 @@ static int xCheckModifier(KeyCode* modifiermap, int max_keypermod, int index, co
     }
   }
   return 0;
+}
+
+IUP_SDK_API void iupdrvGetLockKeyState(char* key)
+{
+  static const char* names[3] = {"Caps Lock", "Num Lock", "Scroll Lock"};
+  static const char letters[3] = {'C', 'N', 'S'};
+  Display* display = (Display*)iupdrvGetDisplay();
+  int i;
+  for (i = 0; i < 3; i++)
+  {
+    Atom atom = display ? XInternAtom(display, names[i], True) : None;
+    Bool on = False;
+    key[i] = ' ';
+    if (atom != None && XkbGetNamedIndicator(display, atom, NULL, &on, NULL, NULL) && on)
+      key[i] = letters[i];
+  }
+  key[3] = 0;
 }
 
 IUP_SDK_API void iupdrvGetKeyState(char* key)

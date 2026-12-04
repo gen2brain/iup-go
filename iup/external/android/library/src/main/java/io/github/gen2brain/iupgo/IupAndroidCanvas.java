@@ -137,7 +137,7 @@ public final class IupAndroidCanvas extends IupAndroidFixed
             {
                 int n = Math.max(beforeLength, 1);
                 for (int i = 0; i < n; i++)
-                    IupCanvasHelper.dispatchKey(ihandlePtr, KeyEvent.KEYCODE_DEL, 0, 0);
+                    IupCanvasHelper.dispatchKey(ihandlePtr, KeyEvent.KEYCODE_DEL, 0, 0, 0);
                 return true;
             }
 
@@ -163,7 +163,7 @@ public final class IupAndroidCanvas extends IupAndroidFixed
         if (ihandlePtr != 0)
         {
             int unicode = event.getUnicodeChar(event.getMetaState());
-            if (IupCanvasHelper.dispatchKey(ihandlePtr, keyCode, unicode, event.getMetaState()))
+            if (IupCanvasHelper.dispatchKey(ihandlePtr, keyCode, unicode, event.getMetaState(), event.getScanCode()))
                 return true;
         }
         return super.onKeyDown(keyCode, event);

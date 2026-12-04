@@ -153,6 +153,23 @@ IUP_SDK_API void iupdrvGetCursorPos(int* x, int* y)
   iupdrvAddScreenOffset(x, y, -1);
 }
 
+IUP_SDK_API void iupdrvGetLockKeyState(char* key)
+{
+  GdkKeymap* keymap = gdk_keymap_get_for_display(gdk_display_get_default());
+  key[0] = (keymap && gdk_keymap_get_caps_lock_state(keymap)) ? 'C' : ' ';
+#if GTK_CHECK_VERSION(3, 0, 0)
+  key[1] = (keymap && gdk_keymap_get_num_lock_state(keymap)) ? 'N' : ' ';
+#else
+  key[1] = ' ';
+#endif
+#if GTK_CHECK_VERSION(3, 18, 0)
+  key[2] = (keymap && gdk_keymap_get_scroll_lock_state(keymap)) ? 'S' : ' ';
+#else
+  key[2] = ' ';
+#endif
+  key[3] = 0;
+}
+
 IUP_SDK_API void iupdrvGetKeyState(char* key)
 {
   GdkModifierType aModifierType = 0;

@@ -4,10 +4,13 @@
  * See Copyright Notice in "iup.h"
  */
 
+#include <android/input.h>
+
 #include "iup.h"
 #include "iupkey.h"
 
 #include "iup_drv.h"
+#include "iup_drvinfo.h"
 
 
 /* Subset of android.view.KeyEvent KEYCODE_* values needed for IUP mapping. */
@@ -114,6 +117,21 @@ IUP_SDK_API void iupdrvKeyEncode(int key, unsigned int* keyval, unsigned int* st
   if (state)  *state = s;
 }
 
+static int android_lock_state = 0;
+
+void iupandroidKeySetLockState(int meta_state)
+{
+  android_lock_state = meta_state & (AMETA_CAPS_LOCK_ON | AMETA_NUM_LOCK_ON | AMETA_SCROLL_LOCK_ON);
+}
+
+IUP_SDK_API void iupdrvGetLockKeyState(char* key)
+{
+  key[0] = (android_lock_state & AMETA_CAPS_LOCK_ON) ? 'C' : ' ';
+  key[1] = (android_lock_state & AMETA_NUM_LOCK_ON) ? 'N' : ' ';
+  key[2] = (android_lock_state & AMETA_SCROLL_LOCK_ON) ? 'S' : ' ';
+  key[3] = 0;
+}
+
 int iupandroidKeyDecode(int keycode, int meta_state)
 {
   int code = 0;
@@ -148,6 +166,8 @@ int iupandroidKeyDecode(int keycode, int meta_state)
       case AKEYCODE_BREAK:        code = K_PAUSE;  break;
       case AKEYCODE_SYSRQ:        code = K_Print;  break;
       case AKEYCODE_MENU:         code = K_Menu;   break;
+      case AKEYCODE_META_LEFT:    code = K_LSUPER; break;
+      case AKEYCODE_META_RIGHT:   code = K_RSUPER; break;
       case AKEYCODE_NUM_LOCK:     code = K_NUM;    break;
       case AKEYCODE_NUMPAD_DIVIDE:   code = K_KP_DIV;     break;
       case AKEYCODE_NUMPAD_MULTIPLY: code = K_KP_MULT;    break;

@@ -38,6 +38,7 @@ IUP_DRV_API void iupwinBringWindowToForeground(HWND hwnd);
 
 /* key */
 IUP_DRV_API int iupwinKeyEvent(Ihandle* ih, int wincode, int extended, int press);
+IUP_DRV_API void iupwinKeySetScanCode(LPARAM lp);
 IUP_DRV_API void iupwinButtonKeySetStatus(WORD keys, char* status, int doubleclick);
 IUP_DRV_API int iupwinKeyDecode(int wincode, int extended);
 IUP_DRV_API int iupwinKeyIsExtended(int code);

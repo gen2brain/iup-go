@@ -30,6 +30,32 @@ IUP_SDK_API int iupKeyCallKeyCb(Ihandle* ih, int c);
  * \ingroup key */
 IUP_SDK_API int iupKeyCallKeyPressCb(Ihandle* ih, int code, int press);
 
+/** Sets the physical key of the key event being processed, as an XT set 1 scancode
+ * (extended keys as 0xE0nn), returned by the KEYSCANCODE global attribute. 0 means unknown.
+ * Drivers call it before calling the key callbacks.
+ * \ingroup key */
+IUP_SDK_API void iupKeySetScanCode(int scancode);
+
+/** Returns the scancode set by \ref iupKeySetScanCode.
+ * \ingroup key */
+IUP_SDK_API int iupKeyGetScanCode(void);
+
+/** Converts a Linux evdev key code (X11 and Wayland keycodes minus 8) to an XT set 1 scancode, 0 if unknown.
+ * \ingroup key */
+IUP_SDK_API int iupKeyScanCodeFromEvdev(int code);
+
+/** Converts a macOS virtual key code (kVK_*) to an XT set 1 scancode, 0 if unknown.
+ * \ingroup key */
+IUP_SDK_API int iupKeyScanCodeFromMac(int code);
+
+/** Converts a USB HID keyboard usage (page 7) to an XT set 1 scancode, 0 if unknown.
+ * \ingroup key */
+IUP_SDK_API int iupKeyScanCodeFromHid(int usage);
+
+/** Converts a Windows keyboard message scancode and extended flag to an XT set 1 scancode.
+ * \ingroup key */
+IUP_SDK_API int iupKeyScanCodeFromWin(int scancode, int extended);
+
 /** Calls the TEXTINPUT_CB callback with committed UTF-8 text.
  * Returns IUP_IGNORE when the control consumed the text.
  * \ingroup key */

@@ -197,6 +197,8 @@ const (
 	K_RCTRL  = 0xFFE4
 	K_LALT   = 0xFFE9
 	K_RALT   = 0xFFEA
+	K_LSUPER = 0xFFEB
+	K_RSUPER = 0xFFEC
 
 	K_NUM    = 0xFF7F
 	K_SCROLL = 0xFF14

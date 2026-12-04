@@ -262,6 +262,21 @@ Returns the state of the Control keys (left and right). Possible values: "ON" or
 Returns the state of the keyboard modifier keys: Shift, Ctrl, Alt and sYs(Win/Apple).
 In the format of 4 characters: "SCAY". When not pressed, the respective letter is replaced by a space " ".
 
+### KEYSCANCODE (read-only)
+
+Returns the physical key of the key event being processed, independent of the keyboard layout, as an XT set 1
+scancode (the scancodes of PC keyboards). Extended keys are 0xE000 plus their
+code, for example the right Ctrl key is 0xE01D and the left Windows key 0xE05B; Pause is 0xE046.
+Valid inside the K_ANY, K_\* and KEYPRESS_CB callbacks. It is "0" when the physical key is not known.
+In FLTK, it is available only in Windows and in X11. In Android, it is available only in IupCanvas.
+
+### LOCKKEYSTATE (read-only)
+
+Returns the state of the lock keys: Caps Lock, Num Lock and Scroll Lock.
+In the format of 3 characters: "CNS". When off, the respective letter is replaced by a space " ".
+In macOS and iOS, only Caps Lock is reported. In GNUstep, it is always "   ". In Qt and QML, it is always "   " in Wayland and macOS.
+In FLTK and iOS, it is the state at the last key event. In Android, it is the state at the last key event of an IupCanvas.
+
 ### KEYPRESS (write-only)
 
 Sends a key press message to the element with the focus. The value is a key code.

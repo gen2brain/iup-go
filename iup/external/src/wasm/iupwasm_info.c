@@ -173,6 +173,15 @@ EM_JS(int, iupwasmCursorY, (void), {
   return Math.round(m[1]);
 })
 
+IUP_SDK_API void iupdrvGetLockKeyState(char* key)
+{
+  int mods = iupwasmKeyMods();
+  key[0] = (mods & 16) ? 'C' : ' ';
+  key[1] = (mods & 32) ? 'N' : ' ';
+  key[2] = (mods & 64) ? 'S' : ' ';
+  key[3] = 0;
+}
+
 IUP_SDK_API void iupdrvGetKeyState(char* key)
 {
   if (key)

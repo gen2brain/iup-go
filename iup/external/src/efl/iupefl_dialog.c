@@ -297,7 +297,9 @@ static void eflDialogKeyDownCallback(void* data, const Efl_Event* event)
   /* with a focusable control the same core path runs from iupeflKeyDownEvent */
   if (code && !eflDialogHasFocusableChild(ih))
   {
-    int result = iupKeyCallKeyCb(ih, code);
+    int result;
+    iupKeySetScanCode(iupKeyScanCodeFromEvdev(efl_input_key_code_get(ev) - 8));
+    result = iupKeyCallKeyCb(ih, code);
     if (result == IUP_CLOSE)
     {
       IupExitLoop();

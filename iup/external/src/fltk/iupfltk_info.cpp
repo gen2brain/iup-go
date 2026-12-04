@@ -102,6 +102,15 @@ extern "C" IUP_SDK_API void iupdrvGetCursorPos(int* x, int* y)
   iupdrvAddScreenOffset(x, y, -1);
 }
 
+extern "C" IUP_SDK_API void iupdrvGetLockKeyState(char* key)
+{
+  int state = Fl::event_state();
+  key[0] = (state & FL_CAPS_LOCK) ? 'C' : ' ';
+  key[1] = (state & FL_NUM_LOCK) ? 'N' : ' ';
+  key[2] = (state & FL_SCROLL_LOCK) ? 'S' : ' ';
+  key[3] = 0;
+}
+
 extern "C" IUP_SDK_API void iupdrvGetKeyState(char* key)
 {
   int state = Fl::event_state();

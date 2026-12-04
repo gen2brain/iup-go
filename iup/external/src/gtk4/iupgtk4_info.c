@@ -215,6 +215,16 @@ IUP_SDK_API void iupdrvGetCursorPos(int* x, int* y)
   }
 }
 
+IUP_SDK_API void iupdrvGetLockKeyState(char* key)
+{
+  GdkSeat* seat = gdk_display_get_default_seat(gdk_display_get_default());
+  GdkDevice* device = seat ? gdk_seat_get_keyboard(seat) : NULL;
+  key[0] = (device && gdk_device_get_caps_lock_state(device)) ? 'C' : ' ';
+  key[1] = (device && gdk_device_get_num_lock_state(device)) ? 'N' : ' ';
+  key[2] = (device && gdk_device_get_scroll_lock_state(device)) ? 'S' : ' ';
+  key[3] = 0;
+}
+
 IUP_SDK_API void iupdrvGetKeyState(char* key)
 {
   GdkDisplay* display = gdk_display_get_default();

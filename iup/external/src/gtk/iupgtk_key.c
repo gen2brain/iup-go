@@ -197,6 +197,18 @@ static gboolean gtkKeyImFilter(GtkWidget* widget, GdkEventKey* evt, Ihandle* ih)
   return FALSE;
 }
 
+static int gtkKeyScanCode(GdkEventKey* evt)
+{
+#if defined(_WIN32) && GTK_CHECK_VERSION(3, 22, 0)
+  int sc = gdk_event_get_scancode((GdkEvent*)evt);
+  return iupKeyScanCodeFromWin(sc & 0xFF, (sc & 0x100) != 0);
+#elif defined(__APPLE__)
+  return iupKeyScanCodeFromMac(evt->hardware_keycode);
+#else
+  return iupKeyScanCodeFromEvdev((int)evt->hardware_keycode - 8);
+#endif
+}
+
 IUP_DRV_API gboolean iupgtkKeyPressEvent(GtkWidget* widget, GdkEventKey* evt, Ihandle* ih)
 {
   int result;
@@ -222,6 +234,7 @@ IUP_DRV_API gboolean iupgtkKeyPressEvent(GtkWidget* widget, GdkEventKey* evt, Ih
       return FALSE;
   }
 
+  iupKeySetScanCode(gtkKeyScanCode(evt));
   result = iupKeyCallKeyCb(ih, code);
   if (result == IUP_CLOSE)
   {
@@ -280,6 +293,7 @@ IUP_DRV_API gboolean iupgtkKeyReleaseEvent(GtkWidget* widget, GdkEventKey* evt, 
   if (code == 0)
     return FALSE;
 
+  iupKeySetScanCode(gtkKeyScanCode(evt));
   result = iupKeyCallKeyPressCb(ih, code, 0);
   if (result == IUP_CLOSE)
   {

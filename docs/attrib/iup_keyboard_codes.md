@@ -166,11 +166,18 @@ To obtain a key code for a generic combination, start with the base key from the
 |   Right Ctrl | K_RCTRL         |
 |     Left Alt | K_LALT          |
 |    Right Alt | K_RALT          |
+|   Left Super | K_LSUPER        |
+|  Right Super | K_RSUPER        |
 |  Scroll Lock | K_SCROLL        |
 |     Num Lock | K_NUM           |
 |    Caps Lock | K_CAPS          |
 
 K_CLEAR is reported in Win32, WinUI and macOS. K_HELP is reported in macOS, iOS, Qt, QML and FLTK.
+K_LSUPER and K_RSUPER are the Windows keys, and the Command keys in macOS. They are not reported in Haiku.
+
+The physical key of the event, independent of the keyboard layout, is returned by the global attribute
+[KEYSCANCODE](iup_globals.md#keyscancode-read-only), and the state of the lock keys by
+[LOCKKEYSTATE](iup_globals.md#lockkeystate-read-only).
 
 The numeric keypad has its own codes, so its keys can be distinguished from the main keyboard.
 When Num Lock is off the navigation codes are reported, when it is on the digit codes are reported.

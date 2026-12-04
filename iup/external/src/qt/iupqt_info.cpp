@@ -54,6 +54,7 @@ extern "C" {
 }
 #elif defined(IUP_QT_HAS_X11_APP)
 #include <X11/Xlib.h>
+#include <X11/XKBlib.h>
 #endif
 
 /****************************************************************************
@@ -201,6 +202,41 @@ extern "C" IUP_SDK_API void iupdrvGetCursorPos(int* x, int* y)
   if (y) *y = pos.y();
 
   iupdrvAddScreenOffset(x, y, -1);
+}
+
+extern "C" IUP_SDK_API void iupdrvGetLockKeyState(char* key)
+{
+  key[0] = key[1] = key[2] = ' ';
+  key[3] = 0;
+
+#if defined(Q_OS_WIN)
+  if (GetKeyState(VK_CAPITAL) & 1) key[0] = 'C';
+  if (GetKeyState(VK_NUMLOCK) & 1) key[1] = 'N';
+  if (GetKeyState(VK_SCROLL) & 1) key[2] = 'S';
+#elif defined(IUP_QT_HAS_X11_APP)
+  if (QGuiApplication::platformName() != QLatin1String("xcb"))
+    return;
+
+  auto* x11_app = qGuiApp->nativeInterface<QNativeInterface::QX11Application>();
+  Display* xdisplay = x11_app ? x11_app->display() : nullptr;
+  if (!xdisplay)
+    return;
+
+#ifdef IUPX11_USE_DLOPEN
+  if (iupX11Open())
+    iupX11GetLockKeyState(xdisplay, key);
+#else
+  static const char* names[3] = {"Caps Lock", "Num Lock", "Scroll Lock"};
+  static const char letters[3] = {'C', 'N', 'S'};
+  for (int i = 0; i < 3; i++)
+  {
+    Atom atom = XInternAtom(xdisplay, names[i], True);
+    Bool on = False;
+    if (atom && XkbGetNamedIndicator(xdisplay, atom, nullptr, &on, nullptr, nullptr) && on)
+      key[i] = letters[i];
+  }
+#endif
+#endif
 }
 
 extern "C" IUP_SDK_API void iupdrvGetKeyState(char* key)

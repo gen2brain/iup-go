@@ -224,6 +224,7 @@ static int (*iupx11_XMapWindow)(Display*, Window) = NULL;
 static int (*iupx11_XUnmapWindow)(Display*, Window) = NULL;
 static int (*iupx11_XDestroyWindow)(Display*, Window) = NULL;
 static Window (*iupx11_XGetSelectionOwner)(Display*, Atom) = NULL;
+static Bool (*iupx11_XkbGetNamedIndicator)(Display*, Atom, int*, Bool*, void*, Bool*) = NULL;
 
 #define XCreateGC iupx11_XCreateGC
 #define XFreeGC iupx11_XFreeGC
@@ -304,6 +305,7 @@ static int iupX11Open(void)
   iupx11_XUnmapWindow = (int (*)(Display*, Window))dlsym(iupx11_handle, "XUnmapWindow");
   iupx11_XDestroyWindow = (int (*)(Display*, Window))dlsym(iupx11_handle, "XDestroyWindow");
   iupx11_XGetSelectionOwner = (Window (*)(Display*, Atom))dlsym(iupx11_handle, "XGetSelectionOwner");
+  iupx11_XkbGetNamedIndicator = (Bool (*)(Display*, Atom, int*, Bool*, void*, Bool*))dlsym(iupx11_handle, "XkbGetNamedIndicator");
 
   if (!iupx11_XDefaultScreen || !iupx11_XServerVendor || !iupx11_XVendorRelease)
   {
@@ -313,6 +315,22 @@ static int iupX11Open(void)
   }
 
   return 1;
+}
+
+static void iupX11GetLockKeyState(Display* dpy, char* key)
+{
+  static const char* names[3] = {"Caps Lock", "Num Lock", "Scroll Lock"};
+  static const char letters[3] = {'C', 'N', 'S'};
+  int i;
+  for (i = 0; i < 3; i++)
+  {
+    Atom atom = (dpy && iupx11_XInternAtom) ? iupx11_XInternAtom(dpy, names[i], 1) : 0;
+    Bool on = 0;
+    key[i] = ' ';
+    if (atom && iupx11_XkbGetNamedIndicator && iupx11_XkbGetNamedIndicator(dpy, atom, NULL, &on, NULL, NULL) && on)
+      key[i] = letters[i];
+  }
+  key[3] = 0;
 }
 
 static void iupX11Close(void)

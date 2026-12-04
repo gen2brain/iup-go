@@ -43,6 +43,8 @@ static void winKeyInitXKey(Iwin2iupkey* map)
   map[VK_PAUSE].iupcode =     K_PAUSE;
   map[VK_SNAPSHOT].iupcode =  K_Print;
   map[VK_APPS].iupcode =      K_Menu;
+  map[VK_LWIN].iupcode =      K_LSUPER;
+  map[VK_RWIN].iupcode =      K_RSUPER;
 
   map[VK_CAPITAL].iupcode =   K_CAPS;
   map[VK_NUMLOCK].iupcode =   K_NUM;
@@ -373,6 +375,11 @@ IUP_DRV_API int iupwinKeyDecode(int wincode, int extended)
     iupcode=wincode;
 
   return winKeyMap2Iup(iupcode);
+}
+
+IUP_DRV_API void iupwinKeySetScanCode(LPARAM lp)
+{
+  iupKeySetScanCode(iupKeyScanCodeFromWin((int)((lp >> 16) & 0xFF), (lp & 0x01000000) != 0));
 }
 
 IUP_DRV_API int iupwinKeyEvent(Ihandle* ih, int wincode, int extended, int press)

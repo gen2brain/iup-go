@@ -267,6 +267,12 @@ static int cocoaKeyDecode(NSEvent* ns_event, int mac_key_code)
   }
 
   /* the keycode is an X11 one here, so every kVK_ comparison below would match the wrong key */
+  switch (iupKeyScanCodeFromEvdev((int)[ns_event keyCode] - 8))
+  {
+    case 0xE05B: return K_LSUPER;
+    case 0xE05C: return K_RSUPER;
+    default: break;
+  }
   iup_base_key = cocoaKeyDecodeCharacter(ns_event);
 #else
   const size_t array_length = sizeof(s_macKeyMap) / sizeof(s_macKeyMap[0]);
@@ -284,8 +290,12 @@ static int cocoaKeyDecode(NSEvent* ns_event, int mac_key_code)
     return K_LALT;
   if (mac_key_code == kVK_RightOption)
     return K_RALT;
-  if (mac_key_code == kVK_Command || mac_key_code == kVK_RightCommand)
-    return 0;
+  if (mac_key_code == kVK_Command)
+    return K_LSUPER;
+  if (mac_key_code == kVK_RightCommand)
+    return K_RSUPER;
+  if (mac_key_code == kVK_ContextualMenu)
+    return K_Menu;
   if (mac_key_code == kVK_CapsLock)
     return K_CAPS;
 
@@ -519,6 +529,11 @@ IUP_DRV_API int iupcocoaKeyDecodeEvent(NSEvent* ns_event, int mac_key_code)
 
 IUP_DRV_API bool iupcocoaKeyEvent(Ihandle* ih, NSEvent* ns_event, int mac_key_code, bool is_pressed)
 {
+#ifdef GNUSTEP
+  iupKeySetScanCode(iupKeyScanCodeFromEvdev((int)[ns_event keyCode] - 8));
+#else
+  iupKeySetScanCode(iupKeyScanCodeFromMac(mac_key_code));
+#endif
   return is_pressed ? iupCocoaKeyDownEvent(ih, ns_event, mac_key_code)
                     : iupCocoaKeyUpEvent(ih, ns_event, mac_key_code);
 }

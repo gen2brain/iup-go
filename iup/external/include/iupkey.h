@@ -174,6 +174,8 @@
 #define K_RCTRL    0xFFE4
 #define K_LALT     0xFFE9
 #define K_RALT     0xFFEA
+#define K_LSUPER   0xFFEB
+#define K_RSUPER   0xFFEC
 
 #define K_NUM      0xFF7F
 #define K_SCROLL   0xFF14

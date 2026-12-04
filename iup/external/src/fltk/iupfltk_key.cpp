@@ -6,6 +6,7 @@
 
 #include <FL/Fl.H>
 #include <FL/Enumerations.H>
+#include <FL/platform.H>
 
 extern "C" {
 #include "iup.h"
@@ -82,8 +83,8 @@ static Ifltk2iupkey special_remap[] = {
   { FL_Control_R,   K_RCTRL  },
   { FL_Alt_L,       K_LALT   },
   { FL_Alt_R,       K_RALT   },
-  { FL_Meta_L,      K_LALT   },
-  { FL_Meta_R,      K_RALT   },
+  { FL_Meta_L,      K_LSUPER },
+  { FL_Meta_R,      K_RSUPER },
 
   { FL_KP + '0',    K_KP_0      },
   { FL_KP + '1',    K_KP_1      },
@@ -234,6 +235,20 @@ static int fltkKeyTextInput(Ihandle* ih)
   return iupKeyCallTextInputCb(ih, text) == IUP_IGNORE;
 }
 
+static int fltkKeyScanCode(void)
+{
+#if defined(_WIN32)
+  int sc = HIWORD(fl_msg.lParam);
+  return iupKeyScanCodeFromWin(sc & 0xFF, (sc & KF_EXTENDED) != 0);
+#elif defined(FLTK_USE_X11)
+  if (fl_x11_display() && fl_xevent && (fl_xevent->type == KeyPress || fl_xevent->type == KeyRelease))
+    return iupKeyScanCodeFromEvdev((int)fl_xevent->xkey.keycode - 8);
+  return 0;
+#else
+  return 0;
+#endif
+}
+
 IUP_DRV_API int iupfltkKeyPressEvent(Fl_Widget* widget, Ihandle* ih)
 {
   int result;
@@ -260,6 +275,7 @@ IUP_DRV_API int iupfltkKeyPressEvent(Fl_Widget* widget, Ihandle* ih)
       return 0;
   }
 
+  iupKeySetScanCode(fltkKeyScanCode());
   result = iupKeyCallKeyCb(ih, code);
   if (result == IUP_CLOSE)
   {
@@ -314,6 +330,7 @@ IUP_DRV_API int iupfltkKeyReleaseEvent(Fl_Widget* widget, Ihandle* ih)
   if (code == 0)
     return 0;
 
+  iupKeySetScanCode(fltkKeyScanCode());
   result = iupKeyCallKeyPressCb(ih, code, 0);
   if (result == IUP_CLOSE)
   {

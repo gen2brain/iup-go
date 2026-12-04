@@ -9,6 +9,7 @@
 
 #include "iup_export.h"
 #include "iup_drvinfo.h"
+#include "iup_object.h"
 
 #include "iupefl_drv.h"
 
@@ -157,6 +158,19 @@ IUP_SDK_API void iupdrvGetCursorPos(int* x, int* y)
   }
 
   iupdrvAddScreenOffset(x, y, -1);
+}
+
+IUP_SDK_API void iupdrvGetLockKeyState(char* key)
+{
+  Ihandle* focus = IupGetFocus();
+  Ihandle* dlg = focus ? IupGetDialog(focus) : NULL;
+  Eo* win = (dlg && dlg->handle) ? iupeflGetWidget(dlg) : iupeflGetMainWindow();
+  Evas* evas = win ? evas_object_evas_get(win) : NULL;
+  const Evas_Lock* locks = evas ? evas_key_lock_get(evas) : NULL;
+  key[0] = (locks && evas_key_lock_is_set(locks, "Caps_Lock")) ? 'C' : ' ';
+  key[1] = (locks && evas_key_lock_is_set(locks, "Num_Lock")) ? 'N' : ' ';
+  key[2] = (locks && evas_key_lock_is_set(locks, "Scroll_Lock")) ? 'S' : ' ';
+  key[3] = 0;
 }
 
 IUP_SDK_API void iupdrvGetKeyState(char* key)

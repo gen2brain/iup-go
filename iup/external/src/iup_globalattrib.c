@@ -25,6 +25,7 @@
 #include "iup_attrib.h"
 #include "iup_dlglist.h"
 #include "iup_object.h"
+#include "iup_key.h"
 
 
 static Itable* iglobal_table = NULL;
@@ -517,6 +518,14 @@ IUP_API char* IupGetGlobal(const char* name)
     iupdrvGetKeyState(str);
     return str;
   }
+  if (iupStrEqual(name, "LOCKKEYSTATE"))
+  {
+    char* str = iupStrGetMemory(4);
+    iupdrvGetLockKeyState(str);
+    return str;
+  }
+  if (iupStrEqual(name, "KEYSCANCODE"))
+    return iupStrReturnInt(iupKeyGetScanCode());
   if (iupStrEqual(name, "FONTLIST") || iupStrEqual(name, "MONOSPACEFONTLIST"))
   {
     int filter = iupStrEqual(name, "MONOSPACEFONTLIST") ? IUP_FONTFAMILY_MONOSPACE : 0;

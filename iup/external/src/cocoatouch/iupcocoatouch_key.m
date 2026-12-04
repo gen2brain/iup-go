@@ -146,7 +146,20 @@ static const IupCocoaTouchKey s_keyMap[] = {
 	{ UIKeyboardHIDUsageKeyboardLeftAlt,      K_LALT },
 	{ UIKeyboardHIDUsageKeyboardRightAlt,     K_RALT },
 	{ UIKeyboardHIDUsageKeyboardCapsLock,     K_CAPS },
+	{ UIKeyboardHIDUsageKeyboardLeftGUI,      K_LSUPER },
+	{ UIKeyboardHIDUsageKeyboardRightGUI,     K_RSUPER },
+	{ UIKeyboardHIDUsageKeyboardApplication,  K_Menu },
 };
+
+static int cocoatouch_caps_lock = 0;
+
+IUP_SDK_API void iupdrvGetLockKeyState(char* key)
+{
+	key[0] = cocoatouch_caps_lock ? 'C' : ' ';
+	key[1] = ' ';
+	key[2] = ' ';
+	key[3] = 0;
+}
 
 
 
@@ -209,13 +222,17 @@ static int cocoaTouchKeyDecode(UIKey* key)
 	UIKeyboardHIDUsage hid = [key keyCode];
 	UIKeyModifierFlags flags = [key modifierFlags];
 
+	iupKeySetScanCode(iupKeyScanCodeFromHid((int)hid));
+	cocoatouch_caps_lock = (flags & UIKeyModifierAlphaShift) != 0;
+
 	int base = cocoaTouchKeyLookup(hid);
 	if (base == 0)
 	{
 		return 0;
 	}
 
-	if ((base >= K_LSHIFT && base <= K_RCTRL) || base == K_LALT || base == K_RALT || base == K_CAPS)
+	if ((base >= K_LSHIFT && base <= K_RCTRL) || base == K_LALT || base == K_RALT || base == K_CAPS ||
+	    base == K_LSUPER || base == K_RSUPER)
 	{
 		return base;
 	}

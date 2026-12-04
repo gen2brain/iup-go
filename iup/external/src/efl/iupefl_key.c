@@ -70,6 +70,19 @@ IUP_DRV_API int iupeflKeyDecodeFromName(const char* keyname, const char* keysym,
   if (strcmp(keyname, "F12") == 0) return K_F12;
   if (strcmp(keyname, "Print") == 0) return K_Print;
   if (strcmp(keyname, "Pause") == 0) return K_PAUSE;
+  if (strcmp(keyname, "Menu") == 0) return K_Menu;
+  if (strcmp(keyname, "Shift_L") == 0) return K_LSHIFT;
+  if (strcmp(keyname, "Shift_R") == 0) return K_RSHIFT;
+  if (strcmp(keyname, "Control_L") == 0) return K_LCTRL;
+  if (strcmp(keyname, "Control_R") == 0) return K_RCTRL;
+  if (strcmp(keyname, "Alt_L") == 0) return K_LALT;
+  if (strcmp(keyname, "Alt_R") == 0) return K_RALT;
+  if (strcmp(keyname, "ISO_Level3_Shift") == 0) return K_RALT;
+  if (strcmp(keyname, "Super_L") == 0) return K_LSUPER;
+  if (strcmp(keyname, "Super_R") == 0) return K_RSUPER;
+  if (strcmp(keyname, "Caps_Lock") == 0) return K_CAPS;
+  if (strcmp(keyname, "Num_Lock") == 0) return K_NUM;
+  if (strcmp(keyname, "Scroll_Lock") == 0) return K_SCROLL;
 
   if (strcmp(keyname, "KP_0") == 0) return K_KP_0;
   if (strcmp(keyname, "KP_1") == 0) return K_KP_1;
@@ -447,6 +460,7 @@ IUP_DRV_API void iupeflKeyDownEvent(void* data, const Efl_Event* ev)
 
   has_shift = efl_input_modifier_enabled_get(key_event, EFL_INPUT_MODIFIER_SHIFT, NULL);
 
+  iupKeySetScanCode(iupKeyScanCodeFromEvdev(efl_input_key_code_get(key_event) - 8));
   result = iupKeyCallKeyCb(ih, code);
   if (result == IUP_CLOSE)
   {
@@ -531,6 +545,7 @@ IUP_DRV_API void iupeflKeyUpEvent(void* data, const Efl_Event* ev)
     if (code != 0)
     {
       code = eflKeyApplyModifiers(code, key_event);
+      iupKeySetScanCode(iupKeyScanCodeFromEvdev(efl_input_key_code_get(key_event) - 8));
       iupKeyCallKeyPressCb(ih, code, 0);
     }
   }

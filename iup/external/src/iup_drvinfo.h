@@ -78,6 +78,12 @@ IUP_SDK_API char* iupdrvGetUserName(void);
  * \ingroup drvinfo */
 IUP_SDK_API void iupdrvGetKeyState(char* key);
 
+/** Returns the state of the lock keys: Caps Lock, Num Lock and Scroll Lock.
+ * In the format of 3 characters: "CNS". When off, the respective letter is replaced by a space " ".
+ * The buffer must be at least 4 characters long.
+ * \ingroup drvinfo */
+IUP_SDK_API void iupdrvGetLockKeyState(char* key);
+
 /** Returns the current position of the mouse cursor.
  * \ingroup drvinfo */
 IUP_SDK_API void iupdrvGetCursorPos(int* x, int* y);

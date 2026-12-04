@@ -48,6 +48,8 @@ static void winuiKeyInit()
   winuiKeyMap[VK_PAUSE] = K_PAUSE;
   winuiKeyMap[VK_SNAPSHOT] = K_Print;
   winuiKeyMap[VK_APPS] = K_Menu;
+  winuiKeyMap[VK_LWIN] = K_LSUPER;
+  winuiKeyMap[VK_RWIN] = K_RSUPER;
 
   winuiKeyMap[VK_CAPITAL] = K_CAPS;
   winuiKeyMap[VK_NUMLOCK] = K_NUM;

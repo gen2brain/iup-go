@@ -201,6 +201,14 @@ extern "C" IUP_SDK_API void iupdrvGetCursorPos(int* x, int* y)
   iupdrvAddScreenOffset(x, y, -1);
 }
 
+extern "C" IUP_SDK_API void iupdrvGetLockKeyState(char* key)
+{
+  key[0] = (GetKeyState(VK_CAPITAL) & 1) ? 'C' : ' ';
+  key[1] = (GetKeyState(VK_NUMLOCK) & 1) ? 'N' : ' ';
+  key[2] = (GetKeyState(VK_SCROLL) & 1) ? 'S' : ' ';
+  key[3] = 0;
+}
+
 extern "C" IUP_SDK_API void iupdrvGetKeyState(char* key)
 {
   if (GetAsyncKeyState(VK_SHIFT) & 0x8000)
