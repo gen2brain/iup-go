@@ -156,6 +156,7 @@ IUP_DRV_API IupCocoaFont* iupcocoaFindFont(const char* iup_font_name);
 IUP_DRV_API int iupcocoaTextFieldCellInset(void);
 
 IUP_DRV_API void iupcocoaTextFieldSaveRange(NSNotification* notification);
+IUP_DRV_API id iupcocoaTextFieldEditor(NSWindow* window, id client);
 IUP_DRV_API void iupcocoaTextFieldReplace(Ihandle* ih, NSTextField* text_field, NSRange range, NSString* ns_string);
 IUP_DRV_API char* iupcocoaTextFieldGetCaret(NSTextField* text_field, int base);
 IUP_DRV_API int iupcocoaTextFieldCaretChar(NSTextField* text_field);

@@ -345,6 +345,55 @@ static void cocoaTextFieldSelectionChanged(NSTextField* field)
 @interface IupCocoaTextField : NSTextField
 @end
 
+@interface IupCocoaFieldEditor : NSTextView
+@end
+
+@implementation IupCocoaFieldEditor
+
+- (Ihandle*)iupHandle
+{
+  id client = [self delegate];
+  Ihandle* ih = client ? (Ihandle*)objc_getAssociatedObject(client, IHANDLE_ASSOCIATED_OBJ_KEY) : NULL;
+  return iupObjectCheck(ih) ? ih : NULL;
+}
+
+- (void)keyDown:(NSEvent*)event
+{
+  Ihandle* ih = [self iupHandle];
+  if (ih && iupcocoaKeyEvent(ih, event, [event keyCode], true))
+    return;
+  [super keyDown:event];
+}
+
+- (void)keyUp:(NSEvent*)event
+{
+  Ihandle* ih = [self iupHandle];
+  if (ih && iupcocoaKeyEvent(ih, event, [event keyCode], false))
+    return;
+  [super keyUp:event];
+}
+
+@end
+
+static const void* IUPCOCOA_FIELD_EDITOR_KEY = &IUPCOCOA_FIELD_EDITOR_KEY;
+
+IUP_DRV_API id iupcocoaTextFieldEditor(NSWindow* window, id client)
+{
+  IupCocoaFieldEditor* editor;
+
+  if (![client isKindOfClass:[IupCocoaTextField class]])
+    return nil;
+
+  editor = objc_getAssociatedObject(window, IUPCOCOA_FIELD_EDITOR_KEY);
+  if (!editor)
+  {
+    editor = [[[IupCocoaFieldEditor alloc] initWithFrame:NSZeroRect] autorelease];
+    [editor setFieldEditor:YES];
+    objc_setAssociatedObject(window, IUPCOCOA_FIELD_EDITOR_KEY, editor, OBJC_ASSOCIATION_RETAIN);
+  }
+  return editor;
+}
+
 @implementation IupCocoaTextField
 
 IUPCOCOA_TEXTFIELD_MOUSE_METHODS
@@ -576,6 +625,22 @@ IUPCOCOA_TEXTFIELD_MOUSE_METHODS
 - (void)scrollToEnd
 {
   [self scrollRangeToVisible:NSMakeRange([[self string] length], 0)];
+}
+
+- (void)keyDown:(NSEvent*)event
+{
+  Ihandle* ih = (Ihandle*)objc_getAssociatedObject(self, IHANDLE_ASSOCIATED_OBJ_KEY);
+  if (iupObjectCheck(ih) && iupcocoaKeyEvent(ih, event, [event keyCode], true))
+    return;
+  [super keyDown:event];
+}
+
+- (void)keyUp:(NSEvent*)event
+{
+  Ihandle* ih = (Ihandle*)objc_getAssociatedObject(self, IHANDLE_ASSOCIATED_OBJ_KEY);
+  if (iupObjectCheck(ih) && iupcocoaKeyEvent(ih, event, [event keyCode], false))
+    return;
+  [super keyUp:event];
 }
 
 - (void)mouseDown:(NSEvent*)event
@@ -5181,6 +5246,15 @@ static int cocoaTextConvertXYToPos(Ihandle* ih, int x, int y)
   return pos;
 }
 
+static void cocoaTextSetSingleLine(NSTextField* text_field)
+{
+  NSCell* cell = [text_field cell];
+  [cell setUsesSingleLineMode:YES];
+  [cell setWraps:NO];
+  [cell setScrollable:YES];
+  [cell setLineBreakMode:NSLineBreakByClipping];
+}
+
 static int cocoaTextMapMethod(Ihandle* ih)
 {
   NSView* root_view = nil;
@@ -5287,6 +5361,7 @@ static int cocoaTextMapMethod(Ihandle* ih)
     [stepper_view setFrame:NSMakeRect(100 - stepper_width, (container_height - stepper_height) / 2, stepper_width, stepper_height)];
     [stepper_view setAutoresizingMask:NSViewMinXMargin | NSViewMinYMargin | NSViewMaxYMargin];
 
+    cocoaTextSetSingleLine(text_field);
     [container_view addSubview:text_field];
     [container_view addSubview:stepper_view];
 
@@ -5336,6 +5411,8 @@ static int cocoaTextMapMethod(Ihandle* ih)
     {
       text_field = [[IupCocoaTextField alloc] initWithFrame:NSZeroRect];
     }
+
+    cocoaTextSetSingleLine(text_field);
 
     IupCocoaTextFieldDelegate* text_field_delegate = [[IupCocoaTextFieldDelegate alloc] init];
     [text_field setDelegate:text_field_delegate];

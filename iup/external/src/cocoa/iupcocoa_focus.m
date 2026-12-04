@@ -72,6 +72,14 @@ static void cocoaSetFocus(Ihandle* ih)
     }
   }
 
+  if (target_window && view_to_focus && ![target_window isVisible])
+  {
+    Ihandle* dialog = IupGetDialog(ih);
+    if (dialog && dialog != ih)
+      iupAttribSet(dialog, "_IUPCOCOA_LASTFOCUS", (char*)ih);
+    return;
+  }
+
   if (target_window && view_to_focus)
   {
     BOOL is_key = [target_window isKeyWindow];

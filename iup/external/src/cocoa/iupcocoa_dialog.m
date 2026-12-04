@@ -576,6 +576,11 @@ static void cocoaDialogChildDestroyNotification(NSNotification* notification)
 
 @implementation IupCocoaWindowDelegate
 
+- (id) windowWillReturnFieldEditor:(NSWindow*)the_window toObject:(id)client
+{
+  return iupcocoaTextFieldEditor(the_window, client);
+}
+
 - (BOOL) windowShouldClose:(id)the_sender
 {
   Ihandle* ih = (Ihandle*)objc_getAssociatedObject(the_sender, IHANDLE_ASSOCIATED_OBJ_KEY);

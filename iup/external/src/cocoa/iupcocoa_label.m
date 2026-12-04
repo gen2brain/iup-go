@@ -909,6 +909,8 @@ static int cocoaLabelSetFontAttrib(Ihandle* ih, const char* value)
   {
     NSAttributedString* current_attr_string = [the_label attributedStringValue];
 
+    [the_label setFont:font.nativeFont];
+
     if (current_attr_string && [current_attr_string length] > 0)
     {
       NSMutableAttributedString* new_attr_string = [current_attr_string mutableCopy];
@@ -930,10 +932,6 @@ static int cocoaLabelSetFontAttrib(Ihandle* ih, const char* value)
 
       [the_label setAttributedStringValue:new_attr_string];
       [new_attr_string release];
-    }
-    else
-    {
-      [the_label setFont:font.nativeFont];
     }
   }
 
