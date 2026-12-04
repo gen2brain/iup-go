@@ -10,6 +10,8 @@
 #include <QPointer>
 #include <QQuickWindow>
 #include <QGuiApplication>
+#include <QStyleHints>
+#include <QDateTime>
 #include <QClipboard>
 #include <QKeyEvent>
 #include <QFont>
@@ -812,7 +814,7 @@ static void qmlTableCurrentChanged(Ihandle* ih, const QModelIndex& current)
     cb(ih, lin, col);
 }
 
-static int qmlTableCallClick(Ihandle* ih, int lin, int col, int qt_buttons, int modifiers)
+static int qmlTableCallClick(Ihandle* ih, int lin, int col, int qt_buttons, int modifiers, int doubleclick)
 {
   auto cb = reinterpret_cast<IFniis>(IupGetCallback(ih, "CLICK_CB"));
   if (!cb)
@@ -831,7 +833,7 @@ static int qmlTableCallClick(Ihandle* ih, int lin, int col, int qt_buttons, int 
     button = IUP_BUTTON5;
 
   char status[IUPKEY_STATUS_SIZE] = IUPKEY_STATUS_INIT;
-  iupqmlButtonKeySetStatus(Qt::KeyboardModifiers(modifiers), Qt::MouseButtons(qt_buttons), button, status, 0);
+  iupqmlButtonKeySetStatus(Qt::KeyboardModifiers(modifiers), Qt::MouseButtons(qt_buttons), button, status, doubleclick);
   int ret = cb(ih, lin, col, status);
   if (ret == IUP_CLOSE)
     IupExitLoop();
@@ -1015,7 +1017,22 @@ static void qmlTablePressed(Ihandle* ih, int row, int column, int qt_buttons, in
   if (!data)
     return;
 
-  int ret = qmlTableCallClick(ih, row + 1, column + 1, qt_buttons, modifiers);
+  int doubleclick = 0;
+  if (qt_buttons & Qt::LeftButton)
+  {
+    qint64 now = QDateTime::currentMSecsSinceEpoch();
+    qint64 last = static_cast<qint64>(iupAttribGetDouble(ih, "_IUPQML_TABLE_PRESSTIME"));
+    int cell = row * 65536 + column;
+    if (cell == iupAttribGetInt(ih, "_IUPQML_TABLE_PRESSCELL") && now - last < QGuiApplication::styleHints()->mouseDoubleClickInterval())
+    {
+      doubleclick = 1;
+      now = 0;
+    }
+    iupAttribSetDouble(ih, "_IUPQML_TABLE_PRESSTIME", static_cast<double>(now));
+    iupAttribSetInt(ih, "_IUPQML_TABLE_PRESSCELL", cell);
+  }
+
+  int ret = qmlTableCallClick(ih, row + 1, column + 1, qt_buttons, modifiers, doubleclick);
   if (!iupObjectCheck(ih))
     return;
   data->click_ignored = ret == IUP_IGNORE;
@@ -1286,7 +1303,7 @@ static const char* qmlTableQml =
   "  property font font\n"
   "  signal iupClicked(int row, int column, int button, int modifiers)\n"
   "  signal iupPressed(int row, int column, int buttons, int modifiers)\n"
-  "  signal iupDoubleClicked(int row, int column)\n"
+  "  signal iupDoubleClicked(int row, int column, int modifiers)\n"
   "  signal iupCellsDrag(point pos)\n"
   "  signal iupEditStarted(var editor)\n"
   "  signal iupEditChanged(var editor)\n"
@@ -1430,7 +1447,7 @@ static const char* qmlTableQml =
   "      TapHandler {\n"
   "        acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton | Qt.XButton1 | Qt.XButton2\n"
   "        onTapped: function(eventPoint, button) { root.iupClicked(cell.row, cell.column, button, point.modifiers) }\n"
-  "        onDoubleTapped: function(eventPoint, button) { if (button === Qt.LeftButton) root.iupDoubleClicked(cell.row, cell.column) }\n"
+  "        onDoubleTapped: function(eventPoint, button) { if (button === Qt.LeftButton) root.iupDoubleClicked(cell.row, cell.column, point.modifiers) }\n"
   "        onPressedChanged: if (pressed) root.iupPressed(cell.row, cell.column, point.pressedButtons, point.modifiers)\n"
   "      }\n"
   "      DragHandler {\n"
@@ -1528,10 +1545,14 @@ static int qmlTableMapMethod(Ihandle* ih)
   iupqmlConnect(root, "iupClicked(int,int,int,int)", [ih](void** args) {
     qmlTableClicked(ih, *static_cast<int*>(args[1]), *static_cast<int*>(args[2]), *static_cast<int*>(args[3]), *static_cast<int*>(args[4]));
   });
-  iupqmlConnect(root, "iupDoubleClicked(int,int)", [ih](void** args) {
+  iupqmlConnect(root, "iupDoubleClicked(int,int,int)", [ih](void** args) {
     IupQmlTableData* d = qmlTableGetData(ih);
-    if (d && !d->click_ignored)
-      qmlTableEditRequest(ih, *static_cast<int*>(args[1]), *static_cast<int*>(args[2]), QString());
+    if (!d)
+      return;
+    int row = *static_cast<int*>(args[1]);
+    int column = *static_cast<int*>(args[2]);
+    if (!d->click_ignored)
+      qmlTableEditRequest(ih, row, column, QString());
   });
   iupqmlConnect(root, "iupCellsDrag(QPointF)", [ih](void** args) {
     qmlTableCellsDrag(ih, *static_cast<QPointF*>(args[1]));

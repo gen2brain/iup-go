@@ -1517,11 +1517,25 @@ static void motTableInputCallback(Widget w, XtPointer client_data, XtPointer cal
     else if (lin > 0 && col > 0)
     {
       IFniis cb = (IFniis)IupGetCallback(ih, "CLICK_CB");
+      int doubleclick = 0;
+
+      if (button_event->button == Button1)
+      {
+        static Time last_click_time = 0;
+        static int last_click_lin = 0, last_click_col = 0;
+        unsigned long elapsed = button_event->time - last_click_time;
+
+        doubleclick = last_click_time && (int)elapsed <= XtGetMultiClickTime(iupmot_display) && lin == last_click_lin && col == last_click_col;
+        last_click_time = doubleclick ? 0 : button_event->time;
+        last_click_lin = lin;
+        last_click_col = col;
+      }
+
       if (cb)
       {
         char status[IUPKEY_STATUS_SIZE] = IUPKEY_STATUS_INIT;
         int ret;
-        iupmotButtonKeySetStatus(button_event->state, button_event->button, status, 0);
+        iupmotButtonKeySetStatus(button_event->state, button_event->button, status, doubleclick);
         ret = cb(ih, lin, col, status);
         if (!iupObjectCheck(ih))
           return;
@@ -1590,27 +1604,17 @@ static void motTableInputCallback(Widget w, XtPointer client_data, XtPointer cal
 
       motTableRedraw(ih);
 
-      if (button_event->type == ButtonPress && button_event->button == Button1)
+      if (doubleclick)
       {
-        static Time last_click_time = 0;
-        static int last_click_lin = 0, last_click_col = 0;
+        char name[50];
+        char* editable;
+        snprintf(name, sizeof(name), "EDITABLE%d", col);
+        editable = iupAttribGetStr(ih, name);
+        if (!editable)
+          editable = iupAttribGetStr(ih, "EDITABLE");
 
-        if ((button_event->time - last_click_time) < 300 && lin == last_click_lin && col == last_click_col)
-        {
-          char name[50];
-          char* editable;
-          snprintf(name, sizeof(name), "EDITABLE%d", col);
-          editable = iupAttribGetStr(ih, name);
-          if (!editable)
-            editable = iupAttribGetStr(ih, "EDITABLE");
-
-          if (iupStrBoolean(editable))
-            motTableStartCellEdit(ih, lin, col);
-        }
-
-        last_click_time = button_event->time;
-        last_click_lin = lin;
-        last_click_col = col;
+        if (iupStrBoolean(editable))
+          motTableStartCellEdit(ih, lin, col);
       }
     }
   }

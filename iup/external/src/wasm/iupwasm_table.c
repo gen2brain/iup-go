@@ -1012,7 +1012,7 @@ static void wasmTableLayoutUpdate(Ihandle* ih)
     iupwasmJsSetPos(id, ih->x, ih->y, ih->currentwidth, ih->currentheight);
 }
 
-static int wasmTableCallClick(Ihandle* ih, int lin, int col, int mods)
+static int wasmTableCallClick(Ihandle* ih, int lin, int col, int mods, int dbl)
 {
   IFniis click_cb = (IFniis)IupGetCallback(ih, "CLICK_CB");
   int ret;
@@ -1024,6 +1024,8 @@ static int wasmTableCallClick(Ihandle* ih, int lin, int col, int mods)
   {
     char status[IUPKEY_STATUS_SIZE];
     iupwasmFillStatus(status, mods);
+    if (dbl)
+      iupKEY_SETDOUBLE(status);
     ret = click_cb(ih, lin, col, status);
   }
   if (!iupObjectCheck(ih))
@@ -1057,10 +1059,10 @@ static void wasmTableCellsPress(Ihandle* ih, int lin, int col, int mods)
     IupExitLoop();
 }
 
-EMSCRIPTEN_KEEPALIVE void iupwasmTableCellPress(int id, int lin, int col, int mods)
+EMSCRIPTEN_KEEPALIVE void iupwasmTableCellPress(int id, int lin, int col, int mods, int dbl)
 {
   Ihandle* ih = iupwasmHandleFromId(id);
-  if (!ih || wasmTableCallClick(ih, lin, col, mods) == IUP_IGNORE)
+  if (!ih || wasmTableCallClick(ih, lin, col, mods, dbl) == IUP_IGNORE)
     return;
   wasmTableCellsPress(ih, lin, col, mods);
 }
@@ -1133,7 +1135,7 @@ EMSCRIPTEN_KEEPALIVE void iupwasmTableRightClick(int id, int lin, int col, int m
 {
   Ihandle* ih = iupwasmHandleFromId(id);
   IFnii cb;
-  if (!ih || wasmTableCallClick(ih, lin, col, mods) == IUP_IGNORE)
+  if (!ih || wasmTableCallClick(ih, lin, col, mods, 0) == IUP_IGNORE)
     return;
 
   iupAttribSet(ih, "_IUPTABLE_CELLS_KEEP", "1");

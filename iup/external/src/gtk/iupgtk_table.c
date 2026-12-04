@@ -744,7 +744,7 @@ static gboolean gtkTableButtonEvent(GtkWidget* widget, GdkEventButton* evt, Ihan
     return (evt->button == 1) ? TRUE : FALSE;
   }
 
-  if (evt->type == GDK_BUTTON_PRESS)
+  if (evt->type == GDK_BUTTON_PRESS || evt->type == GDK_2BUTTON_PRESS)
   {
     IFniis cb = (IFniis)IupGetCallback(ih, "CLICK_CB");
     iupAttribSet(ih, "_IUPGTK_TABLE_CLICK_IGNORED", NULL);
@@ -757,7 +757,7 @@ static gboolean gtkTableButtonEvent(GtkWidget* widget, GdkEventButton* evt, Ihan
       g_list_free(columns);
 
       char status[IUPKEY_STATUS_SIZE] = IUPKEY_STATUS_INIT;
-      iupgtkButtonKeySetStatus(evt->state, evt->button, status, 0);
+      iupgtkButtonKeySetStatus(evt->state, evt->button, status, evt->type == GDK_2BUTTON_PRESS);
 
       int ret = cb(ih, lin, col_index, status);
       if (!iupObjectCheck(ih))

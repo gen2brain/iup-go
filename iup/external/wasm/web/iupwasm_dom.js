@@ -2567,7 +2567,7 @@
         });
         ttable.addEventListener('mousedown', function (e) {
           var td = e.target.closest('td'); if (e.button !== 0 || !td || td.dataset.lin === undefined) return;
-          D('iupwasmTableCellPress', tcid, +td.dataset.lin, +td.dataset.col, mmods(e));
+          D('iupwasmTableCellPress', tcid, +td.dataset.lin, +td.dataset.col, mmods(e), e.detail === 2 ? 1 : 0);
         });
         ttable.addEventListener('mousemove', function (e) {
           var td = e.target.closest('td'); if (!(e.buttons & 1) || !td || td.dataset.lin === undefined) return;

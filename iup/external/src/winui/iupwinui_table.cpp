@@ -516,8 +516,19 @@ static Grid winuiTableCreateRowGrid(Ihandle* ih, int num_col, bool show_grid)
     if (props.IsMiddleButtonPressed()) keys |= MK_MBUTTON;
     if (props.IsRightButtonPressed()) keys |= MK_RBUTTON;
 
+    int doubleclick = 0;
+    if (props.IsLeftButtonPressed())
+    {
+      DWORD now = GetTickCount();
+      doubleclick = a->last_click_time && now - a->last_click_time <= GetDoubleClickTime() &&
+                    lin == a->last_click_lin && col == a->last_click_col;
+      a->last_click_time = doubleclick ? 0 : now;
+      a->last_click_lin = lin;
+      a->last_click_col = col;
+    }
+
     char status[IUPKEY_STATUS_SIZE] = IUPKEY_STATUS_INIT;
-    iupwinuiButtonKeySetStatus(keys, 0, status, 0);
+    iupwinuiButtonKeySetStatus(keys, 0, status, doubleclick);
 
     int ret = click_cb(ih, lin, col, status);
     if (!iupObjectCheck(ih))

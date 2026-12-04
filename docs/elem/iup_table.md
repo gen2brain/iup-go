@@ -224,6 +224,7 @@ The default value of EXPAND is "YES".
 **lin**: line number (1-based).\
 **col**: column number (1-based).\
 **status**: status of the mouse buttons and some keyboard keys at the moment the event is generated.
+The second press of a double click calls it again with the double click flag set, see iup_isdouble in [BUTTON_CB](../call/iup_button_cb.md).
 
 **Returns**: IUP_IGNORE to suppress default handling.
 

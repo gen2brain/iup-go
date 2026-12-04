@@ -662,7 +662,7 @@ protected:
             int button = IUP_BUTTON1;
             if (Fl::event_button() == FL_MIDDLE_MOUSE) button = IUP_BUTTON2;
             else if (Fl::event_button() == FL_RIGHT_MOUSE) button = IUP_BUTTON3;
-            iupfltkButtonKeySetStatus(Fl::event_state(), button, status, 0);
+            iupfltkButtonKeySetStatus(Fl::event_state(), button, status, Fl::event_clicks() == 1 ? 1 : 0);
             int ret = click_cb(iup_handle, R + 1, C + 1, status);
             if (!iupObjectCheck(iup_handle))
               return 1;
@@ -737,22 +737,6 @@ protected:
 
           if (Fl::event_clicks() == 1)
           {
-            auto dblclick_cb = reinterpret_cast<IFniis>(IupGetCallback(iup_handle, "DBLCLICK_CB"));
-            if (dblclick_cb)
-            {
-              const char* text = "";
-              if (is_virtual)
-              {
-                char* val = iupTableGetCellValueCb(iup_handle, R + 1, C + 1);
-                if (val) text = val;
-              }
-              else if (R >= 0 && R < static_cast<int>(cells.size()) && C >= 0 && C < static_cast<int>(cells[R].size()))
-              {
-                text = cells[R][C].c_str();
-              }
-              dblclick_cb(iup_handle, R + 1, C + 1, const_cast<char*>(text));
-            }
-
             iupAttribSetInt(iup_handle, "_IUPFLTK_TABLE_PEND_LIN", R + 1);
             iupAttribSetInt(iup_handle, "_IUPFLTK_TABLE_PEND_COL", C + 1);
             Fl::add_timeout(0.01, fltkTableDeferredEdit, reinterpret_cast<void*>(iup_handle));

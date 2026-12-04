@@ -1396,7 +1396,6 @@ static void on_click_capture(GtkGestureClick* gesture, int n_press, double x, do
   Igtk4TableData* gtk_data = IGTK4_TABLE_DATA(ih);
   IFniis click_cb = (IFniis)IupGetCallback(ih, "CLICK_CB");
   int lin = 0, col = 0;
-  (void)n_press;
 
   if (!click_cb || !gtk4TableFindClickedCell(ih, gtk_data->column_view, x, y, &lin, &col))
     return;
@@ -1404,7 +1403,7 @@ static void on_click_capture(GtkGestureClick* gesture, int n_press, double x, do
   char status[IUPKEY_STATUS_SIZE] = IUPKEY_STATUS_INIT;
   guint button = gtk_gesture_single_get_current_button(GTK_GESTURE_SINGLE(gesture));
   GdkModifierType state = gtk_event_controller_get_current_event_state(GTK_EVENT_CONTROLLER(gesture));
-  iupgtk4ButtonKeySetStatus(state, button, status, 0);
+  iupgtk4ButtonKeySetStatus(state, button, status, n_press == 2);
 
   int ret = click_cb(ih, lin, col, status);
   if (!iupObjectCheck(ih))

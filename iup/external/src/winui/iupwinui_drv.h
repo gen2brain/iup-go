@@ -563,6 +563,8 @@ struct IupWinUITableAux
   winrt::event_token viewChangingToken{};
   int pending_show_lin = 0, pending_show_col = 0;
   int pending_origin_lin = 0, pending_origin_col = 0;
+  DWORD last_click_time = 0;
+  int last_click_lin = 0, last_click_col = 0;
 
   IupWinUITableAux() : col_widths(nullptr), col_width_set(nullptr),
                         col_titles(nullptr), cell_values(nullptr),
