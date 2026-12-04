@@ -29,7 +29,7 @@
 #define ITERM_PTY_RATE 25
 #define ITERM_PTY_CHUNK 16384
 #define ITERM_PTY_MAXREAD (256*1024)
-#define ITERM_MEASURE_RUN 16
+#define ITERM_MEASURE_RUN 100
 #define ITERM_ARC_STEPS 8
 #define ITERM_LINK_MAXLINES 16
 #define ITERM_DEF_FGCOLOR "229 229 229"
@@ -45,6 +45,7 @@ struct _IcontrolData
 
   Iterm term;
   int ch_w, ch_h;
+  double ch_wf;
   int pad_x, pad_y;
   const char* input_source;
   unsigned int cursor_color, sel_bg, sel_fg;
@@ -84,6 +85,11 @@ struct _IcontrolData
   int pty_eof;
   unsigned int last_paint;
 };
+
+static int itermColX(Ihandle* ih, int col)
+{
+  return ih->data->pad_x + (int)(col * ih->data->ch_wf + 0.5);
+}
 
 #define ITERM_NOCOLOR 0xFFFFFFFF
 
@@ -1010,7 +1016,7 @@ static void itermDrawCursor(Ihandle* ih, IdrawCanvas* dc)
     return;
 
   vr = t->cy;
-  x = ih->data->pad_x + t->cx * ih->data->ch_w;
+  x = itermColX(ih, t->cx);
   y = ih->data->pad_y + vr * ih->data->ch_h;
 
   line = iupTermScreenLine(t, t->cy);
@@ -1023,7 +1029,7 @@ static void itermDrawCursor(Ihandle* ih, IdrawCanvas* dc)
 
   if (!ih->data->has_focus)
   {
-    iupdrvDrawRectangle(dc, x, y, x + ih->data->ch_w - 1, y + ih->data->ch_h - 1,
+    iupdrvDrawRectangle(dc, x, y, itermColX(ih, t->cx + 1) - 1, y + ih->data->ch_h - 1,
                         color, IUP_DRAW_STROKE, 1);
     return;
   }
@@ -1037,12 +1043,12 @@ static void itermDrawCursor(Ihandle* ih, IdrawCanvas* dc)
     iupdrvDrawRectangle(dc, x, y, x + 1, y + ih->data->ch_h - 1, color, IUP_DRAW_FILL, 1);
     break;
   case ITERM_CURSOR_UNDERLINE:
-    iupdrvDrawRectangle(dc, x, y + ih->data->ch_h - 2, x + ih->data->ch_w - 1,
+    iupdrvDrawRectangle(dc, x, y + ih->data->ch_h - 2, itermColX(ih, t->cx + 1) - 1,
                         y + ih->data->ch_h - 1, color, IUP_DRAW_FILL, 1);
     break;
   default:
     {
-      int w = (cell->flags & ITERM_FL_WIDE) ? 2 * ih->data->ch_w : ih->data->ch_w;
+      int w = itermColX(ih, t->cx + ((cell->flags & ITERM_FL_WIDE) ? 2 : 1)) - x;
       char text[ITERM_CELL_TEXT_MAX + 1], font[128];
       int len;
       iupdrvDrawRectangle(dc, x, y, x + w - 1, y + ih->data->ch_h - 1, color, IUP_DRAW_FILL, 1);
@@ -1112,8 +1118,8 @@ static int itermRedraw_CB(Ihandle* ih)
       ItermCell* cell = &line->cells[c];
       unsigned int fg, bg;
       unsigned short style = (unsigned short)(cell->flags & ITERM_FL_STYLEMASK);
-      int start = c, len = 0, run_cells, has_glyph = 0;
-      int x = ih->data->pad_x + c * ih->data->ch_w;
+      int start = c, len = 0, run_w, has_glyph = 0;
+      int x = itermColX(ih, c);
       int solo = (cell->cp >= 0x80 || cell->combo);
       int hover = itermCellHovered(ih, cell, line_id, c);
 
@@ -1140,24 +1146,24 @@ static int itermRedraw_CB(Ihandle* ih)
         }
         c++;
       }
-      run_cells = c - start;
+      run_w = itermColX(ih, c) - x;
 
       if (bg != t->def_bg)
-        iupdrvDrawRectangle(dc, x, y, x + run_cells * ih->data->ch_w - 1,
+        iupdrvDrawRectangle(dc, x, y, x + run_w - 1,
                             y + ih->data->ch_h - 1, itermDrawColor(bg), IUP_DRAW_FILL, 1);
 
       if (!cell->combo && itermIsBoxChar(cell->cp))
-        itermDrawBoxChar(dc, cell->cp, x, y, run_cells * ih->data->ch_w, ih->data->ch_h, fg, bg);
+        itermDrawBoxChar(dc, cell->cp, x, y, run_w, ih->data->ch_h, fg, bg);
       else if (has_glyph)
       {
         text[len] = 0;
         itermRunFont(ih, style, font);
-        iupdrvDrawText(dc, text, len, x, y, run_cells * ih->data->ch_w, ih->data->ch_h,
+        iupdrvDrawText(dc, text, len, x, y, run_w, ih->data->ch_h,
                        itermDrawColor(fg), font, IUP_DRAW_LEFT, 0);
       }
 
       if ((style & (ITERM_FL_UNDERLINE | ITERM_FL_STRIKE)) || hover)
-        itermDrawDecorations(ih, dc, cell, x, y, run_cells * ih->data->ch_w, fg, hover);
+        itermDrawDecorations(ih, dc, cell, x, y, run_w, fg, hover);
     }
   }
 
@@ -1206,7 +1212,7 @@ static void itermSendInput(Ihandle* ih, const char* bytes, int len)
 
 static void itermXY2Cell(Ihandle* ih, int x, int y, int* col, int* vr)
 {
-  int c = (x - ih->data->pad_x) / ih->data->ch_w;
+  int c = (int)((x - ih->data->pad_x) / ih->data->ch_wf);
   int r = (y - ih->data->pad_y) / ih->data->ch_h;
   if (c < 0) c = 0;
   if (c > ih->data->term.cols) c = ih->data->term.cols;
@@ -1417,7 +1423,7 @@ static void itermUpdateGrid(Ihandle* ih)
   if (width <= 0 || height <= 0)
     return;
 
-  cols = (width - 2 * ih->data->pad_x) / ih->data->ch_w;
+  cols = (int)((width - 2 * ih->data->pad_x) / ih->data->ch_wf);
   rows = (height - 2 * ih->data->pad_y) / ih->data->ch_h;
 
   /* before the first layout there is no room for a grid, resizing to it would drop the contents */
@@ -1947,7 +1953,7 @@ static int itermKAny_CB(Ihandle* ih, int c)
 }
 
 /* a run minus a single character recovers the fractional advance that per-string rounding loses */
-static int itermMeasureAdvance(Ihandle* ih, char c, int* height)
+static int itermMeasureAdvance(Ihandle* ih, char c, int* height, double* exact)
 {
   char run_font[128];
   char probe[ITERM_MEASURE_RUN + 1];
@@ -1965,14 +1971,16 @@ static int itermMeasureAdvance(Ihandle* ih, char c, int* height)
 
   if (height)
     *height = h;
+  if (exact)
+    *exact = (wn > w1) ? (double)(wn - w1) / (ITERM_MEASURE_RUN - 1) : (double)w1;
 
   return (wn > w1) ? (wn - w1 + (ITERM_MEASURE_RUN - 2) / 2) / (ITERM_MEASURE_RUN - 1) : w1;
 }
 
-static int itermFontIsMonospace(Ihandle* ih, int* advance, int* height)
+static int itermFontIsMonospace(Ihandle* ih, int* advance, int* height, double* exact)
 {
-  int wide = itermMeasureAdvance(ih, 'W', height);
-  int narrow = itermMeasureAdvance(ih, 'i', NULL);
+  int wide = itermMeasureAdvance(ih, 'W', height, exact);
+  int narrow = itermMeasureAdvance(ih, 'i', NULL, NULL);
 
   *advance = wide;
   return wide > 0 && wide == narrow;
@@ -1983,6 +1991,7 @@ static void itermUpdateFontInfo(Ihandle* ih, const char* font_value)
   char typeface[64] = "Courier";
   int size = 10, b, i, u, s;
   int advance = 0, height = 0;
+  double exact = 0;
   const char* font = font_value ? font_value : IupGetAttribute(ih, "FONT");
 
   if (font && iupGetFontInfo(font, typeface, sizeof(typeface), &size, &b, &i, &u, &s))
@@ -1997,23 +2006,25 @@ static void itermUpdateFontInfo(Ihandle* ih, const char* font_value)
   }
 
   /* a proportional face would put every glyph out of its cell */
-  if (!itermFontIsMonospace(ih, &advance, &height))
+  if (!itermFontIsMonospace(ih, &advance, &height, &exact))
   {
     char requested[64];
 
     strcpy(requested, ih->data->font_face);
     strcpy(ih->data->font_face, "Monospace");
 
-    if (!itermFontIsMonospace(ih, &advance, &height))
+    if (!itermFontIsMonospace(ih, &advance, &height, &exact))
     {
       strcpy(ih->data->font_face, requested);
-      advance = itermMeasureAdvance(ih, 'W', &height);
+      advance = itermMeasureAdvance(ih, 'W', &height, &exact);
     }
   }
 
   ih->data->ch_w = advance;
+  ih->data->ch_wf = exact;
   ih->data->ch_h = height;
   if (ih->data->ch_w <= 0) ih->data->ch_w = 8;
+  if (ih->data->ch_wf <= 0) ih->data->ch_wf = ih->data->ch_w;
   if (ih->data->ch_h <= 0) ih->data->ch_h = 16;
 }
 
@@ -2867,16 +2878,15 @@ static void itermComputeNaturalSizeMethod(Ihandle* ih, int* w, int* h, int* chil
 {
   int cols = iupAttribGetInt(ih, "VISIBLECOLUMNS");
   int rows = iupAttribGetInt(ih, "VISIBLELINES");
-  int ch_w, ch_h;
+  int ch_h;
 
   if (cols <= 0) cols = 80;
   if (rows <= 0) rows = 24;
 
   itermUpdateFontInfo(ih, NULL);
-  ch_w = ih->data->ch_w;
   ch_h = ih->data->ch_h;
 
-  *w = cols * ch_w + 2 * ih->data->pad_x;
+  *w = itermColX(ih, cols) + ih->data->pad_x;
   *h = rows * ch_h + 2 * ih->data->pad_y;
 
   {
@@ -2917,6 +2927,7 @@ static int itermCreateMethod(Ihandle* ih, void** params)
   strcpy(ih->data->font_face, "Courier");
   ih->data->font_size = 10;
   ih->data->ch_w = 8;
+  ih->data->ch_wf = 8;
   ih->data->ch_h = 16;
   ih->data->pad_x = 2;
   ih->data->pad_y = 2;
