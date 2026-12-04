@@ -298,6 +298,78 @@ IUP_SDK_API char* iupKeyCodeToName(int code)
   return (char*)base_name;
 }
 
+static int iKeyDescriptionKey(const char* name)
+{
+  static const struct { const char* name; int code; } keys[] = {
+    { "Esc", K_ESC }, { "Tab", K_TAB }, { "Space", K_SP }, { "Enter", K_CR }, { "Backspace", K_BS },
+    { "Del", K_DEL }, { "Ins", K_INS }, { "Home", K_HOME }, { "End", K_END }, { "PgUp", K_PGUP },
+    { "PgDn", K_PGDN }, { "Left", K_LEFT }, { "Right", K_RIGHT }, { "Up", K_UP }, { "Down", K_DOWN } };
+  int i, fn;
+
+  if (name[0] > K_SP && name[0] < 127 && !name[1])
+    return name[0];
+
+  if ((name[0] == 'F' || name[0] == 'f') && iupStrToInt(name + 1, &fn) && fn >= 1 && fn <= 20)
+    return K_F1 + (fn - 1);
+
+  for (i = 0; i < (int)(sizeof(keys) / sizeof(keys[0])); i++)
+  {
+    if (iupStrEqualNoCase(name, keys[i].name))
+      return keys[i].code;
+  }
+
+  return 0;
+}
+
+IUP_SDK_API int iupKeyDescriptionToCode(const char* desc)
+{
+  const char* p = desc;
+  int code, ctrl = 0, shift = 0, alt = 0, sys = 0;
+
+  if (!p)
+    return 0;
+
+  for (;;)
+  {
+    char token[16];
+    const char* plus = strchr(p, '+');
+    int len = plus ? (int)(plus - p) : 0;
+
+    if (!plus || !plus[1])
+      break;
+    if (len <= 0 || len >= (int)sizeof(token))
+      return 0;
+    memcpy(token, p, len);
+    token[len] = 0;
+
+    if (iupStrEqualNoCase(token, "Ctrl")) ctrl = 1;
+    else if (iupStrEqualNoCase(token, "Shift")) shift = 1;
+    else if (iupStrEqualNoCase(token, "Alt")) alt = 1;
+    else if (iupStrEqualNoCase(token, "Sys")) sys = 1;
+    else return 0;
+
+    p = plus + 1;
+  }
+
+  code = iKeyDescriptionKey(p);
+  if (!code || (code < 127 && !(ctrl || shift || alt || sys)))
+    return 0;
+
+  if ((code >= K_a && code <= K_z) || (code >= K_A && code <= K_Z))
+  {
+    code = (ctrl || shift || alt || sys) ? iup_toupper(code) : iup_tolower(code);
+    if (shift && (ctrl || alt || sys))
+      code = iup_XkeyShift(code);
+  }
+  else if (shift)
+    code = iup_XkeyShift(code);
+
+  if (ctrl) code = iup_XkeyCtrl(code);
+  if (alt) code = iup_XkeyAlt(code);
+  if (sys) code = iup_XkeySys(code);
+  return code;
+}
+
 IUP_SDK_API int iupKeyCallKeyCb(Ihandle* ih, int code)
 {
   char* name = iupKeyCodeToName(code);

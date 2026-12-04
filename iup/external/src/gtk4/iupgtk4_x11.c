@@ -20,6 +20,9 @@
 #include "iup_export.h"
 
 #include "iupgtk4_x11.h"
+#if !defined(_WIN32) && !defined(__APPLE__)
+#include "iupunix_hotkey.h"
+#endif
 
 #ifdef IUPX11_USE_DLOPEN
 #include "iupunix_x11.h"
@@ -519,6 +522,43 @@ IUP_DRV_API void iupgtk4X11WatchConfigure(void (*cb)(unsigned long xid))
   x11_configure_cb = cb;
   x11_xevent_handler = g_signal_connect(display, "xevent", G_CALLBACK(x11_xevent), NULL);
 }
+
+#if !defined(_WIN32) && !defined(__APPLE__)
+static gulong x11_hotkey_handler = 0;
+
+static gboolean x11_hotkey_xevent(GdkX11Display* display, gpointer xevent, gpointer user_data)
+{
+  XEvent* ev = (XEvent*)xevent;
+  (void)display;
+  (void)user_data;
+  return ev->type == KeyPress && iupUnixHotKeyPress(ev->xkey.keycode, ev->xkey.state);
+}
+
+IUP_DRV_API int iupgtk4X11HotKeyRegister(int key)
+{
+  GdkDisplay* display = gdk_display_get_default();
+  Display* xdisplay = x11_get_xdisplay();
+
+  if (!xdisplay || !iupUnixHotKeyGrab(xdisplay, gdk_x11_display_get_xrootwindow(display), key))
+    return 0;
+
+  if (!x11_hotkey_handler)
+    x11_hotkey_handler = g_signal_connect(display, "xevent", G_CALLBACK(x11_hotkey_xevent), NULL);
+  return 1;
+}
+
+IUP_DRV_API void iupgtk4X11HotKeyUnregisterAll(void)
+{
+  GdkDisplay* display = gdk_display_get_default();
+  Display* xdisplay = x11_get_xdisplay();
+
+  if (xdisplay)
+    iupUnixHotKeyUngrabAll(xdisplay, gdk_x11_display_get_xrootwindow(display));
+  if (x11_hotkey_handler && display)
+    g_signal_handler_disconnect(display, x11_hotkey_handler);
+  x11_hotkey_handler = 0;
+}
+#endif
 
 /* Lifecycle */
 

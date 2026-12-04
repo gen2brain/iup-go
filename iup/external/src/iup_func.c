@@ -74,7 +74,8 @@ static const char* known_functions[] = {
   "GLOBALBUTTON_CB",
   "GLOBALMOTION_CB",
   "GLOBALWHEEL_CB",
-  "CLIPBOARDCHANGED_CB"
+  "CLIPBOARDCHANGED_CB",
+  "HOTKEY_CB"
 };
 #define KNOWN_FUNCTIONS_COUNT ((int)(sizeof(known_functions)/sizeof(known_functions[0])))
 

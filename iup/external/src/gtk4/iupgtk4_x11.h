@@ -40,6 +40,11 @@ IUP_DRV_API int iupgtk4X11GetVendorRelease(void);
 
 IUP_DRV_API void iupgtk4X11WatchConfigure(void (*cb)(unsigned long xid));
 
+#if !defined(_WIN32) && !defined(__APPLE__)
+IUP_DRV_API int iupgtk4X11HotKeyRegister(int key);
+IUP_DRV_API void iupgtk4X11HotKeyUnregisterAll(void);
+#endif
+
 IUP_DRV_API int iupgtk4X11Sync(void);
 IUP_DRV_API void iupgtk4X11Cleanup(void);
 

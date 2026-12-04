@@ -23,6 +23,11 @@
 
 #include "iupefl_drv.h"
 
+#ifdef HAVE_ECORE_X
+#include <Ecore_X.h>
+#include "iupunix_hotkey.h"
+#endif
+
 
 static Ecore_Event_Handler* efl_h_key_down = NULL;
 static Ecore_Event_Handler* efl_h_key_up = NULL;
@@ -436,3 +441,54 @@ IUP_SDK_API char* iupdrvGetGlobal(const char* name)
   return NULL;
 }
 
+
+#ifdef HAVE_ECORE_X
+static Ecore_Event_Handler* efl_hotkey_handler = NULL;
+
+static Eina_Bool eflHotKeyDown(void* data, int type, void* event)
+{
+  Ecore_Event_Key* ev = (Ecore_Event_Key*)event;
+  unsigned int state = 0;
+  (void)data;
+  (void)type;
+
+  if (ev->window != ecore_x_window_root_first_get())
+    return ECORE_CALLBACK_PASS_ON;
+
+  if (ev->modifiers & ECORE_EVENT_MODIFIER_SHIFT) state |= IUNIX_SHIFTMASK;
+  if (ev->modifiers & ECORE_EVENT_MODIFIER_CTRL) state |= IUNIX_CONTROLMASK;
+  if (ev->modifiers & ECORE_EVENT_MODIFIER_ALT) state |= IUNIX_MOD1MASK;
+  if (ev->modifiers & ECORE_EVENT_MODIFIER_WIN) state |= IUNIX_MOD4MASK;
+
+  return iupUnixHotKeyPress(ev->keycode, state) ? ECORE_CALLBACK_DONE : ECORE_CALLBACK_PASS_ON;
+}
+#endif
+
+IUP_SDK_API int iupdrvHotKeyRegister(int key)
+{
+#ifdef HAVE_ECORE_X
+  void* xdisplay = ecore_x_display_get();
+  if (!xdisplay || !iupUnixHotKeyGrab(xdisplay, ecore_x_window_root_first_get(), key))
+    return 0;
+  if (!efl_hotkey_handler)
+    efl_hotkey_handler = ecore_event_handler_add(ECORE_EVENT_KEY_DOWN, eflHotKeyDown, NULL);
+  return 1;
+#else
+  (void)key;
+  return 0;
+#endif
+}
+
+IUP_SDK_API void iupdrvHotKeyUnregisterAll(void)
+{
+#ifdef HAVE_ECORE_X
+  void* xdisplay = ecore_x_display_get();
+  if (xdisplay)
+    iupUnixHotKeyUngrabAll(xdisplay, ecore_x_window_root_first_get());
+  if (efl_hotkey_handler)
+  {
+    ecore_event_handler_del(efl_hotkey_handler);
+    efl_hotkey_handler = NULL;
+  }
+#endif
+}

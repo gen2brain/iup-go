@@ -22,6 +22,11 @@ extern "C" {
  * \ingroup key */
 IUP_SDK_API char* iupKeyCodeToName(int code);
 
+/** Returns the key code of a key description such as "Ctrl+Shift+S" or "Alt+F4", the syntax of a menu item shortcut.
+ * Returns 0 if it is not a key description.
+ * \ingroup key */
+IUP_SDK_API int iupKeyDescriptionToCode(const char* desc);
+
 /** Calls the K_ANY or K_* callbacks. Should be called when a keyboard event occurred.
  * \ingroup key */
 IUP_SDK_API int iupKeyCallKeyCb(Ihandle* ih, int c);

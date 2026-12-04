@@ -9,6 +9,7 @@
 
 typedef int  (*IFidle)();  /* idle */
 typedef void (*IFentry)();  /* entry */
+typedef int  (*IFhotkey)(int);  /* hotkey_cb */
 
 typedef void (*IFi)(int); /* globalentermodal_cb, globalleavemodal_cb,  */
 typedef void (*IFs)(char*);  /* openurl_cb */

@@ -18,6 +18,7 @@
 #include "iup_singleinstance.h"
 
 #include "iupgtk4_drv.h"
+#include "iupgtk4_x11.h"
 
 
 static gboolean gtk4_input_callbacks_enabled = FALSE;
@@ -335,4 +336,22 @@ IUP_SDK_API char* iupdrvGetGlobal(const char* name)
     return NULL;
   }
   return NULL;
+}
+
+IUP_SDK_API int iupdrvHotKeyRegister(int key)
+{
+#if defined(GDK_WINDOWING_X11) && !defined(_WIN32) && !defined(__APPLE__)
+  if (iupgtk4X11IsBackend())
+    return iupgtk4X11HotKeyRegister(key);
+#endif
+  (void)key;
+  return 0;
+}
+
+IUP_SDK_API void iupdrvHotKeyUnregisterAll(void)
+{
+#if defined(GDK_WINDOWING_X11) && !defined(_WIN32) && !defined(__APPLE__)
+  if (iupgtk4X11IsBackend())
+    iupgtk4X11HotKeyUnregisterAll();
+#endif
 }

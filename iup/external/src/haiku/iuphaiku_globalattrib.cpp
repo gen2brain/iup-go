@@ -147,3 +147,13 @@ extern "C" IUP_SDK_API char* iupdrvGetGlobal(const char* name)
 
   return nullptr;
 }
+
+extern "C" IUP_SDK_API int iupdrvHotKeyRegister(int key)
+{
+  (void)key;
+  return 0;
+}
+
+extern "C" IUP_SDK_API void iupdrvHotKeyUnregisterAll(void)
+{
+}

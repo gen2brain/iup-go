@@ -72,6 +72,11 @@ static void goIupSetClipboardChangedFunc() {
 	IupSetFunction("CLIPBOARDCHANGED_CB", (Icallback) goIupClipboardChangedCB);
 }
 
+CGO_EXPORT extern int goIupHotKeyCB(int key);
+static void goIupSetHotKeyFunc() {
+	IupSetFunction("HOTKEY_CB", (Icallback) goIupHotKeyCB);
+}
+
 CGO_EXPORT extern int goIupMapCB(void *);
 static void goIupSetMapFunc(Ihandle *ih) {
 	IupSetCallback(ih, "MAP_CB", (Icallback) goIupMapCB);

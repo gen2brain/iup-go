@@ -239,3 +239,13 @@ IUP_SDK_API char* iupdrvGetGlobal(const char* name)
 		return cocoaTouchGetGlobal(name);
 	}
 }
+
+IUP_SDK_API int iupdrvHotKeyRegister(int key)
+{
+  (void)key;
+  return 0;
+}
+
+IUP_SDK_API void iupdrvHotKeyUnregisterAll(void)
+{
+}

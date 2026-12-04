@@ -645,6 +645,8 @@ func SetFunction(name string, fn interface{}) {
 			clearGlobalHandle(&globalLeaveModalHandle)
 		case "CLIPBOARDCHANGED_CB":
 			clearGlobalHandle(&clipboardChangedHandle)
+		case "HOTKEY_CB":
+			clearGlobalHandle(&hotKeyHandle)
 		}
 
 		C.IupSetFunction(cName, nil)
@@ -672,6 +674,8 @@ func SetFunction(name string, fn interface{}) {
 		setGlobalLeaveModalFunc(fn.(GlobalLeaveModalFunc))
 	case "CLIPBOARDCHANGED_CB":
 		setClipboardChangedFunc(fn.(ClipboardChangedFunc))
+	case "HOTKEY_CB":
+		setHotKeyFunc(fn.(HotKeyFunc))
 	}
 }
 

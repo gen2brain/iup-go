@@ -86,6 +86,12 @@ type GlobalLeaveModalFunc func(level int) int
 // https://gen2brain.github.io/iup-go/call/iup_clipboardchanged_cb.html
 type ClipboardChangedFunc func() int
 
+// HotKeyFunc for HOTKEY_CB callback.
+// Called when a system-wide hot key registered with the HOTKEYS global attribute is pressed.
+//
+// https://gen2brain.github.io/iup-go/call/iup_hotkey_cb.html
+type HotKeyFunc func(key int) int
+
 // MapFunc for MAP_CB callback.
 // Called right after an element is mapped and its attributes updated in Map.
 // When the element is a dialog, it is called after the layout is updated. For all other elements is called before the layout is updated.

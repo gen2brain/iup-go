@@ -15,6 +15,7 @@
 
 #include "iup.h"
 #include "iupcbs.h"
+#include "iupkey.h"
 #include "iup_object.h"
 #include "iup_str.h"
 #include "iup_drv.h"
@@ -448,4 +449,132 @@ IUP_SDK_API char* iupdrvGetGlobal(const char* name)
   @autoreleasepool {
     return cocoaGetGlobal(name);
   }
+}
+
+#ifndef GNUSTEP
+#include <dlfcn.h>
+
+#define IUPCOCOA_HOTKEY_MAX 64
+
+typedef void* IupCarbonRef;
+typedef struct { UInt32 eventClass; UInt32 eventKind; } IupCarbonEventTypeSpec;
+typedef struct { UInt32 signature; UInt32 id; } IupCarbonHotKeyID;
+typedef OSStatus (*IupCarbonHandlerProc)(IupCarbonRef call, IupCarbonRef event, void* data);
+
+enum
+{
+  kEventClassKeyboard = 0x6B657962,
+  kEventHotKeyPressed = 5,
+  kEventParamDirectObject = 0x2D2D2D2D,
+  typeEventHotKeyID = 0x686B6964,
+  cmdKey = 1 << 8,
+  shiftKey = 1 << 9,
+  optionKey = 1 << 11,
+  controlKey = 1 << 12
+};
+
+#define IUPCOCOA_HOTKEY_SIGNATURE 0x49555048
+
+static void* cocoa_carbon = NULL;
+static OSStatus (*cocoa_RegisterEventHotKey)(UInt32, UInt32, IupCarbonHotKeyID, IupCarbonRef, UInt32, IupCarbonRef*) = NULL;
+static OSStatus (*cocoa_UnregisterEventHotKey)(IupCarbonRef) = NULL;
+static IupCarbonRef (*cocoa_GetApplicationEventTarget)(void) = NULL;
+static OSStatus (*cocoa_InstallEventHandler)(IupCarbonRef, IupCarbonHandlerProc, unsigned long, const IupCarbonEventTypeSpec*, void*, IupCarbonRef*) = NULL;
+static OSStatus (*cocoa_RemoveEventHandler)(IupCarbonRef) = NULL;
+static OSStatus (*cocoa_GetEventParameter)(IupCarbonRef, UInt32, UInt32, UInt32*, unsigned long, unsigned long*, void*) = NULL;
+
+static IupCarbonRef cocoa_hotkey_refs[IUPCOCOA_HOTKEY_MAX];
+static int cocoa_hotkey_codes[IUPCOCOA_HOTKEY_MAX];
+static int cocoa_hotkey_count = 0;
+static IupCarbonRef cocoa_hotkey_handler = NULL;
+
+static int cocoaHotKeyOpen(void)
+{
+  if (cocoa_carbon)
+    return 1;
+
+  cocoa_carbon = dlopen("/System/Library/Frameworks/Carbon.framework/Carbon", RTLD_LAZY | RTLD_LOCAL);
+  if (!cocoa_carbon)
+    return 0;
+
+  cocoa_RegisterEventHotKey = (OSStatus (*)(UInt32, UInt32, IupCarbonHotKeyID, IupCarbonRef, UInt32, IupCarbonRef*))dlsym(cocoa_carbon, "RegisterEventHotKey");
+  cocoa_UnregisterEventHotKey = (OSStatus (*)(IupCarbonRef))dlsym(cocoa_carbon, "UnregisterEventHotKey");
+  cocoa_GetApplicationEventTarget = (IupCarbonRef (*)(void))dlsym(cocoa_carbon, "GetApplicationEventTarget");
+  cocoa_InstallEventHandler = (OSStatus (*)(IupCarbonRef, IupCarbonHandlerProc, unsigned long, const IupCarbonEventTypeSpec*, void*, IupCarbonRef*))dlsym(cocoa_carbon, "InstallEventHandler");
+  cocoa_RemoveEventHandler = (OSStatus (*)(IupCarbonRef))dlsym(cocoa_carbon, "RemoveEventHandler");
+  cocoa_GetEventParameter = (OSStatus (*)(IupCarbonRef, UInt32, UInt32, UInt32*, unsigned long, unsigned long*, void*))dlsym(cocoa_carbon, "GetEventParameter");
+
+  if (!cocoa_RegisterEventHotKey || !cocoa_UnregisterEventHotKey || !cocoa_GetApplicationEventTarget ||
+      !cocoa_InstallEventHandler || !cocoa_RemoveEventHandler || !cocoa_GetEventParameter)
+  {
+    dlclose(cocoa_carbon);
+    cocoa_carbon = NULL;
+    return 0;
+  }
+  return 1;
+}
+
+static OSStatus cocoaHotKeyHandler(IupCarbonRef call, IupCarbonRef event, void* data)
+{
+  IupCarbonHotKeyID hotkey_id;
+  (void)call;
+  (void)data;
+
+  if (cocoa_GetEventParameter(event, kEventParamDirectObject, typeEventHotKeyID, NULL, sizeof(hotkey_id), NULL, &hotkey_id) == noErr &&
+      hotkey_id.id >= 1 && (int)hotkey_id.id <= cocoa_hotkey_count)
+    iupHotKeyCall(cocoa_hotkey_codes[hotkey_id.id - 1]);
+  return noErr;
+}
+#endif
+
+IUP_SDK_API int iupdrvHotKeyRegister(int key)
+{
+#ifndef GNUSTEP
+  IupCarbonHotKeyID hotkey_id;
+  UInt32 mods = 0;
+  int mac_code = iupcocoaKeyMacCode(iup_XkeyBase(key));
+
+  if (mac_code < 0 || cocoa_hotkey_count >= IUPCOCOA_HOTKEY_MAX || !cocoaHotKeyOpen())
+    return 0;
+
+  if (!cocoa_hotkey_handler)
+  {
+    IupCarbonEventTypeSpec spec = { kEventClassKeyboard, kEventHotKeyPressed };
+    if (cocoa_InstallEventHandler(cocoa_GetApplicationEventTarget(), cocoaHotKeyHandler, 1, &spec, NULL, &cocoa_hotkey_handler) != noErr)
+      return 0;
+  }
+
+  if (iup_isSysXkey(key)) mods |= cmdKey;
+  if (iup_isShiftXkey(key)) mods |= shiftKey;
+  if (iup_isAltXkey(key)) mods |= optionKey;
+  if (iup_isCtrlXkey(key)) mods |= controlKey;
+
+  hotkey_id.signature = IUPCOCOA_HOTKEY_SIGNATURE;
+  hotkey_id.id = (UInt32)(cocoa_hotkey_count + 1);
+  if (cocoa_RegisterEventHotKey((UInt32)mac_code, mods, hotkey_id, cocoa_GetApplicationEventTarget(), 0, &cocoa_hotkey_refs[cocoa_hotkey_count]) != noErr)
+    return 0;
+
+  cocoa_hotkey_codes[cocoa_hotkey_count] = key;
+  cocoa_hotkey_count++;
+  return 1;
+#else
+  (void)key;
+  return 0;
+#endif
+}
+
+IUP_SDK_API void iupdrvHotKeyUnregisterAll(void)
+{
+#ifndef GNUSTEP
+  int i;
+  for (i = 0; i < cocoa_hotkey_count; i++)
+    cocoa_UnregisterEventHotKey(cocoa_hotkey_refs[i]);
+  cocoa_hotkey_count = 0;
+
+  if (cocoa_hotkey_handler)
+  {
+    cocoa_RemoveEventHandler(cocoa_hotkey_handler);
+    cocoa_hotkey_handler = NULL;
+  }
+#endif
 }

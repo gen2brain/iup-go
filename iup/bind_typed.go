@@ -310,3 +310,10 @@ func SetGlobalLeaveModalFunc(fn GlobalLeaveModalFunc) {
 func SetClipboardChangedFunc(fn ClipboardChangedFunc) {
 	setTypedFunction("CLIPBOARDCHANGED_CB", fn, fn == nil)
 }
+
+// SetHotKeyFunc sets the HOTKEY_CB global callback. A nil fn removes it.
+//
+// https://gen2brain.github.io/iup-go/call/iup_hotkey_cb.html
+func SetHotKeyFunc(fn HotKeyFunc) {
+	setTypedFunction("HOTKEY_CB", fn, fn == nil)
+}

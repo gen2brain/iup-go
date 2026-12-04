@@ -7,6 +7,7 @@ set(IUP_UNIX_COMMON_SOURCES
   "${CMAKE_CURRENT_SOURCE_DIR}/src/unix/iupunix_sharedlg.c"
   "${CMAKE_CURRENT_SOURCE_DIR}/src/unix/iupunix_location.c"
   "${CMAKE_CURRENT_SOURCE_DIR}/src/unix/iupunix_sensor.c"
+  "${CMAKE_CURRENT_SOURCE_DIR}/src/unix/iupunix_hotkey.c"
 )
 
 if(NOT IUP_BACKEND MATCHES "^qt" AND NOT IUP_BACKEND STREQUAL "qml")

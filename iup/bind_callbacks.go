@@ -29,6 +29,7 @@ var (
 	globalLeaveModalHandle goHandle
 
 	clipboardChangedHandle goHandle
+	hotKeyHandle           goHandle
 )
 
 type goHandle uintptr
@@ -271,6 +272,19 @@ func goIupClipboardChangedCB() C.int {
 func setClipboardChangedFunc(f ClipboardChangedFunc) {
 	setGlobalHandle(&clipboardChangedHandle, f)
 	C.goIupSetClipboardChangedFunc()
+}
+
+//--------------------
+
+//export goIupHotKeyCB
+func goIupHotKeyCB(key C.int) C.int {
+	f := hotKeyHandle.Value().(HotKeyFunc)
+	return C.int(f(int(key)))
+}
+
+func setHotKeyFunc(f HotKeyFunc) {
+	setGlobalHandle(&hotKeyHandle, f)
+	C.goIupSetHotKeyFunc()
 }
 
 //--------------------

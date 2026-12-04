@@ -112,6 +112,7 @@ IUP_API void IupClose(void)
 
   iupdrvSetIdleFunction(NULL);  /* stop any idle */
   iupdrvSetClipboardChangedFunction(NULL);
+  IupSetGlobal("HOTKEYS", NULL);
   IupSetGlobal("KEEPAWAKE", "NO");
   iupdrvSingleInstanceClose();
 

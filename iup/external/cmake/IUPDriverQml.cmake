@@ -4,6 +4,7 @@ find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Qml Quick QuickControls2 Print
 set(_QT_LIBS Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::PrintSupport)
 
 file(GLOB _QT_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/src/qml/iupqml_*.cpp")
+list(APPEND _QT_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/src/qt/iupqt_hotkey.cpp")
 
 set(IUP_DRIVER_COMPILE_DEFINITIONS IUP_USE_QML)
 set(IUP_DRIVER_INCLUDE_DIRS "${CMAKE_CURRENT_SOURCE_DIR}/src/qml")

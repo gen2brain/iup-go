@@ -29,6 +29,10 @@ extern "C" {
 #include "iupunix_x11.h"
 #endif
 
+#if defined(FLTK_USE_X11)
+#include "iupunix_hotkey.h"
+#endif
+
 
 static int fltkGlobalButton(int b)
 {
@@ -262,4 +266,46 @@ extern "C" IUP_SDK_API char* iupdrvGetGlobal(const char* name)
   }
 
   return nullptr;
+}
+
+#if defined(FLTK_USE_X11)
+static int fltk_hotkey_handler = 0;
+
+static int fltkHotKeyHandler(void* event, void* data)
+{
+  XEvent* xev = (XEvent*)event;
+  (void)data;
+  return xev->type == KeyPress && iupUnixHotKeyPress(xev->xkey.keycode, xev->xkey.state);
+}
+#endif
+
+extern "C" IUP_SDK_API int iupdrvHotKeyRegister(int key)
+{
+#if defined(FLTK_USE_X11)
+  fl_open_display();
+  if (!iupfltkIsX11() || !fl_display || !iupUnixHotKeyGrab(fl_display, 0, key))
+    return 0;
+  if (!fltk_hotkey_handler)
+  {
+    Fl::add_system_handler(fltkHotKeyHandler, nullptr);
+    fltk_hotkey_handler = 1;
+  }
+  return 1;
+#else
+  (void)key;
+  return 0;
+#endif
+}
+
+extern "C" IUP_SDK_API void iupdrvHotKeyUnregisterAll(void)
+{
+#if defined(FLTK_USE_X11)
+  if (iupfltkIsX11() && fl_display)
+    iupUnixHotKeyUngrabAll(fl_display, 0);
+  if (fltk_hotkey_handler)
+  {
+    Fl::remove_system_handler(fltkHotKeyHandler);
+    fltk_hotkey_handler = 0;
+  }
+#endif
 }

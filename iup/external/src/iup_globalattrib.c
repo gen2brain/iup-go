@@ -394,6 +394,42 @@ static void iGlobalSet(const char* name, const char* value, int store)
     iGlobalTableSet(name, keep ? "YES" : "NO", 0);
     return;
   }
+  if (iupStrEqual(name, "HOTKEYS"))
+  {
+    char granted[1024] = "";
+    char token[64];
+    const char* p = value;
+
+    iupdrvHotKeyUnregisterAll();
+
+    while (p && *p)
+    {
+      int len, code;
+      while (*p == ' ')
+        p++;
+      len = 0;
+      while (p[len] && p[len] != ' ')
+        len++;
+      if (len == 0)
+        break;
+      if (len < (int)sizeof(token))
+      {
+        memcpy(token, p, len);
+        token[len] = 0;
+        code = iupKeyDescriptionToCode(token);
+        if (code && iupdrvHotKeyRegister(code) && strlen(granted) + len + 2 < sizeof(granted))
+        {
+          if (granted[0])
+            strcat(granted, " ");
+          strcat(granted, token);
+        }
+      }
+      p += len;
+    }
+
+    iGlobalTableSet(name, granted[0] ? granted : NULL, 1);
+    return;
+  }
   if (iupStrEqual(name, "APPID"))
   {
     if (iupdrvSetGlobalAppIDAttrib(value))
@@ -414,6 +450,13 @@ static void iGlobalSet(const char* name, const char* value, int store)
   }
   else if (iupdrvSetGlobal(name, value))
     iGlobalTableSet(name, value, store);
+}
+
+IUP_SDK_API void iupHotKeyCall(int key)
+{
+  IFhotkey cb = (IFhotkey)IupGetFunction("HOTKEY_CB");
+  if (cb && cb(key) == IUP_CLOSE)
+    IupExitLoop();
 }
 
 IUP_API void IupSetGlobal(const char* name, const char* value)

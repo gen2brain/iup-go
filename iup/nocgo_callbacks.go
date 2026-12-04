@@ -623,6 +623,7 @@ var (
 	globalLeaveModal GlobalLeaveModalFunc
 
 	clipboardChanged ClipboardChangedFunc
+	hotKey           HotKeyFunc
 )
 
 var idleCB = purego.NewCallback(func() int {
@@ -691,6 +692,15 @@ var globalEnterModalCB = sync.OnceValue(func() uintptr {
 	})
 })
 
+var hotKeyCB = sync.OnceValue(func() uintptr {
+	return purego.NewCallback(func(key int32) int {
+		if hotKey != nil {
+			return hotKey(int(key))
+		}
+		return 0
+	})
+})
+
 var clipboardChangedCB = sync.OnceValue(func() uintptr {
 	return purego.NewCallback(func() int {
 		if clipboardChanged != nil {
@@ -736,6 +746,8 @@ func SetFunction(name string, fn interface{}) {
 			globalLeaveModal = nil
 		case "CLIPBOARDCHANGED_CB":
 			clipboardChanged = nil
+		case "HOTKEY_CB":
+			hotKey = nil
 		}
 		iupSetFunction(name, 0)
 		return
@@ -772,6 +784,9 @@ func SetFunction(name string, fn interface{}) {
 	case "CLIPBOARDCHANGED_CB":
 		clipboardChanged = fn.(ClipboardChangedFunc)
 		iupSetFunction("CLIPBOARDCHANGED_CB", clipboardChangedCB())
+	case "HOTKEY_CB":
+		hotKey = fn.(HotKeyFunc)
+		iupSetFunction("HOTKEY_CB", hotKeyCB())
 	}
 }
 

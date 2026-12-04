@@ -307,6 +307,17 @@ It may be used as an optimization in high performance applications.
 
 Primary shortcut modifier from the active Haiku keymap: "CTRL" (Windows-style) or "ALT" (BeOS default).
 
+### HOTKEYS
+
+System-wide hot keys, pressed in any application. The value is a list of key descriptions separated by spaces,
+for example "Ctrl+Alt+V Sys+F12", using the syntax of a menu item shortcut (see [IupMenuItem](../elem/iup_menuitem.md)).
+Setting it replaces the registered keys; NULL removes them all.
+When retrieved, returns the keys the system has granted; a key already taken by another application is not granted.
+When a key is pressed the global callback [HOTKEY_CB](../call/iup_hotkey_cb.md) is called.
+In macOS, Sys is the Command key.
+Supported in Win32, WinUI, macOS and the X11 drivers (GTK, GTK 4, Qt 6.2 or newer, QML, Motif, FLTK and EFL).
+Not supported in Wayland, in GNUstep, Haiku, Android, iOS and WebAssembly, and in the GTK, Qt, FLTK and EFL drivers in Windows and macOS.
+
 ### INPUTCALLBACKS
 
 Turn on/off ("YES" or "NO") the global callbacks used to intercept global mouse and keyboard events.

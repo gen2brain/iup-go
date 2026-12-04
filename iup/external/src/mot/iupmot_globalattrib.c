@@ -19,6 +19,10 @@
 
 #include "iupmot_drv.h"
 
+#ifndef __APPLE__
+#include "iupunix_hotkey.h"
+#endif
+
 
 static int mot_dispatchers_set = 0;
 static XtEventDispatchProc motKeyPressEventDispatchProc_OLD = NULL;
@@ -191,4 +195,47 @@ IUP_SDK_API char* iupdrvGetGlobal(const char* name)
     return NULL;
   }
   return NULL;
+}
+
+#ifndef __APPLE__
+static XtEventDispatchProc mot_hotkey_dispatch_old = NULL;
+static int mot_hotkey_dispatch = 0;
+
+static Boolean motHotKeyDispatch(XEvent* evt)
+{
+  if (iupUnixHotKeyPress(evt->xkey.keycode, evt->xkey.state))
+    return True;
+  return mot_hotkey_dispatch_old ? mot_hotkey_dispatch_old(evt) : False;
+}
+#endif
+
+IUP_SDK_API int iupdrvHotKeyRegister(int key)
+{
+#ifndef __APPLE__
+  if (!iupmot_display || !iupUnixHotKeyGrab(iupmot_display, DefaultRootWindow(iupmot_display), key))
+    return 0;
+  if (!mot_hotkey_dispatch)
+  {
+    mot_hotkey_dispatch_old = XtSetEventDispatcher(iupmot_display, KeyPress, motHotKeyDispatch);
+    mot_hotkey_dispatch = 1;
+  }
+  return 1;
+#else
+  (void)key;
+  return 0;
+#endif
+}
+
+IUP_SDK_API void iupdrvHotKeyUnregisterAll(void)
+{
+#ifndef __APPLE__
+  if (!iupmot_display)
+    return;
+  iupUnixHotKeyUngrabAll(iupmot_display, DefaultRootWindow(iupmot_display));
+  if (mot_hotkey_dispatch)
+  {
+    XtSetEventDispatcher(iupmot_display, KeyPress, mot_hotkey_dispatch_old);
+    mot_hotkey_dispatch = 0;
+  }
+#endif
 }

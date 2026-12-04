@@ -46,6 +46,7 @@ set(IUP_DRIVER_SOURCES
   "${CMAKE_CURRENT_SOURCE_DIR}/src/win/iupwin_keepawake.c"
   "${CMAKE_CURRENT_SOURCE_DIR}/src/win/iupwin_clipboardfiles.c"
   "${CMAKE_CURRENT_SOURCE_DIR}/src/win/iupwin_clipboardwatch.c"
+  "${CMAKE_CURRENT_SOURCE_DIR}/src/win/iupwin_hotkey.c"
   "${CMAKE_CURRENT_SOURCE_DIR}/src/win/iupwin_keyboardgrab.c"
   "${CMAKE_CURRENT_SOURCE_DIR}/src/win/iupwin_pointergrab.c"
   "${CMAKE_CURRENT_SOURCE_DIR}/src/win/iupwin_sharedlg.c"

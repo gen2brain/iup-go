@@ -198,3 +198,13 @@ IUP_SDK_API char* iupdrvGetGlobal(const char* name)
   if (iupStrEqual(name, "NETWORKHANDLE"))  return androidGetNetworkHandle();
   return NULL;
 }
+
+IUP_SDK_API int iupdrvHotKeyRegister(int key)
+{
+  (void)key;
+  return 0;
+}
+
+IUP_SDK_API void iupdrvHotKeyUnregisterAll(void)
+{
+}

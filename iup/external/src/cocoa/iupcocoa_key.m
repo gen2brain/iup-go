@@ -143,6 +143,19 @@ static Imac2iupkey s_macKeyMap[] = {
   {kVK_JIS_KeypadComma, K_KP_SEP}
 };
 
+IUP_DRV_API int iupcocoaKeyMacCode(int iup_code)
+{
+  int i;
+  if (iup_code >= 'A' && iup_code <= 'Z')
+    iup_code = iup_code - 'A' + 'a';
+  for (i = 0; i < (int)(sizeof(s_macKeyMap) / sizeof(s_macKeyMap[0])); i++)
+  {
+    if (s_macKeyMap[i].iupcode == iup_code)
+      return s_macKeyMap[i].maccode;
+  }
+  return -1;
+}
+
 static int iupObjectIsNativeContainer(Ihandle* ih)
 {
   if (ih->iclass->childtype != IUP_CHILDNONE &&

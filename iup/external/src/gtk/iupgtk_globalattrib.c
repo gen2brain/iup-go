@@ -9,6 +9,11 @@
 
 #include <gtk/gtk.h>
 
+#if defined(GDK_WINDOWING_X11) && !defined(_WIN32) && !defined(__APPLE__)
+#include <gdk/gdkx.h>
+#define IUPGTK_HOTKEY_X11
+#endif
+
 #include "iup.h"
 #include "iupcbs.h"
 
@@ -20,6 +25,10 @@
 #include "iup_dlglist.h"
 
 #include "iupgtk_drv.h"
+
+#ifdef IUPGTK_HOTKEY_X11
+#include "iupunix_hotkey.h"
+#endif
 
 
 static void iGdkEventFunc(GdkEvent* evt, gpointer data)
@@ -344,4 +353,63 @@ IUP_SDK_API char* iupdrvGetGlobal(const char* name)
     return NULL;
   }
   return NULL;
+}
+
+#ifdef IUPGTK_HOTKEY_X11
+static int gtk_hotkey_filter = 0;
+
+static GdkFilterReturn gtkHotKeyFilter(GdkXEvent* xevent, GdkEvent* event, gpointer data)
+{
+  XEvent* xev = (XEvent*)xevent;
+  (void)event;
+  (void)data;
+  if (xev->type == KeyPress && iupUnixHotKeyPress(xev->xkey.keycode, xev->xkey.state))
+    return GDK_FILTER_REMOVE;
+  return GDK_FILTER_CONTINUE;
+}
+
+static Display* gtkHotKeyDisplay(void)
+{
+  GdkDisplay* display = gdk_display_get_default();
+#if GTK_CHECK_VERSION(3, 0, 0)
+  if (!display || !GDK_IS_X11_DISPLAY(display))
+    return NULL;
+#else
+  if (!display)
+    return NULL;
+#endif
+  return GDK_DISPLAY_XDISPLAY(display);
+}
+#endif
+
+IUP_SDK_API int iupdrvHotKeyRegister(int key)
+{
+#ifdef IUPGTK_HOTKEY_X11
+  Display* xdisplay = gtkHotKeyDisplay();
+  if (!xdisplay || !iupUnixHotKeyGrab(xdisplay, gdk_x11_get_default_root_xwindow(), key))
+    return 0;
+  if (!gtk_hotkey_filter)
+  {
+    gdk_window_add_filter(gdk_get_default_root_window(), gtkHotKeyFilter, NULL);
+    gtk_hotkey_filter = 1;
+  }
+  return 1;
+#else
+  (void)key;
+  return 0;
+#endif
+}
+
+IUP_SDK_API void iupdrvHotKeyUnregisterAll(void)
+{
+#ifdef IUPGTK_HOTKEY_X11
+  Display* xdisplay = gtkHotKeyDisplay();
+  if (xdisplay)
+    iupUnixHotKeyUngrabAll(xdisplay, gdk_x11_get_default_root_xwindow());
+  if (gtk_hotkey_filter)
+  {
+    gdk_window_remove_filter(gdk_get_default_root_window(), gtkHotKeyFilter, NULL);
+    gtk_hotkey_filter = 0;
+  }
+#endif
 }
