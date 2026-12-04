@@ -71,7 +71,7 @@ static int iFontDlgList1_CB(Ihandle* list1, char* name, int item, int state)
     Ihandle* sample = IupGetDialogChild(list1, "SAMPLE");
     char* style = IupGetAttribute(sample, "FONTSTYLE");
     char* size = IupGetAttribute(sample, "FONTSIZE");
-    IupSetfAttribute(sample, "FONT", "%s, %s %s", name, style, size);
+    IupSetfAttribute(sample, "FONT", "%s, %s%s%s", name, style ? style : "", style && style[0] ? " " : "", size);
   }
   return IUP_DEFAULT;
 }

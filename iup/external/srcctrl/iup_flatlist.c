@@ -1591,7 +1591,7 @@ static int iFlatListSetItemFontStyleAttrib(Ihandle* ih, int pos, const char* val
   if (!iupGetFontInfo(font, typeface, sizeof(typeface), &size, &is_bold, &is_italic, &is_underline, &is_strikeout))
     return 0;
 
-  IupSetfAttributeId(ih, "ITEMFONT", pos, "%s, %s %d", typeface, value, size);
+  IupSetfAttributeId(ih, "ITEMFONT", pos, "%s, %s%s%d", typeface, value, value[0] ? " " : "", size);
 
   return 0;
 }

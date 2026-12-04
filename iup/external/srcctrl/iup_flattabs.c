@@ -2189,7 +2189,7 @@ static int iFlatTabsSetTabFontStyleAttrib(Ihandle* ih, int id, const char* value
   if (!iupGetFontInfo(font, typeface, sizeof(typeface), &size, &is_bold, &is_italic, &is_underline, &is_strikeout))
     return 0;
 
-  IupSetfAttributeId(ih, "TABFONT", id, "%s, %s %d", typeface, value, size);
+  IupSetfAttributeId(ih, "TABFONT", id, "%s, %s%s%d", typeface, value, value[0] ? " " : "", size);
 
   return 0;
 }
@@ -2302,7 +2302,7 @@ static int iFlatTabsSetTabsFontSizeAttrib(Ihandle* ih, const char* value)
   if (!iupGetFontInfo(font, typeface, sizeof(typeface), &size, &is_bold, &is_italic, &is_underline, &is_strikeout))
     return 0;
 
-  IupSetfAttribute(ih, "TABSFONT", "%s, %s%s%s%s %s", typeface, is_bold ? "Bold " : "", is_italic ? "Italic " : "", is_underline ? "Underline " : "", is_strikeout ? "Strikeout " : "", value);
+  IupSetfAttribute(ih, "TABSFONT", "%s, %s%s%s%s%s", typeface, is_bold ? "Bold " : "", is_italic ? "Italic " : "", is_underline ? "Underline " : "", is_strikeout ? "Strikeout " : "", value);
   return 0;
 }
 
@@ -2345,7 +2345,7 @@ static int iFlatTabsSetTabsFontStyleAttrib(Ihandle* ih, const char* value)
   if (!iupGetFontInfo(font, typeface, sizeof(typeface), &size, &is_bold, &is_italic, &is_underline, &is_strikeout))
     return 0;
 
-  IupSetfAttribute(ih, "TABSFONT", "%s, %s %d", typeface, value, size);
+  IupSetfAttribute(ih, "TABSFONT", "%s, %s%s%d", typeface, value, value[0] ? " " : "", size);
 
   return 0;
 }

@@ -198,7 +198,7 @@ static int winFontDlgPopup(Ihandle* ih, int x, int y)
   else
     height = iupWIN_PIXEL2PT(-height_pixels, res);   /* return in points */
 
-  iupAttribSetStrf(ih, "VALUE", "%s, %s%s%s%s %d", iupwinStrFromSystem(logfont.lfFaceName),
+  iupAttribSetStrf(ih, "VALUE", "%s, %s%s%s%s%d", iupwinStrFromSystem(logfont.lfFaceName),
                                                     is_bold?"Bold ":"",
                                                     is_italic?"Italic ":"",
                                                     is_underline?"Underline ":"",

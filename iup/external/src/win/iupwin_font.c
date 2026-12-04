@@ -157,7 +157,7 @@ static void winFontFromLogFont(LOGFONT* logfont, char* font, int font_size)
   int res = iupwinGetScreenRes();
   int size = iupWIN_PIXEL2PT(-height_pixels, res);  /* return in points */
 
-  snprintf(font, font_size, "%s, %s%s%s%s %d", iupwinStrFromSystem(logfont->lfFaceName),
+  snprintf(font, font_size, "%s, %s%s%s%s%d", iupwinStrFromSystem(logfont->lfFaceName),
                                                 is_bold?"Bold ":"",
                                                 is_italic?"Italic ":"",
                                                 is_underline?"Underline ":"",

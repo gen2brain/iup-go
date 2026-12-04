@@ -373,7 +373,7 @@ IUP_SDK_API int iupSetFontFaceAttrib(Ihandle* ih, const char* value)
   if (!iupGetFontInfo(font, typeface, sizeof(typeface), &size, &is_bold, &is_italic, &is_underline, &is_strikeout))
     return 0;
 
-  IupSetfAttribute(ih, "FONT", "%s, %s%s%s%s %d", value, is_bold ? "Bold " : "", is_italic ? "Italic " : "", is_underline ? "Underline " : "", is_strikeout ? "Strikeout " : "", size);
+  IupSetfAttribute(ih, "FONT", "%s, %s%s%s%s%d", value, is_bold ? "Bold " : "", is_italic ? "Italic " : "", is_underline ? "Underline " : "", is_strikeout ? "Strikeout " : "", size);
   return 0;
 }
 
@@ -413,7 +413,7 @@ IUP_SDK_API int iupSetFontSizeAttrib(Ihandle* ih, const char* value)
   if (!iupGetFontInfo(font, typeface, sizeof(typeface), &size, &is_bold, &is_italic, &is_underline, &is_strikeout))
     return 0;
 
-  IupSetfAttribute(ih, "FONT", "%s, %s%s%s%s %s", typeface, is_bold?"Bold ":"", is_italic?"Italic ":"", is_underline?"Underline ":"", is_strikeout?"Strikeout ":"", value);
+  IupSetfAttribute(ih, "FONT", "%s, %s%s%s%s%s", typeface, is_bold?"Bold ":"", is_italic?"Italic ":"", is_underline?"Underline ":"", is_strikeout?"Strikeout ":"", value);
   return 0;
 }
 
@@ -426,11 +426,17 @@ IUP_SDK_API char* iupGetFontStyleAttrib(Ihandle* ih)
     is_strikeout = 0;
   char typeface[1024];
   char* font = iupGetFontValue(ih);
+  char* style;
+  int len;
 
   if (!iupGetFontInfo(font, typeface, sizeof(typeface), &size, &is_bold, &is_italic, &is_underline, &is_strikeout))
     return NULL;
 
-  return iupStrReturnStrf("%s%s%s%s", is_bold ? "Bold " : "", is_italic ? "Italic " : "", is_underline ? "Underline " : "", is_strikeout ? "Strikeout " : "");
+  style = iupStrReturnStrf("%s%s%s%s", is_bold ? "Bold " : "", is_italic ? "Italic " : "", is_underline ? "Underline " : "", is_strikeout ? "Strikeout " : "");
+  len = (int)strlen(style);
+  if (len > 0 && style[len - 1] == ' ')
+    style[len - 1] = 0;
+  return style;
 }
 
 IUP_SDK_API int iupSetFontStyleAttrib(Ihandle* ih, const char* value)
@@ -451,7 +457,7 @@ IUP_SDK_API int iupSetFontStyleAttrib(Ihandle* ih, const char* value)
   if (!iupGetFontInfo(font, typeface, sizeof(typeface), &size, &is_bold, &is_italic, &is_underline, &is_strikeout))
     return 0;
 
-  IupSetfAttribute(ih, "FONT", "%s, %s %d", typeface, value, size);
+  IupSetfAttribute(ih, "FONT", "%s, %s%s%d", typeface, value, value[0] ? " " : "", size);
 
   return 0;
 }
@@ -493,7 +499,7 @@ int iupSetDefaultFontFaceGlobalAttrib(const char* value)
   if (!iupGetFontInfo(font, typeface, sizeof(typeface), &size, &is_bold, &is_italic, &is_underline, &is_strikeout))
     return 0;
 
-  IupSetfAttribute(NULL, "DEFAULTFONT", "%s, %s%s%s%s %d", value, is_bold ? "Bold " : "", is_italic ? "Italic " : "", is_underline ? "Underline " : "", is_strikeout ? "Strikeout " : "", size);
+  IupSetfAttribute(NULL, "DEFAULTFONT", "%s, %s%s%s%s%d", value, is_bold ? "Bold " : "", is_italic ? "Italic " : "", is_underline ? "Underline " : "", is_strikeout ? "Strikeout " : "", size);
 
   return 0;
 }
@@ -508,11 +514,17 @@ char* iupGetDefaultFontStyleGlobalAttrib(void)
   char typeface[1024];
 
   char* font = IupGetGlobal("DEFAULTFONT");
+  char* style;
+  int len;
 
   if (!iupGetFontInfo(font, typeface, sizeof(typeface), &size, &is_bold, &is_italic, &is_underline, &is_strikeout))
     return NULL;
 
-  return iupStrReturnStrf("%s%s%s%s", is_bold ? "Bold " : "", is_italic ? "Italic " : "", is_underline ? "Underline " : "", is_strikeout ? "Strikeout " : "");
+  style = iupStrReturnStrf("%s%s%s%s", is_bold ? "Bold " : "", is_italic ? "Italic " : "", is_underline ? "Underline " : "", is_strikeout ? "Strikeout " : "");
+  len = (int)strlen(style);
+  if (len > 0 && style[len - 1] == ' ')
+    style[len - 1] = 0;
+  return style;
 }
 
 int iupSetDefaultFontStyleGlobalAttrib(const char* value)
@@ -533,7 +545,7 @@ int iupSetDefaultFontStyleGlobalAttrib(const char* value)
   if (!iupGetFontInfo(font, typeface, sizeof(typeface), &size, &is_bold, &is_italic, &is_underline, &is_strikeout))
     return 0;
 
-  IupSetfAttribute(NULL, "DEFAULTFONT", "%s, %s %d", typeface, value, size);
+  IupSetfAttribute(NULL, "DEFAULTFONT", "%s, %s%s%d", typeface, value, value[0] ? " " : "", size);
 
   return 0;
 }
@@ -556,7 +568,7 @@ void iupSetDefaultFontSizeGlobalAttrib(const char* value)
   if (!iupGetFontInfo(font, typeface, sizeof(typeface), &size, &is_bold, &is_italic, &is_underline, &is_strikeout))
     return;
 
-  IupSetfAttribute(NULL, "DEFAULTFONT", "%s, %s%s%s%s %s", typeface, is_bold?"Bold ":"", is_italic?"Italic ":"", is_underline?"Underline ":"", is_strikeout?"Strikeout ":"", value);
+  IupSetfAttribute(NULL, "DEFAULTFONT", "%s, %s%s%s%s%s", typeface, is_bold?"Bold ":"", is_italic?"Italic ":"", is_underline?"Underline ":"", is_strikeout?"Strikeout ":"", value);
 }
 
 char* iupGetDefaultFontSizeGlobalAttrib(void)
