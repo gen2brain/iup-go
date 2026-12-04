@@ -24,6 +24,8 @@
 #include "iup_drvfont.h"
 #include "iup_tabs.h"
 #include "iup_image.h"
+#include "iup_drvdraw.h"
+#include "iup_draw.h"
 #include "iup_array.h"
 #include "iup_assert.h"
 
@@ -40,6 +42,7 @@
 #endif
 
 #define ITABS_CLOSE_SIZE 12
+#define ITABS_CLOSE_SPACING 3
 
 static void winTabsInitializeCloseImage(void)
 {
@@ -489,11 +492,15 @@ IUP_SDK_API void iupdrvTabsGetTabSize(Ihandle* ih, const char* tab_title, const 
   {
     width += 12;   /* padding around rotated text width */
     height += 30;  /* padding around rotated text height (which is text width) */
+    if (ih->data->show_close)
+      height += 2 * ITABS_CLOSE_SPACING;
   }
   else
   {
     width += 30;   /* padding around text width */
     height += 12;  /* padding around text height */
+    if (ih->data->show_close)
+      width += 2 * ITABS_CLOSE_SPACING;
   }
 
   if (tab_width) *tab_width = width;
@@ -837,14 +844,19 @@ static void winTabsDeleteItem(Ihandle* ih, int p, HWND tab_container)
 /* winTabs - Sets and Gets Attrib                                           */
 /* ------------------------------------------------------------------------- */
 
+static void winTabsUpdatePadding(Ihandle* ih)
+{
+  int extra = (ih->data->show_close)? ITABS_CLOSE_SIZE + ITABS_CLOSE_SPACING: 0;
+  SendMessage(ih->handle, TCM_SETPADDING, 0, MAKELPARAM(ih->data->horiz_padding + extra, ih->data->vert_padding));
+}
+
 static int winTabsSetTabPaddingAttrib(Ihandle* ih, const char* value)
 {
   iupStrToIntInt(value, &ih->data->horiz_padding, &ih->data->vert_padding, 'x');
 
   if (ih->handle)
   {
-    int extra_h = (ih->data->show_close)? ITABS_CLOSE_SIZE: 0;
-    SendMessage(ih->handle, TCM_SETPADDING, 0, MAKELPARAM(ih->data->horiz_padding + extra_h, ih->data->vert_padding));
+    winTabsUpdatePadding(ih);
     return 0;
   }
   else
@@ -1248,6 +1260,337 @@ static int winTabsWmNotify(Ihandle* ih, NMHDR* msg_info, int* result)
   return 0; /* result not used */
 }
 
+static void winTabsDrawRotateText(HDC hDC, char* text, int x, int y, HFONT hFont, COLORREF fgcolor, int align)
+{
+  COLORREF oldcolor;
+  HFONT hOldFont;
+
+  LOGFONT lf;
+  GetObject(hFont, sizeof(LOGFONT), &lf);  /* get current font */
+  if (align)   /* bottom to top */
+  {
+    lf.lfEscapement = 900;  /* rotate 90 degrees CCW */
+    lf.lfOrientation = 900;
+  }
+  else         /* top to bottom */
+  {
+    lf.lfEscapement = -900;  /* rotate 90 degrees CW */
+    lf.lfOrientation = -900;
+  }
+  hFont = CreateFontIndirect(&lf);  /* set font in order to rotate text */
+
+  hOldFont = (HFONT)SelectObject(hDC, hFont);
+
+  SetTextAlign(hDC, align ? TA_TOP | TA_LEFT : TA_BOTTOM | TA_LEFT);
+  SetBkMode(hDC, TRANSPARENT);
+  oldcolor = SetTextColor(hDC, fgcolor);
+
+  {
+    int len = (int)strlen(text);
+    TCHAR* str = iupwinStrToSystemLen(text, &len);
+    TextOut(hDC, x, y, str, len);
+  }
+
+  SelectObject(hDC, hOldFont);
+  SetTextColor(hDC, oldcolor);
+  SetBkMode(hDC, OPAQUE);
+
+  DeleteObject(hFont);
+}
+
+static void winTabsDrawTab(Ihandle* ih, HDC hDC, int p, int width, int height, COLORREF fgcolor)
+{
+  HBITMAP hBitmapClose;
+  HFONT hFont = (HFONT)iupwinGetHFontAttrib(ih);
+  TCHAR title[256] = TEXT("");
+  TCITEM tci;
+  HIMAGELIST image_list = (HIMAGELIST)SendMessage(ih->handle, TCM_GETIMAGELIST, 0, 0);
+  int imgW = 0, imgH = 0, txtW = 0, txtH = 0,
+    bpp, style = 0, x = 0, y = 0, border = 4;
+  char* str = NULL, *value = NULL;
+  int high_p, press_p;
+
+  tci.mask = TCIF_TEXT | TCIF_IMAGE;
+  tci.pszText = title;
+  tci.cchTextMax = 255;
+  SendMessage(ih->handle, TCM_GETITEM, (WPARAM)p, (LPARAM)(&tci));
+
+  if (title[0])
+  {
+    value = iupwinStrFromSystem(title);
+    str = iupStrProcessMnemonic(value, NULL, 0);   /* remove & */
+    iupdrvFontGetMultiLineStringSize(ih, str, &txtW, &txtH);
+  }
+
+  if (tci.iImage != -1)
+  {
+    IMAGEINFO pImgInfo;
+    ImageList_GetImageInfo(image_list, tci.iImage, &pImgInfo);
+    imgW = pImgInfo.rcImage.right - pImgInfo.rcImage.left;
+    imgH = pImgInfo.rcImage.bottom - pImgInfo.rcImage.top;
+  }
+
+  hBitmapClose = NULL;
+  bpp = 0;
+  if (ih->data->show_close)
+  {
+    high_p = iupAttribGetInt(ih, "_IUPTABS_CLOSEHIGH");
+    if (high_p == p)
+      hBitmapClose = iupImageGetImage("IMGCLOSEHIGH", ih, 0, NULL);
+    else
+      hBitmapClose = iupImageGetImageTint("IMGCLOSE", ih, 0, NULL, iupDrawColor(GetRValue(fgcolor), GetGValue(fgcolor), GetBValue(fgcolor), 255));
+    if (!hBitmapClose)
+    {
+      if (str && str != value) free(str);
+      return;
+    }
+
+    iupdrvImageGetInfo(hBitmapClose, NULL, NULL, &bpp);
+  }
+
+  /* Draw image tab, title tab and close image */
+  if (ih->data->type == ITABS_BOTTOM || ih->data->type == ITABS_TOP)
+  {
+    x = border;
+
+    if (tci.iImage != -1)
+    {
+      y = (height - imgH) / 2;
+      ImageList_Draw(image_list, tci.iImage, hDC, x, y, ILD_NORMAL);
+      x += imgW + border;
+    }
+
+    if (title[0])
+    {
+      y = (height - txtH) / 2;
+      iupwinDrawText(hDC, str, x, y, txtW, txtH, hFont, fgcolor, style);
+    }
+
+    x = width - border - ITABS_CLOSE_SIZE;
+    y = (height - ITABS_CLOSE_SIZE) / 2;
+  }
+  else if(ih->data->type == ITABS_LEFT)
+  {
+    y = height;
+
+    if (tci.iImage != -1)
+    {
+      x = (width - imgW) / 2;
+      y -= border + imgH;
+      ImageList_Draw(image_list, tci.iImage, hDC, x, y, ILD_NORMAL);  /* Tab image is already rotated into the list! */
+    }
+
+    if (title[0])
+    {
+      x = (width - txtH) / 2;  /* text is rotated switch W/H */
+      y -= border;
+      winTabsDrawRotateText(hDC, str, x, y, hFont, fgcolor, 1);
+    }
+
+    x = (width - ITABS_CLOSE_SIZE) / 2;
+    y = border;
+  }
+  else  /* ITABS_RIGHT */
+  {
+    y = border;
+
+    if (tci.iImage != -1)
+    {
+      x = (width - imgW) / 2;
+      ImageList_Draw(image_list, tci.iImage, hDC, x, y, ILD_NORMAL);  /* Tab image is already rotated into the list! */
+      y += imgH + border;
+    }
+
+    if (title[0])
+    {
+      x = (width - txtH) / 2;  /* text is rotated switch W/H */
+      winTabsDrawRotateText(hDC, str, x, y, hFont, fgcolor, 0);
+    }
+
+    x = (width - ITABS_CLOSE_SIZE) / 2;
+    y = height - border - ITABS_CLOSE_SIZE;
+  }
+
+  if (ih->data->show_close)
+  {
+    press_p = iupAttribGetInt(ih, "_IUPTABS_CLOSEPRESS");
+    if (press_p == p)
+    {
+      x++;
+      y++;
+    }
+
+    iupwinDrawBitmap(hDC, hBitmapClose, x, y, ITABS_CLOSE_SIZE, ITABS_CLOSE_SIZE, ITABS_CLOSE_SIZE, ITABS_CLOSE_SIZE, bpp);
+  }
+
+  if (str && str != value) free(str);
+}
+
+static void winTabsDrawItem(Ihandle* ih, DRAWITEMSTRUCT* drawitem)
+{
+  HDC hDC;
+  iupwinBitmapDC bmpDC;
+  RECT rect;
+  int x, y, width, height, p;
+  COLORREF fgcolor;
+  COLORREF bgcolor;
+
+  /* If there are no tab items, skip this message */
+  if (drawitem->itemID == -1)
+    return;
+
+  p = drawitem->itemID;
+
+  x = drawitem->rcItem.left;
+  y = drawitem->rcItem.top;
+  width = drawitem->rcItem.right - drawitem->rcItem.left;
+  height = drawitem->rcItem.bottom - drawitem->rcItem.top;
+
+  hDC = iupwinDrawCreateBitmapDC(&bmpDC, drawitem->hDC, x, y, width, height);
+
+  if (iupwinGetParentBgColor(ih, &bgcolor))
+  {
+    SetDCBrushColor(hDC, bgcolor);
+    SetRect(&rect, 0, 0, width, height);
+    FillRect(hDC, &rect, (HBRUSH)GetStockObject(DC_BRUSH));
+  }
+
+  if (drawitem->itemState & ODS_DISABLED)
+    fgcolor = GetSysColor(COLOR_GRAYTEXT);
+  else
+  {
+    Ihandle* child = IupGetChild(ih, winTabsPosFixFromWin(ih, p));
+    unsigned char r, g, b;
+    if (child && iupStrToRGB(iupAttribGet(child, "TABFORECOLOR"), &r, &g, &b))
+      fgcolor = RGB(r, g, b);
+    else if (!iupwinGetColorRef(ih, "FGCOLOR", &fgcolor))
+      fgcolor = GetSysColor(COLOR_WINDOWTEXT);
+  }
+
+  winTabsDrawTab(ih, hDC, p, width, height, fgcolor);
+
+  /* If the item has the focus, draw the focus rectangle */
+  if (drawitem->itemState & ODS_FOCUS)
+    iupwinDrawFocusRect(hDC, 0, 0, width, height);
+
+  iupwinDrawDestroyBitmapDC(&bmpDC);
+}
+
+static void winTabsDarkPaintOutline(HDC hDC, int type, RECT* rc)
+{
+  if (type == ITABS_TOP)
+  {
+    MoveToEx(hDC, rc->left, rc->bottom - 1, NULL);
+    LineTo(hDC, rc->left, rc->top);
+    LineTo(hDC, rc->right - 1, rc->top);
+    LineTo(hDC, rc->right - 1, rc->bottom);
+  }
+  else if (type == ITABS_BOTTOM)
+  {
+    MoveToEx(hDC, rc->left, rc->top, NULL);
+    LineTo(hDC, rc->left, rc->bottom - 1);
+    LineTo(hDC, rc->right - 1, rc->bottom - 1);
+    LineTo(hDC, rc->right - 1, rc->top - 1);
+  }
+  else if (type == ITABS_LEFT)
+  {
+    MoveToEx(hDC, rc->right - 1, rc->top, NULL);
+    LineTo(hDC, rc->left, rc->top);
+    LineTo(hDC, rc->left, rc->bottom - 1);
+    LineTo(hDC, rc->right, rc->bottom - 1);
+  }
+  else
+  {
+    MoveToEx(hDC, rc->left, rc->top, NULL);
+    LineTo(hDC, rc->right - 1, rc->top);
+    LineTo(hDC, rc->right - 1, rc->bottom - 1);
+    LineTo(hDC, rc->left - 1, rc->bottom - 1);
+  }
+}
+
+static void winTabsDarkPaint(Ihandle* ih, HDC hDC)
+{
+  int count = (int)SendMessage(ih->handle, TCM_GETITEMCOUNT, 0, 0);
+  int sel = (int)SendMessage(ih->handle, TCM_GETCURSEL, 0, 0);
+  int type = ih->data->type;
+  UINT state = IsWindowEnabled(ih->handle)? 0: ODS_DISABLED;
+  iupwinBitmapDC bmpDC;
+  RECT client, frame, rc;
+  COLORREF bgcolor;
+  long line;
+  HPEN pen, old_pen;
+  HBRUSH old_brush;
+  HDC hMemDC;
+  int p;
+
+  GetClientRect(ih->handle, &client);
+  hMemDC = iupwinDrawCreateBitmapDC(&bmpDC, hDC, 0, 0, client.right, client.bottom);
+
+  if (!iupwinGetParentBgColor(ih, &bgcolor))
+    bgcolor = GetSysColor(COLOR_BTNFACE);
+  line = iupDrawCalcSeparatorColor(iupDrawColor(GetRValue(bgcolor), GetGValue(bgcolor), GetBValue(bgcolor), 255));
+
+  SetDCBrushColor(hMemDC, bgcolor);
+  FillRect(hMemDC, &client, (HBRUSH)GetStockObject(DC_BRUSH));
+
+  frame = client;
+  for (p = 0; p < count; p++)
+  {
+    SendMessage(ih->handle, TCM_GETITEMRECT, (WPARAM)p, (LPARAM)&rc);
+    if (type == ITABS_TOP && rc.bottom > frame.top) frame.top = rc.bottom;
+    else if (type == ITABS_BOTTOM && rc.top < frame.bottom) frame.bottom = rc.top;
+    else if (type == ITABS_LEFT && rc.right > frame.left) frame.left = rc.right;
+    else if (type == ITABS_RIGHT && rc.left < frame.right) frame.right = rc.left;
+  }
+
+  pen = CreatePen(PS_SOLID, 1, RGB(iupDrawRed(line), iupDrawGreen(line), iupDrawBlue(line)));
+  old_pen = (HPEN)SelectObject(hMemDC, pen);
+  old_brush = (HBRUSH)SelectObject(hMemDC, GetStockObject(NULL_BRUSH));
+  Rectangle(hMemDC, frame.left, frame.top, frame.right, frame.bottom);
+
+  for (p = 0; p < count; p++)
+  {
+    DRAWITEMSTRUCT drawitem;
+
+    if (p == sel)
+      continue;
+
+    SendMessage(ih->handle, TCM_GETITEMRECT, (WPARAM)p, (LPARAM)&rc);
+    memset(&drawitem, 0, sizeof(DRAWITEMSTRUCT));
+    drawitem.itemID = p;
+    drawitem.itemState = state;
+    drawitem.hDC = hMemDC;
+    drawitem.rcItem = rc;
+    winTabsDrawItem(ih, &drawitem);
+    winTabsDarkPaintOutline(hMemDC, type, &rc);
+  }
+
+  if (sel >= 0)
+  {
+    DRAWITEMSTRUCT drawitem;
+
+    SendMessage(ih->handle, TCM_GETITEMRECT, (WPARAM)sel, (LPARAM)&rc);
+    if (type == ITABS_TOP) { rc.left -= 2; rc.right += 2; rc.top -= 2; rc.bottom += 1; }
+    else if (type == ITABS_BOTTOM) { rc.left -= 2; rc.right += 2; rc.top -= 1; rc.bottom += 2; }
+    else if (type == ITABS_LEFT) { rc.left -= 2; rc.right += 1; rc.top -= 2; rc.bottom += 2; }
+    else { rc.left -= 1; rc.right += 2; rc.top -= 2; rc.bottom += 2; }
+
+    memset(&drawitem, 0, sizeof(DRAWITEMSTRUCT));
+    drawitem.itemID = sel;
+    drawitem.itemState = state | ODS_SELECTED | ((GetFocus() == ih->handle)? ODS_FOCUS: 0);
+    drawitem.hDC = hMemDC;
+    drawitem.rcItem = rc;
+    winTabsDrawItem(ih, &drawitem);
+    winTabsDarkPaintOutline(hMemDC, type, &rc);
+  }
+
+  SelectObject(hMemDC, old_brush);
+  SelectObject(hMemDC, old_pen);
+  DeleteObject(pen);
+
+  iupwinDrawDestroyBitmapDC(&bmpDC);
+}
+
 static int winTabsMsgProc(Ihandle* ih, UINT msg, WPARAM wp, LPARAM lp, LRESULT* result)
 {
   switch (msg)
@@ -1280,11 +1623,22 @@ static int winTabsMsgProc(Ihandle* ih, UINT msg, WPARAM wp, LPARAM lp, LRESULT* 
     return 1;
   }
   case WM_PAINT:
-    if (iupAttribGetInt(ih, "_IUPTABS_DRAGGING"))
+    if (iupwinDarkModeEnabled() || iupAttribGetInt(ih, "_IUPTABS_DRAGGING"))
     {
-      WNDPROC oldProc = (WNDPROC)IupGetCallback(ih, "_IUPWIN_OLDWNDPROC_CB");
-      CallWindowProc(oldProc, ih->handle, msg, wp, lp);
+      if (iupwinDarkModeEnabled())
+      {
+        PAINTSTRUCT ps;
+        HDC hDC = BeginPaint(ih->handle, &ps);
+        winTabsDarkPaint(ih, hDC);
+        EndPaint(ih->handle, &ps);
+      }
+      else
+      {
+        WNDPROC oldProc = (WNDPROC)IupGetCallback(ih, "_IUPWIN_OLDWNDPROC_CB");
+        CallWindowProc(oldProc, ih->handle, msg, wp, lp);
+      }
 
+      if (iupAttribGetInt(ih, "_IUPTABS_DRAGGING"))
       {
         HDC hdc = GetDC(ih->handle);
         int target = iupAttribGetInt(ih, "_IUPTABS_DRAG_TARGET");
@@ -1519,224 +1873,6 @@ static int winTabsMsgProc(Ihandle* ih, UINT msg, WPARAM wp, LPARAM lp, LRESULT* 
   return iupwinBaseContainerMsgProc(ih, msg, wp, lp, result);
 }
 
-static void winTabsDrawRotateText(HDC hDC, char* text, int x, int y, HFONT hFont, COLORREF fgcolor, int align)
-{
-  COLORREF oldcolor;
-  HFONT hOldFont;
-
-  LOGFONT lf;
-  GetObject(hFont, sizeof(LOGFONT), &lf);  /* get current font */
-  if (align)   /* bottom to top */
-  {
-    lf.lfEscapement = 900;  /* rotate 90 degrees CCW */
-    lf.lfOrientation = 900;
-  }
-  else         /* top to bottom */
-  {
-    lf.lfEscapement = -900;  /* rotate 90 degrees CW */
-    lf.lfOrientation = -900;
-  }
-  hFont = CreateFontIndirect(&lf);  /* set font in order to rotate text */
-
-  hOldFont = (HFONT)SelectObject(hDC, hFont);
-
-  SetTextAlign(hDC, align ? TA_TOP | TA_LEFT : TA_BOTTOM | TA_LEFT);
-  SetBkMode(hDC, TRANSPARENT);
-  oldcolor = SetTextColor(hDC, fgcolor);
-
-  {
-    int len = (int)strlen(text);
-    TCHAR* str = iupwinStrToSystemLen(text, &len);
-    TextOut(hDC, x, y, str, len);
-  }
-
-  SelectObject(hDC, hOldFont);
-  SetTextColor(hDC, oldcolor);
-  SetBkMode(hDC, OPAQUE);
-
-  DeleteObject(hFont);
-}
-
-static void winTabsDrawTab(Ihandle* ih, HDC hDC, int p, int width, int height, COLORREF fgcolor)
-{
-  HBITMAP hBitmapClose;
-  HFONT hFont = (HFONT)iupwinGetHFontAttrib(ih);
-  TCHAR title[256] = TEXT("");
-  TCITEM tci;
-  HIMAGELIST image_list = (HIMAGELIST)SendMessage(ih->handle, TCM_GETIMAGELIST, 0, 0);
-  int imgW = 0, imgH = 0, txtW = 0, txtH = 0,
-    bpp, style = 0, x = 0, y = 0, border = 4;
-  char* str = NULL, *value = NULL;
-  int high_p, press_p;
-
-  tci.mask = TCIF_TEXT | TCIF_IMAGE;
-  tci.pszText = title;
-  tci.cchTextMax = 255;
-  SendMessage(ih->handle, TCM_GETITEM, (WPARAM)p, (LPARAM)(&tci));
-
-  if (title[0])
-  {
-    value = iupwinStrFromSystem(title);
-    str = iupStrProcessMnemonic(value, NULL, 0);   /* remove & */
-    iupdrvFontGetMultiLineStringSize(ih, str, &txtW, &txtH);
-  }
-
-  if (tci.iImage != -1)
-  {
-    IMAGEINFO pImgInfo;
-    ImageList_GetImageInfo(image_list, tci.iImage, &pImgInfo);
-    imgW = pImgInfo.rcImage.right - pImgInfo.rcImage.left;
-    imgH = pImgInfo.rcImage.bottom - pImgInfo.rcImage.top;
-  }
-
-  hBitmapClose = NULL;
-  bpp = 0;
-  if (ih->data->show_close)
-  {
-    high_p = iupAttribGetInt(ih, "_IUPTABS_CLOSEHIGH");
-    if (high_p == p)
-      hBitmapClose = iupImageGetImage("IMGCLOSEHIGH", ih, 0, NULL);
-    else
-      hBitmapClose = iupImageGetImage("IMGCLOSE", ih, 0, NULL);
-    if (!hBitmapClose)
-    {
-      if (str && str != value) free(str);
-      return;
-    }
-
-    iupdrvImageGetInfo(hBitmapClose, NULL, NULL, &bpp);
-  }
-
-  /* Draw image tab, title tab and close image */
-  if (ih->data->type == ITABS_BOTTOM || ih->data->type == ITABS_TOP)
-  {
-    x = border;
-
-    if (tci.iImage != -1)
-    {
-      y = (height - imgH) / 2;
-      ImageList_Draw(image_list, tci.iImage, hDC, x, y, ILD_NORMAL);
-      x += imgW + border;
-    }
-
-    if (title[0])
-    {
-      y = (height - txtH) / 2;
-      iupwinDrawText(hDC, str, x, y, txtW, txtH, hFont, fgcolor, style);
-    }
-
-    x = width - border - ITABS_CLOSE_SIZE;
-    y = (height - ITABS_CLOSE_SIZE) / 2;
-  }
-  else if(ih->data->type == ITABS_LEFT)
-  {
-    y = height;
-
-    if (tci.iImage != -1)
-    {
-      x = (width - imgW) / 2;
-      y -= border + imgH;
-      ImageList_Draw(image_list, tci.iImage, hDC, x, y, ILD_NORMAL);  /* Tab image is already rotated into the list! */
-    }
-
-    if (title[0])
-    {
-      x = (width - txtH) / 2;  /* text is rotated switch W/H */
-      y -= border;
-      winTabsDrawRotateText(hDC, str, x, y, hFont, fgcolor, 1);
-    }
-
-    x = (width - ITABS_CLOSE_SIZE) / 2;
-    y = border;
-  }
-  else  /* ITABS_RIGHT */
-  {
-    y = border;
-
-    if (tci.iImage != -1)
-    {
-      x = (width - imgW) / 2;
-      ImageList_Draw(image_list, tci.iImage, hDC, x, y, ILD_NORMAL);  /* Tab image is already rotated into the list! */
-      y += imgH + border;
-    }
-
-    if (title[0])
-    {
-      x = (width - txtH) / 2;  /* text is rotated switch W/H */
-      winTabsDrawRotateText(hDC, str, x, y, hFont, fgcolor, 0);
-    }
-
-    x = (width - ITABS_CLOSE_SIZE) / 2;
-    y = height - border - ITABS_CLOSE_SIZE;
-  }
-
-  if (ih->data->show_close)
-  {
-    press_p = iupAttribGetInt(ih, "_IUPTABS_CLOSEPRESS");
-    if (press_p == p)
-    {
-      x++;
-      y++;
-    }
-
-    iupwinDrawBitmap(hDC, hBitmapClose, x, y, ITABS_CLOSE_SIZE, ITABS_CLOSE_SIZE, ITABS_CLOSE_SIZE, ITABS_CLOSE_SIZE, bpp);
-  }
-
-  if (str && str != value) free(str);
-}
-
-static void winTabsDrawItem(Ihandle* ih, DRAWITEMSTRUCT* drawitem)
-{
-  HDC hDC;
-  iupwinBitmapDC bmpDC;
-  RECT rect;
-  int x, y, width, height, p;
-  COLORREF fgcolor;
-  COLORREF bgcolor;
-
-  /* called only when SHOWCLOSE=Yes */
-
-  /* If there are no tab items, skip this message */
-  if (drawitem->itemID == -1)
-    return;
-
-  p = drawitem->itemID;
-
-  x = drawitem->rcItem.left;
-  y = drawitem->rcItem.top;
-  width = drawitem->rcItem.right - drawitem->rcItem.left;
-  height = drawitem->rcItem.bottom - drawitem->rcItem.top;
-
-  hDC = iupwinDrawCreateBitmapDC(&bmpDC, drawitem->hDC, x, y, width, height);
-
-  if (iupwinGetParentBgColor(ih, &bgcolor))
-  {
-    SetDCBrushColor(hDC, bgcolor);
-    SetRect(&rect, 0, 0, width, height);
-    FillRect(hDC, &rect, (HBRUSH)GetStockObject(DC_BRUSH));
-  }
-
-  if (drawitem->itemState & ODS_DISABLED)
-    fgcolor = GetSysColor(COLOR_GRAYTEXT);
-  else
-  {
-    Ihandle* child = IupGetChild(ih, winTabsPosFixFromWin(ih, p));
-    unsigned char r, g, b;
-    if (child && iupStrToRGB(iupAttribGet(child, "TABFORECOLOR"), &r, &g, &b))
-      fgcolor = RGB(r, g, b);
-    else if (!iupwinGetColorRef(ih, "FGCOLOR", &fgcolor))
-      fgcolor = GetSysColor(COLOR_WINDOWTEXT);
-  }
-
-  winTabsDrawTab(ih, hDC, p, width, height, fgcolor);
-
-  /* If the item has the focus, draw the focus rectangle */
-  if (drawitem->itemState & ODS_FOCUS)
-    iupwinDrawFocusRect(hDC, 0, 0, width, height);
-
-  iupwinDrawDestroyBitmapDC(&bmpDC);
-}
-
 static int winTabsSetShowCloseAttrib(Ihandle* ih, const char* value)
 {
   int prev = ih->data->show_close;
@@ -1751,7 +1887,7 @@ static int winTabsSetShowCloseAttrib(Ihandle* ih, const char* value)
       dwStyle |= TCS_OWNERDRAWFIXED;
       SetWindowLong(ih->handle, GWL_STYLE, dwStyle);
 
-      SendMessage(ih->handle, TCM_SETPADDING, 0, MAKELPARAM(ih->data->horiz_padding + ITABS_CLOSE_SIZE, ih->data->vert_padding));
+      winTabsUpdatePadding(ih);
 
       iupAttribSetInt(ih, "_IUPTABS_CLOSEHIGH", -1);
       iupAttribSetInt(ih, "_IUPTABS_CLOSEPRESS", -1);
@@ -1763,7 +1899,7 @@ static int winTabsSetShowCloseAttrib(Ihandle* ih, const char* value)
     }
     else
     {
-      SendMessage(ih->handle, TCM_SETPADDING, 0, MAKELPARAM(ih->data->horiz_padding, ih->data->vert_padding));
+      winTabsUpdatePadding(ih);
 
       iupAttribSet(ih, "_IUPTABS_CLOSEHIGH", NULL);
       iupAttribSet(ih, "_IUPTABS_CLOSEPRESS", NULL);
@@ -1906,7 +2042,7 @@ static int winTabsMapMethod(Ihandle* ih)
   if (ih->data->show_close)
   {
     /* change tab width to draw a close image */
-    SendMessage(ih->handle, TCM_SETPADDING, 0, MAKELPARAM(ITABS_CLOSE_SIZE, 0));
+    winTabsUpdatePadding(ih);
 
     iupAttribSetInt(ih, "_IUPTABS_CLOSEHIGH", -1);
     iupAttribSetInt(ih, "_IUPTABS_CLOSEPRESS", -1);
