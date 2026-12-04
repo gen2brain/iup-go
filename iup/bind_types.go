@@ -295,6 +295,18 @@ type PostMessageFunc func(Ihandle, string, int, any) int
 // of the title bar or an equivalent action.
 type CloseFunc func(Ihandle) int
 
+// PointerGrabFunc for POINTERGRAB_CB callback.
+// Called when the pointer grab requested with POINTERGRAB starts ("CONFINE" or "LOCK"), is refused or ends ("NO").
+//
+// https://gen2brain.github.io/iup-go/elem/iup_canvas.html
+type PointerGrabFunc func(ih Ihandle, mode string) int
+
+// RelMotionFunc for RELMOTION_CB callback.
+// Called with the relative pointer motion while POINTERGRAB is LOCK.
+//
+// https://gen2brain.github.io/iup-go/elem/iup_canvas.html
+type RelMotionFunc func(ih Ihandle, dx, dy float64, status string) int
+
 // KeyboardGrabFunc for KEYBOARDGRAB_CB callback.
 // Called when the keyboard grab requested with KEYBOARDGRAB is granted (1), refused or released (0).
 //

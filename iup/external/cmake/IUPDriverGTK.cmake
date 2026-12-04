@@ -27,6 +27,9 @@ if(UNIX AND NOT APPLE)
   if(NOT IUP_USE_XEMBED)
     list(APPEND _GTK_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/src/unix/iupunix_sni.c")
   endif()
+  if(NOT IUP_BACKEND STREQUAL "gtk2")
+    list(APPEND _GTK_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/src/unix/iupunix_wlpointer.c")
+  endif()
 elseif(APPLE)
   list(APPEND _GTK_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/src/cocoa/iupcocoa_help.m"

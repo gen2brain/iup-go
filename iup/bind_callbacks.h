@@ -318,6 +318,16 @@ static void goIupSetCloseFunc(Ihandle *ih) {
 	IupSetCallback(ih, "CLOSE_CB", (Icallback) goIupCloseCB);
 }
 
+CGO_EXPORT extern int goIupPointerGrabCB(void *, void *mode);
+static void goIupSetPointerGrabFunc(Ihandle *ih) {
+	IupSetCallback(ih, "POINTERGRAB_CB", (Icallback) goIupPointerGrabCB);
+}
+
+CGO_EXPORT extern int goIupRelMotionCB(void *, double dx, double dy, void *status);
+static void goIupSetRelMotionFunc(Ihandle *ih) {
+	IupSetCallback(ih, "RELMOTION_CB", (Icallback) goIupRelMotionCB);
+}
+
 CGO_EXPORT extern int goIupKeyboardGrabCB(void *, int granted);
 static void goIupSetKeyboardGrabFunc(Ihandle *ih) {
 	IupSetCallback(ih, "KEYBOARDGRAB_CB", (Icallback) goIupKeyboardGrabCB);

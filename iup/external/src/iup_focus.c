@@ -301,6 +301,8 @@ IUP_SDK_API void iupCallGetFocusCb(Ihandle* ih)
 
   if (ih->iclass->nativetype == IUP_TYPECANVAS && iupAttribGet(ih, "_IUPCANVAS_GRAB_REQUEST"))
     iupdrvCanvasKeyboardGrab(ih, 1);
+  if (ih->iclass->nativetype == IUP_TYPECANVAS && iupAttribGet(ih, "_IUPCANVAS_PGRAB_REQUEST"))
+    iupdrvCanvasPointerGrab(ih, iupAttribGet(ih, "_IUPCANVAS_PGRAB_REQUEST"));
 
   if (iupAttribGetBoolean(ih, "PROPAGATEFOCUS"))
   {
@@ -326,8 +328,10 @@ IUP_SDK_API void iupCallKillFocusCb(Ihandle* ih)
   if (ih != IupGetFocus())  /* avoid duplicate messages */
     return;
 
-  if (ih->iclass->nativetype == IUP_TYPECANVAS && iupAttribGet(ih, "_IUPCANVAS_GRAB_ACTIVE"))
+  if (ih->iclass->nativetype == IUP_TYPECANVAS && (iupAttribGet(ih, "_IUPCANVAS_GRAB_REQUEST") || iupAttribGet(ih, "_IUPCANVAS_GRAB_ACTIVE")))
     iupdrvCanvasKeyboardGrab(ih, 0);
+  if (ih->iclass->nativetype == IUP_TYPECANVAS && (iupAttribGet(ih, "_IUPCANVAS_PGRAB_REQUEST") || iupAttribGet(ih, "_IUPCANVAS_PGRAB_ACTIVE")))
+    iupdrvCanvasPointerGrab(ih, NULL);
 
   cb = IupGetCallback(ih, "KILLFOCUS_CB");
   if (cb) cb(ih);

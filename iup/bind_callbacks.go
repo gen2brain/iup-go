@@ -1059,6 +1059,38 @@ func setCloseFunc(ih Ihandle, f CloseFunc) {
 
 //--------------------
 
+//export goIupPointerGrabCB
+func goIupPointerGrabCB(ih unsafe.Pointer, mode unsafe.Pointer) C.int {
+	f := loadCallback((Ihandle)(ih), "_IUPGO_POINTERGRAB_CB").Value().(PointerGrabFunc)
+
+	return C.int(f((Ihandle)(ih), C.GoString((*C.char)(mode))))
+}
+
+// setPointerGrabFunc for POINTERGRAB_CB.
+func setPointerGrabFunc(ih Ihandle, f PointerGrabFunc) {
+	storeCallback(ih, "_IUPGO_POINTERGRAB_CB", f)
+
+	C.goIupSetPointerGrabFunc(ih.ptr())
+}
+
+//--------------------
+
+//export goIupRelMotionCB
+func goIupRelMotionCB(ih unsafe.Pointer, dx, dy C.double, status unsafe.Pointer) C.int {
+	f := loadCallback((Ihandle)(ih), "_IUPGO_RELMOTION_CB").Value().(RelMotionFunc)
+
+	return C.int(f((Ihandle)(ih), float64(dx), float64(dy), C.GoString((*C.char)(status))))
+}
+
+// setRelMotionFunc for RELMOTION_CB.
+func setRelMotionFunc(ih Ihandle, f RelMotionFunc) {
+	storeCallback(ih, "_IUPGO_RELMOTION_CB", f)
+
+	C.goIupSetRelMotionFunc(ih.ptr())
+}
+
+//--------------------
+
 //export goIupKeyboardGrabCB
 func goIupKeyboardGrabCB(ih unsafe.Pointer, granted C.int) C.int {
 	f := loadCallback((Ihandle)(ih), "_IUPGO_KEYBOARDGRAB_CB").Value().(KeyboardGrabFunc)

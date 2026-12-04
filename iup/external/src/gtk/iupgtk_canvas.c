@@ -6,6 +6,13 @@
 
 #include <gtk/gtk.h>
 
+#ifdef GDK_WINDOWING_X11
+#include <gdk/gdkx.h>
+#if !GTK_CHECK_VERSION(3, 0, 0)
+#define GDK_IS_X11_WINDOW(w) TRUE
+#endif
+#endif
+
 #ifdef GDK_WINDOWING_WAYLAND
 #include <gdk/gdkwayland.h>
 #endif
@@ -30,6 +37,14 @@
 #include "iup_key.h"
 
 #include "iupgtk_drv.h"
+
+#ifdef GDK_WINDOWING_WAYLAND
+#include "iupunix_wlpointer.h"
+#endif
+
+#if defined(GDK_WINDOWING_X11) && defined(IUPX11_USE_DLOPEN)
+#include "iupunix_x11.h"
+#endif
 
 
 static void gtkCanvasUpdateChildLayout(Ihandle* ih)
@@ -335,8 +350,55 @@ static gboolean gtkCanvasButtonEvent(GtkWidget* widget, GdkEventButton* evt, Iha
   return TRUE; /* stop other handlers from being invoked */
 }
 
+static void gtkCanvasRelMotion(Ihandle* ih, double dx, double dy)
+{
+  IFndds cb = (IFndds)IupGetCallback(ih, "RELMOTION_CB");
+  if (cb)
+  {
+    char status[IUPKEY_STATUS_SIZE] = IUPKEY_STATUS_INIT;
+    GdkModifierType mask = 0;
+    GdkWindow* window = gtk_widget_get_window(ih->handle);
+    if (window)
+      iupgtkWindowGetPointer(window, NULL, NULL, &mask);
+    iupgtkButtonKeySetStatus(mask, 0, status, 0);
+    if (cb(ih, dx, dy, status) == IUP_CLOSE)
+      IupExitLoop();
+  }
+}
+
+#ifdef GDK_WINDOWING_X11
+static void gtkCanvasX11WarpCenter(Ihandle* ih, int* cx, int* cy)
+{
+  GtkAllocation allocation;
+  GdkWindow* window = gtk_widget_get_window(ih->handle);
+  gtk_widget_get_allocation(ih->handle, &allocation);
+  *cx = allocation.width / 2;
+  *cy = allocation.height / 2;
+  XWarpPointer(GDK_WINDOW_XDISPLAY(window), None, GDK_WINDOW_XID(window), 0, 0, 0, 0, *cx, *cy);
+}
+#endif
+
 static gboolean gtkCanvasMotionNotifyEvent(GtkWidget* widget, GdkEventMotion* evt, Ihandle* ih)
 {
+#ifdef GDK_WINDOWING_X11
+  if (iupStrEqual(iupAttribGet(ih, "_IUPGTK_PGRAB_X11"), "LOCK"))
+  {
+    GtkAllocation allocation;
+    double dx, dy;
+    int cx, cy;
+    gtk_widget_get_allocation(ih->handle, &allocation);
+    dx = evt->x - allocation.width / 2;
+    dy = evt->y - allocation.height / 2;
+    if (dx != 0 || dy != 0)
+    {
+      gtkCanvasRelMotion(ih, dx, dy);
+      if (iupObjectCheck(ih) && iupAttribGet(ih, "_IUPGTK_PGRAB_X11"))
+        gtkCanvasX11WarpCenter(ih, &cx, &cy);
+    }
+    return FALSE;
+  }
+#endif
+
   iupgtkMotionNotifyEvent(widget, evt, ih);
 
   if ((evt->state & GDK_BUTTON1_MASK) && iupAttribGet(ih, "_IUPGTK_DRAGPRESSED"))
@@ -1373,8 +1435,120 @@ IUP_SDK_API void iupdrvCanvasKeyboardGrab(Ihandle* ih, int grab)
   iupCanvasKeyboardGrabChanged(ih, 1);
 }
 
+static int gtkCanvasPointerUngrab(Ihandle* ih)
+{
+  int released = 0;
+
+#ifdef GDK_WINDOWING_X11
+  if (iupAttribGet(ih, "_IUPGTK_PGRAB_X11"))
+  {
+    XUngrabPointer(GDK_WINDOW_XDISPLAY(gtk_widget_get_window(ih->handle)), CurrentTime);
+    iupAttribSet(ih, "_IUPGTK_PGRAB_X11", NULL);
+    released = 1;
+  }
+#endif
+#ifdef GDK_WINDOWING_WAYLAND
+  if (iupAttribGet(ih, "_IUPGTK_PGRAB_WAYLAND"))
+  {
+    iupUnixWlPointerRelease(ih);
+    iupAttribSet(ih, "_IUPGTK_PGRAB_WAYLAND", NULL);
+    released = 1;
+  }
+#endif
+
+  if (iupAttribGet(ih, "_IUPGTK_PGRAB_HIDDEN"))
+  {
+    iupAttribSet(ih, "_IUPGTK_PGRAB_HIDDEN", NULL);
+    iupdrvBaseSetCursorAttrib(ih, iupAttribGetStr(ih, "CURSOR"));
+  }
+
+  return released;
+}
+
+IUP_SDK_API void iupdrvCanvasPointerGrab(Ihandle* ih, const char* mode)
+{
+  GdkWindow* window = gtk_widget_get_window(ih->handle);
+  int lock = iupStrEqual(mode, "LOCK");
+
+  if (!mode)
+  {
+    if (gtkCanvasPointerUngrab(ih) && iupAttribGet(ih, "_IUPCANVAS_PGRAB_ACTIVE"))
+      iupCanvasPointerGrabChanged(ih, NULL);
+    return;
+  }
+
+  if (!window)
+  {
+    iupCanvasPointerGrabChanged(ih, NULL);
+    return;
+  }
+
+#ifdef GDK_WINDOWING_X11
+  if (GDK_IS_X11_WINDOW(window)
+#ifdef IUPX11_USE_DLOPEN
+      && iupX11Open() && XGrabPointer && XUngrabPointer && XWarpPointer
+#endif
+     )
+  {
+    Display* xdisplay = GDK_WINDOW_XDISPLAY(window);
+    Window xwindow = GDK_WINDOW_XID(window);
+
+    if (XGrabPointer(xdisplay, xwindow, True, ButtonPressMask | ButtonReleaseMask | PointerMotionMask,
+                     GrabModeAsync, GrabModeAsync, xwindow, None, CurrentTime) != GrabSuccess)
+    {
+      iupCanvasPointerGrabChanged(ih, NULL);
+      return;
+    }
+
+    iupAttribSet(ih, "_IUPGTK_PGRAB_X11", lock ? "LOCK" : "CONFINE");
+    if (lock)
+    {
+      int cx, cy;
+      iupAttribSet(ih, "_IUPGTK_PGRAB_HIDDEN", "1");
+      iupdrvBaseSetCursorAttrib(ih, "NONE");
+      gtkCanvasX11WarpCenter(ih, &cx, &cy);
+    }
+    iupCanvasPointerGrabChanged(ih, mode);
+    return;
+  }
+#endif
+
+#ifdef GDK_WINDOWING_WAYLAND
+  if (GDK_IS_WAYLAND_WINDOW(window))
+  {
+    GtkWidget* toplevel = gtk_widget_get_toplevel(ih->handle);
+    GdkDisplay* display = gdk_window_get_display(window);
+    GdkDevice* pointer = gdk_seat_get_pointer(gdk_display_get_default_seat(display));
+    GtkAllocation allocation;
+    int x = 0, y = 0;
+
+    gtk_widget_get_allocation(ih->handle, &allocation);
+    gtk_widget_translate_coordinates(ih->handle, toplevel, 0, 0, &x, &y);
+
+    if (pointer && iupUnixWlPointerGrab(ih, gdk_wayland_display_get_wl_display(display),
+                                        gdk_wayland_window_get_wl_surface(gtk_widget_get_window(toplevel)),
+                                        gdk_wayland_device_get_wl_pointer(pointer),
+                                        x, y, allocation.width, allocation.height, lock, gtkCanvasRelMotion))
+    {
+      iupAttribSet(ih, "_IUPGTK_PGRAB_WAYLAND", "1");
+      if (lock)
+      {
+        iupAttribSet(ih, "_IUPGTK_PGRAB_HIDDEN", "1");
+        iupdrvBaseSetCursorAttrib(ih, "NONE");
+      }
+      return;
+    }
+  }
+#endif
+
+  iupCanvasPointerGrabChanged(ih, NULL);
+}
+
 static void gtkCanvasUnMapMethod(Ihandle* ih)
 {
+  if (gtkCanvasPointerUngrab(ih))
+    iupAttribSet(ih, "_IUPCANVAS_PGRAB_ACTIVE", NULL);
+
   if (gtkCanvasKeyboardUngrab(ih))
     iupAttribSet(ih, "_IUPCANVAS_GRAB_ACTIVE", NULL);
 

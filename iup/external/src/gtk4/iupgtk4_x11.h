@@ -30,6 +30,9 @@ IUP_DRV_API int iupgtk4X11SetSizeHints(GdkSurface* surface, int base_w, int base
 
 IUP_DRV_API int iupgtk4X11QueryPointer(int* x, int* y);
 IUP_DRV_API int iupgtk4X11WarpPointer(int x, int y);
+IUP_DRV_API int iupgtk4X11PointerGrab(GdkSurface* surface, int x, int y, int width, int height);
+IUP_DRV_API void iupgtk4X11PointerUngrab(void);
+IUP_DRV_API void iupgtk4X11WarpPointerInSurface(GdkSurface* surface, int x, int y);
 
 IUP_DRV_API int iupgtk4X11GetDefaultScreen(void);
 IUP_DRV_API char* iupgtk4X11GetServerVendor(void);

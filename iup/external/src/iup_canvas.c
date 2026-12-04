@@ -154,18 +154,59 @@ IUP_SDK_API void iupCanvasKeyboardGrabChanged(Ihandle* ih, int granted)
     IupExitLoop();
 }
 
+IUP_SDK_API void iupCanvasPointerGrabChanged(Ihandle* ih, const char* mode)
+{
+  IFns cb;
+
+  iupAttribSetStr(ih, "_IUPCANVAS_PGRAB_ACTIVE", mode);
+
+  cb = (IFns)IupGetCallback(ih, "POINTERGRAB_CB");
+  if (cb && cb(ih, (char*)(mode ? mode : "NO")) == IUP_CLOSE)
+    IupExitLoop();
+}
+
+static int iCanvasSetPointerGrabAttrib(Ihandle* ih, const char* value)
+{
+  const char* mode = NULL;
+  const char* prev = iupAttribGet(ih, "_IUPCANVAS_PGRAB_REQUEST");
+
+  if (iupStrEqualNoCase(value, "CONFINE"))
+    mode = "CONFINE";
+  else if (iupStrEqualNoCase(value, "LOCK"))
+    mode = "LOCK";
+
+  iupAttribSet(ih, "_IUPCANVAS_PGRAB_REQUEST", mode);
+
+  if (ih->handle && ih == IupGetFocus() && !(mode && iupStrEqual(iupAttribGet(ih, "_IUPCANVAS_PGRAB_ACTIVE"), mode)))
+  {
+    if (prev || iupAttribGet(ih, "_IUPCANVAS_PGRAB_ACTIVE"))
+      iupdrvCanvasPointerGrab(ih, NULL);
+    if (mode)
+      iupdrvCanvasPointerGrab(ih, mode);
+  }
+
+  return 0;
+}
+
+static char* iCanvasGetPointerGrabAttrib(Ihandle* ih)
+{
+  const char* active = iupAttribGet(ih, "_IUPCANVAS_PGRAB_ACTIVE");
+  return iupStrReturnStr(active ? active : "NO");
+}
+
 static int iCanvasSetKeyboardGrabAttrib(Ihandle* ih, const char* value)
 {
   int grab = iupStrBoolean(value);
+  int prev = iupAttribGet(ih, "_IUPCANVAS_GRAB_REQUEST") != NULL;
 
   iupAttribSet(ih, "_IUPCANVAS_GRAB_REQUEST", grab ? "1" : NULL);
 
-  if (ih->handle && ih == IupGetFocus())
+  if (ih->handle && ih == IupGetFocus() && !(grab && iupAttribGet(ih, "_IUPCANVAS_GRAB_ACTIVE")))
   {
-    if (grab && !iupAttribGet(ih, "_IUPCANVAS_GRAB_ACTIVE"))
-      iupdrvCanvasKeyboardGrab(ih, 1);
-    else if (!grab && iupAttribGet(ih, "_IUPCANVAS_GRAB_ACTIVE"))
+    if (prev || iupAttribGet(ih, "_IUPCANVAS_GRAB_ACTIVE"))
       iupdrvCanvasKeyboardGrab(ih, 0);
+    if (grab)
+      iupdrvCanvasKeyboardGrab(ih, 1);
   }
 
   return 0;
@@ -207,6 +248,8 @@ Iclass* iupCanvasNewClass(void)
   iupClassRegisterCallback(ic, "WHEEL_CB", "fiis");
   iupClassRegisterCallback(ic, "HWHEEL_CB", "fiis");
   iupClassRegisterCallback(ic, "KEYBOARDGRAB_CB", "i");
+  iupClassRegisterCallback(ic, "POINTERGRAB_CB", "s");
+  iupClassRegisterCallback(ic, "RELMOTION_CB", "dds");
 
   /* Common Callbacks */
   iupBaseRegisterCommonCallbacks(ic);
@@ -241,6 +284,7 @@ Iclass* iupCanvasNewClass(void)
   iupClassRegisterAttribute(ic, "SB_RESIZE", NULL, NULL, NULL, NULL, IUPAF_READONLY | IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "WHEELDROPFOCUS", NULL, NULL, NULL, NULL, IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "KEYBOARDGRAB", iCanvasGetKeyboardGrabAttrib, iCanvasSetKeyboardGrabAttrib, NULL, NULL, IUPAF_NOT_MAPPED|IUPAF_NO_INHERIT);
+  iupClassRegisterAttribute(ic, "POINTERGRAB", iCanvasGetPointerGrabAttrib, iCanvasSetPointerGrabAttrib, NULL, NULL, IUPAF_NOT_MAPPED|IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "UPDATERECT", NULL, iCanvasSetUpdateRectAttrib, NULL, NULL, IUPAF_WRITEONLY | IUPAF_NO_INHERIT);
 
   iupClassRegisterAttribute(ic, "BORDER", NULL, NULL, IUPAF_SAMEASSYSTEM, "YES", IUPAF_DEFAULT);

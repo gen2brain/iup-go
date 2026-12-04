@@ -106,6 +106,23 @@ In Android and iOS, a long press still generates the BUTTON3 click.
 
 **WHEELDROPFOCUS** (non-inheritable): when the wheel is used the focus control receives a SHOWDROPDOWN=NO.
 
+**POINTERGRAB** (non-inheritable): requests that the pointer is kept in the canvas.
+Can be "NO", "CONFINE" or "LOCK". Default: "NO".
+CONFINE keeps the pointer inside the canvas; motion is reported as usual in MOTION_CB.
+LOCK hides the pointer and keeps it in place; the motion is reported as relative deltas in RELMOTION_CB instead of
+MOTION_CB.
+The grab is applied when the canvas gets the focus and released when it loses the focus; the request remains set.
+When retrieved, returns the mode the system has granted, or NO. POINTERGRAB_CB reports when the grab starts, is refused or
+ends.
+In X11 (GTK, GTK 4, Qt and Motif), the pointer is grabbed and confined to the canvas; in LOCK the pointer is moved back to
+the center of the canvas after each motion, so the deltas include the pointer acceleration.
+In Wayland (GTK, GTK 4 and Qt 6.9 or newer), the compositor is asked to confine or lock the pointer; it can refuse, and
+activates it only while the pointer is over the canvas.
+In Windows (Win32 and WinUI), CONFINE clips the cursor to the canvas, and LOCK clips it to the center of the canvas and
+reports the raw mouse deltas.
+In macOS, only LOCK is supported.
+Not supported in QML, EFL, FLTK, GNUstep, Haiku, Android, iOS and WebAssembly; the request is reported as refused.
+
 **KEYBOARDGRAB** (non-inheritable): requests that the system keyboard shortcuts, such as Alt+Tab and the Windows or
 Super key, are sent to the canvas instead of the system. Can be "YES" or "NO". Default: "NO".
 The grab is applied when the canvas gets the focus and released when it loses the focus; the request remains set.
@@ -165,6 +182,23 @@ Use the [POSX](../attrib/iup_posx.md) and [POSY](../attrib/iup_posy.md) attribut
 [BUTTON_CB](../call/iup_button_cb.md): Action generated when any mouse button is pressed or released.
 
 [DROPFILES_CB](../call/iup_dropfiles_cb.md): Action generated when one or more files are dropped in the element.
+
+**POINTERGRAB_CB**: Called when the pointer grab requested with POINTERGRAB starts, is refused, ends or is taken away by
+the system.
+
+    int function(Ihandle *ih, char *mode);
+
+**ih**: identifier of the element that activated the event.\
+**mode**: "CONFINE" or "LOCK" when the grab became active, "NO" when it was refused or ended.
+
+**RELMOTION_CB**: Action generated when the mouse is moved while POINTERGRAB is LOCK.
+
+    int function(Ihandle *ih, double dx, double dy, char *status);
+
+**ih**: identifier of the element that activated the event.\
+**dx**, **dy**: the relative motion in pixels.\
+**status**: status of mouse buttons and certain keyboard keys at the moment the event was generated.
+The same macros used for [BUTTON_CB](../call/iup_button_cb.md) can be used for this status.
 
 **KEYBOARDGRAB_CB**: Called when the keyboard grab requested with KEYBOARDGRAB is granted, refused, released or taken
 away by the system.

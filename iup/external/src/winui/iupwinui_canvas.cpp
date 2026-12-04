@@ -23,6 +23,7 @@ extern "C" {
 
 #include "iupwinui_drv.h"
 #include "../win/iupwin_keyboardgrab.h"
+#include "../win/iupwin_pointergrab.h"
 
 #include <d2d1_1.h>
 
@@ -1242,6 +1243,9 @@ static int winuiCanvasMapMethod(Ihandle* ih)
 
 static void winuiCanvasUnMapMethod(Ihandle* ih)
 {
+  iupwinPointerGrabStop(ih);
+  iupAttribSet(ih, "_IUPCANVAS_PGRAB_ACTIVE", nullptr);
+
   iupwinKeyboardGrabStop(ih);
   iupAttribSet(ih, "_IUPCANVAS_GRAB_ACTIVE", nullptr);
 

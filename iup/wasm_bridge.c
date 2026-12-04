@@ -240,6 +240,7 @@ static int wasmCbEditEnd(Ihandle* ih, int lin, int col, char* value, int apply) 
 static int wasmCbMove(Ihandle* ih, int x, int y) { return iupwasmGoDispatch(ih, "MOVE_CB", x, y, 0, 0, 0); }
 static int wasmCbFocus(Ihandle* ih, int focus) { return iupwasmGoDispatch(ih, "FOCUS_CB", focus, 0, 0, 0, 0); }
 static int wasmCbKeyboardGrab(Ihandle* ih, int granted) { return iupwasmGoDispatch(ih, "KEYBOARDGRAB_CB", granted, 0, 0, 0, 0); }
+static int wasmCbPointerGrab(Ihandle* ih, char* mode) { return iupwasmGoDispatch(ih, "POINTERGRAB_CB", 0, 0, 0, 0, mode); }
 static int wasmCbTrayClick(Ihandle* ih, int but, int pressed, int dclick) { return iupwasmGoDispatch(ih, "TRAYCLICK_CB", but, pressed, dclick, 0, 0); }
 static int wasmCbThread(Ihandle* ih) { return iupwasmGoDispatch(ih, "THREAD_CB", 0, 0, 0, 0, 0); }
 static int wasmCbKeyPress(Ihandle* ih, int c, int press) { return iupwasmGoDispatch(ih, "KEYPRESS_CB", c, press, 0, 0, 0); }
@@ -663,6 +664,8 @@ EMSCRIPTEN_KEEPALIVE void iupwasmGoSetCallback(Ihandle* ih, const char* name)
     IupSetCallback(ih, name, (Icallback)wasmCbFocus);
   else if (strcmp(name, "KEYBOARDGRAB_CB") == 0)
     IupSetCallback(ih, name, (Icallback)wasmCbKeyboardGrab);
+  else if (strcmp(name, "POINTERGRAB_CB") == 0)
+    IupSetCallback(ih, name, (Icallback)wasmCbPointerGrab);
   else if (strcmp(name, "TRAYCLICK_CB") == 0)
     IupSetCallback(ih, name, (Icallback)wasmCbTrayClick);
   else if (strcmp(name, "THREAD_CB") == 0)

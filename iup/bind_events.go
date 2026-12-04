@@ -235,6 +235,10 @@ func SetCallback(ih Ihandle, name string, fn interface{}) {
 		setFocusFunc(ih, fn.(FocusFunc))
 	case "KEYBOARDGRAB_CB":
 		setKeyboardGrabFunc(ih, fn.(KeyboardGrabFunc))
+	case "POINTERGRAB_CB":
+		setPointerGrabFunc(ih, fn.(PointerGrabFunc))
+	case "RELMOTION_CB":
+		setRelMotionFunc(ih, fn.(RelMotionFunc))
 	case "MOVE_CB":
 		setMoveFunc(ih, fn.(MoveFunc))
 	case "RESIZE_CB":

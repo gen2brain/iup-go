@@ -28,6 +28,98 @@ extern "C" {
 
 #include "iupqt_drv.h"
 
+#if QT_VERSION >= QT_VERSION_CHECK(6, 2, 0) && !defined(Q_OS_WIN) && !defined(Q_OS_MACOS) && !defined(Q_OS_HAIKU)
+  #include <QtGui/qguiapplication_platform.h>
+  #define IUP_QT_HAS_X11_APP 1
+#endif
+
+#if QT_VERSION >= QT_VERSION_CHECK(6, 9, 0) && !defined(Q_OS_WIN) && !defined(Q_OS_MACOS) && !defined(Q_OS_HAIKU)
+  #define IUP_QT_HAS_WAYLAND_POINTER 1
+  extern "C" {
+  #include "iupunix_wlpointer.h"
+  }
+#endif
+
+#ifdef IUP_QT_HAS_X11_APP
+#ifdef IUPX11_USE_DLOPEN
+extern "C" {
+#include "iupunix_x11.h"
+}
+#else
+#include <X11/Xlib.h>
+#endif
+
+static Window qt_confine_window = 0;
+
+static Display* qtCanvasX11Display(void)
+{
+  if (QGuiApplication::platformName() != QLatin1String("xcb"))
+    return nullptr;
+
+  auto* x11_app = qGuiApp->nativeInterface<QNativeInterface::QX11Application>();
+  Display* xdisplay = x11_app ? x11_app->display() : nullptr;
+
+#ifdef IUPX11_USE_DLOPEN
+  if (xdisplay && (!iupX11Open() || !XGrabPointer || !XUngrabPointer || !XCreateWindow || !XMapWindow || !XDestroyWindow || !XWarpPointer || !XSync))
+    return nullptr;
+#endif
+  return xdisplay;
+}
+
+static void qtCanvasX11Sync(void)
+{
+  Display* xdisplay = qtCanvasX11Display();
+  if (xdisplay)
+    XSync(xdisplay, 0);
+}
+
+static void qtCanvasX11WarpCenter(QWidget* widget)
+{
+  Display* xdisplay = qtCanvasX11Display();
+  QWidget* top = widget->window();
+  qreal ratio = widget->devicePixelRatioF();
+  QPoint center = widget->mapTo(top, QPoint(widget->width() / 2, widget->height() / 2));
+
+  if (xdisplay)
+    XWarpPointer(xdisplay, None, (Window)top->winId(), 0, 0, 0, 0, (int)(center.x() * ratio), (int)(center.y() * ratio));
+}
+#endif
+
+static void qtCanvasRelMotion(Ihandle* ih, double dx, double dy)
+{
+  IFndds cb = (IFndds)IupGetCallback(ih, "RELMOTION_CB");
+  if (cb)
+  {
+    char status[IUPKEY_STATUS_SIZE] = IUPKEY_STATUS_INIT;
+    iupqtButtonKeySetStatus(QGuiApplication::keyboardModifiers(), QGuiApplication::mouseButtons(), 0, status, 0);
+    if (cb(ih, dx, dy, status) == IUP_CLOSE)
+      IupExitLoop();
+  }
+}
+
+static bool qtCanvasLockMotion(QWidget* widget, QMouseEvent* event, Ihandle* ih)
+{
+#ifdef IUP_QT_HAS_X11_APP
+  if (!iupStrEqual(iupAttribGet(ih, "_IUPQT_PGRAB_X11"), "LOCK"))
+    return false;
+
+  QPointF pos = event->position();
+  double dx = pos.x() - widget->width() / 2, dy = pos.y() - widget->height() / 2;
+  if (dx != 0 || dy != 0)
+  {
+    qtCanvasRelMotion(ih, dx, dy);
+    if (iupObjectCheck(ih) && iupAttribGet(ih, "_IUPQT_PGRAB_X11"))
+      qtCanvasX11WarpCenter(widget);
+  }
+  return true;
+#else
+  (void)widget;
+  (void)event;
+  (void)ih;
+  return false;
+#endif
+}
+
 
 /****************************************************************************
  * Custom Canvas Widget Class
@@ -257,6 +349,8 @@ protected:
 
   void mouseMoveEvent(QMouseEvent* event) override
   {
+    if (ih && qtCanvasLockMotion(this, event, ih))
+      return;
     if (ih)
       iupqtMouseMoveEvent(this, event, ih);
     QWidget::mouseMoveEvent(event);
@@ -856,43 +950,6 @@ static int qtCanvasMapMethod(Ihandle* ih)
  * Unmap Canvas
  ****************************************************************************/
 
-static void qtCanvasUnMapMethod(Ihandle* ih)
-{
-  auto* buffer = reinterpret_cast<QPixmap*>(iupAttribGet(ih, "_IUPQT_CANVAS_BUFFER"));
-  if (buffer)
-  {
-    delete buffer;
-    iupAttribSet(ih, "_IUPQT_CANVAS_BUFFER", nullptr);
-  }
-
-  IupQtCanvasContainer* container_data = qtCanvasGetContainer(ih);
-
-  if (container_data)
-  {
-    if (container_data->canvas)
-    {
-      container_data->canvas->ih = nullptr;
-    }
-
-    delete container_data;
-    iupAttribSet(ih, "_IUPQT_CANVAS_CONTAINER", nullptr);
-  }
-
-  auto* extra_parent = reinterpret_cast<QWidget*>(iupAttribGet(ih, "_IUP_EXTRAPARENT"));
-  if (extra_parent)
-  {
-    delete extra_parent;
-    iupAttribSet(ih, "_IUP_EXTRAPARENT", nullptr);
-    ih->handle = nullptr;
-  }
-  else if (ih->handle)
-  {
-    auto* widget = reinterpret_cast<QWidget*>(ih->handle);
-    delete widget;
-    ih->handle = nullptr;
-  }
-}
-
 static void qtCanvasLayoutUpdateMethod(Ihandle* ih)
 {
   iupdrvBaseLayoutUpdateMethod(ih);
@@ -1157,6 +1214,9 @@ extern "C" IUP_SDK_API void iupdrvCanvasKeyboardGrab(Ihandle* ih, int grab)
     if (window && iupAttribGet(ih, "_IUPCANVAS_GRAB_ACTIVE"))
     {
       window->setKeyboardGrabEnabled(false);
+#ifdef IUP_QT_HAS_X11_APP
+      qtCanvasX11Sync();
+#endif
       iupCanvasKeyboardGrabChanged(ih, 0);
     }
     return;
@@ -1184,6 +1244,176 @@ extern "C" IUP_SDK_API void iupdrvCanvasKeyboardGrab(Ihandle* ih, int grab)
   }
 
   iupCanvasKeyboardGrabChanged(ih, granted ? 1 : 0);
+}
+
+static int qtCanvasPointerUngrab(Ihandle* ih)
+{
+  int released = 0;
+
+#ifdef IUP_QT_HAS_X11_APP
+  if (iupAttribGet(ih, "_IUPQT_PGRAB_X11"))
+  {
+    Display* xdisplay = qtCanvasX11Display();
+    if (xdisplay)
+    {
+      XUngrabPointer(xdisplay, CurrentTime);
+      if (qt_confine_window)
+        XDestroyWindow(xdisplay, qt_confine_window);
+      XSync(xdisplay, 0);
+    }
+    qt_confine_window = 0;
+    iupAttribSet(ih, "_IUPQT_PGRAB_X11", nullptr);
+    released = 1;
+  }
+#endif
+#ifdef IUP_QT_HAS_WAYLAND_POINTER
+  if (iupAttribGet(ih, "_IUPQT_PGRAB_WAYLAND"))
+  {
+    iupUnixWlPointerRelease(ih);
+    iupAttribSet(ih, "_IUPQT_PGRAB_WAYLAND", nullptr);
+    released = 1;
+  }
+#endif
+
+  if (iupAttribGet(ih, "_IUPQT_PGRAB_HIDDEN"))
+  {
+    iupAttribSet(ih, "_IUPQT_PGRAB_HIDDEN", nullptr);
+    iupdrvBaseSetCursorAttrib(ih, iupAttribGetStr(ih, "CURSOR"));
+  }
+
+  return released;
+}
+
+extern "C" IUP_SDK_API void iupdrvCanvasPointerGrab(Ihandle* ih, const char* mode)
+{
+  QWidget* widget = iupqtCanvasGetWidget(ih);
+  int lock = iupStrEqual(mode, "LOCK");
+
+  if (!mode)
+  {
+    if (qtCanvasPointerUngrab(ih) && iupAttribGet(ih, "_IUPCANVAS_PGRAB_ACTIVE"))
+      iupCanvasPointerGrabChanged(ih, nullptr);
+    return;
+  }
+
+  if (!widget)
+  {
+    iupCanvasPointerGrabChanged(ih, nullptr);
+    return;
+  }
+
+#ifdef IUP_QT_HAS_X11_APP
+  if (Display* xdisplay = qtCanvasX11Display())
+  {
+    QWidget* top = widget->window();
+    Window parent = (Window)top->winId();
+    qreal ratio = widget->devicePixelRatioF();
+    QPoint origin = widget->mapTo(top, QPoint(0, 0));
+
+    if (qt_confine_window)
+      XDestroyWindow(xdisplay, qt_confine_window);
+    qt_confine_window = XCreateWindow(xdisplay, parent, (int)(origin.x() * ratio), (int)(origin.y() * ratio),
+                                      (unsigned int)(widget->width() * ratio), (unsigned int)(widget->height() * ratio), 0,
+                                      CopyFromParent, InputOnly, CopyFromParent, 0, nullptr);
+    XMapWindow(xdisplay, qt_confine_window);
+
+    if (XGrabPointer(xdisplay, parent, 1, ButtonPressMask | ButtonReleaseMask | PointerMotionMask,
+                     GrabModeAsync, GrabModeAsync, qt_confine_window, None, CurrentTime) != GrabSuccess)
+    {
+      XDestroyWindow(xdisplay, qt_confine_window);
+      qt_confine_window = 0;
+      iupCanvasPointerGrabChanged(ih, nullptr);
+      return;
+    }
+
+    iupAttribSet(ih, "_IUPQT_PGRAB_X11", lock ? "LOCK" : "CONFINE");
+    if (lock)
+    {
+      iupAttribSet(ih, "_IUPQT_PGRAB_HIDDEN", "1");
+      iupdrvBaseSetCursorAttrib(ih, "NONE");
+      qtCanvasX11WarpCenter(widget);
+    }
+    iupCanvasPointerGrabChanged(ih, mode);
+    return;
+  }
+#endif
+
+#ifdef IUP_QT_HAS_WAYLAND_POINTER
+  if (QGuiApplication::platformName() == QLatin1String("wayland"))
+  {
+    auto* wayland_app = qGuiApp->nativeInterface<QNativeInterface::QWaylandApplication>();
+    QWidget* top = widget->window();
+    QPoint origin = widget->mapTo(top, QPoint(0, 0));
+    QWindow* window = top->windowHandle();
+
+    if (wayland_app && window &&
+        iupUnixWlPointerGrab(ih, wayland_app->display(), reinterpret_cast<struct wl_surface*>(window->winId()), wayland_app->pointer(),
+                             origin.x(), origin.y(), widget->width(), widget->height(), lock, qtCanvasRelMotion))
+    {
+      iupAttribSet(ih, "_IUPQT_PGRAB_WAYLAND", "1");
+      if (lock)
+      {
+        iupAttribSet(ih, "_IUPQT_PGRAB_HIDDEN", "1");
+        iupdrvBaseSetCursorAttrib(ih, "NONE");
+      }
+      return;
+    }
+  }
+#endif
+
+  iupCanvasPointerGrabChanged(ih, nullptr);
+}
+
+static void qtCanvasUnMapMethod(Ihandle* ih)
+{
+  if (qtCanvasPointerUngrab(ih))
+    iupAttribSet(ih, "_IUPCANVAS_PGRAB_ACTIVE", nullptr);
+
+  if (iupAttribGet(ih, "_IUPCANVAS_GRAB_ACTIVE"))
+  {
+    QWidget* widget = reinterpret_cast<QWidget*>(ih->handle);
+    QWindow* window = widget ? widget->window()->windowHandle() : nullptr;
+    if (window)
+      window->setKeyboardGrabEnabled(false);
+#ifdef IUP_QT_HAS_X11_APP
+    qtCanvasX11Sync();
+#endif
+    iupAttribSet(ih, "_IUPCANVAS_GRAB_ACTIVE", nullptr);
+  }
+
+  auto* buffer = reinterpret_cast<QPixmap*>(iupAttribGet(ih, "_IUPQT_CANVAS_BUFFER"));
+  if (buffer)
+  {
+    delete buffer;
+    iupAttribSet(ih, "_IUPQT_CANVAS_BUFFER", nullptr);
+  }
+
+  IupQtCanvasContainer* container_data = qtCanvasGetContainer(ih);
+
+  if (container_data)
+  {
+    if (container_data->canvas)
+    {
+      container_data->canvas->ih = nullptr;
+    }
+
+    delete container_data;
+    iupAttribSet(ih, "_IUPQT_CANVAS_CONTAINER", nullptr);
+  }
+
+  auto* extra_parent = reinterpret_cast<QWidget*>(iupAttribGet(ih, "_IUP_EXTRAPARENT"));
+  if (extra_parent)
+  {
+    delete extra_parent;
+    iupAttribSet(ih, "_IUP_EXTRAPARENT", nullptr);
+    ih->handle = nullptr;
+  }
+  else if (ih->handle)
+  {
+    auto* widget = reinterpret_cast<QWidget*>(ih->handle);
+    delete widget;
+    ih->handle = nullptr;
+  }
 }
 
 extern "C" IUP_SDK_API void iupdrvCanvasInitClass(Iclass* ic)

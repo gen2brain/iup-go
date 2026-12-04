@@ -396,6 +396,64 @@ IUP_DRV_API int iupgtk4X11WarpPointer(int x, int y)
   return 1;
 }
 
+static Window x11_confine_window = 0;
+
+IUP_DRV_API int iupgtk4X11PointerGrab(GdkSurface* surface, int x, int y, int width, int height)
+{
+  Display* xdisplay = x11_get_xdisplay();
+  Window parent;
+  int scale = x11_surface_scale(surface);
+
+  if (!xdisplay)
+    return 0;
+
+#ifdef IUPX11_USE_DLOPEN
+  if (!iupX11Open() || !XGrabPointer || !XUngrabPointer || !XCreateWindow || !XMapWindow || !XDestroyWindow)
+    return 0;
+#endif
+
+  parent = gdk_x11_surface_get_xid(surface);
+  if (x11_confine_window)
+    iupgtk4X11PointerUngrab();
+
+  x11_confine_window = XCreateWindow(xdisplay, parent, x * scale, y * scale, width * scale, height * scale, 0,
+                                     CopyFromParent, InputOnly, CopyFromParent, 0, NULL);
+  XMapWindow(xdisplay, x11_confine_window);
+
+  if (XGrabPointer(xdisplay, parent, True, ButtonPressMask | ButtonReleaseMask | PointerMotionMask,
+                   GrabModeAsync, GrabModeAsync, x11_confine_window, None, CurrentTime) != GrabSuccess)
+  {
+    XDestroyWindow(xdisplay, x11_confine_window);
+    x11_confine_window = 0;
+    return 0;
+  }
+
+  return 1;
+}
+
+IUP_DRV_API void iupgtk4X11PointerUngrab(void)
+{
+  Display* xdisplay = x11_get_xdisplay();
+
+  if (!xdisplay || !x11_confine_window)
+    return;
+
+  XUngrabPointer(xdisplay, CurrentTime);
+  XDestroyWindow(xdisplay, x11_confine_window);
+  x11_confine_window = 0;
+}
+
+IUP_DRV_API void iupgtk4X11WarpPointerInSurface(GdkSurface* surface, int x, int y)
+{
+  Display* xdisplay = x11_get_xdisplay();
+  int scale = x11_surface_scale(surface);
+
+  if (!xdisplay)
+    return;
+
+  XWarpPointer(xdisplay, None, gdk_x11_surface_get_xid(surface), 0, 0, 0, 0, x * scale, y * scale);
+}
+
 /* System info */
 
 IUP_DRV_API int iupgtk4X11GetDefaultScreen(void)

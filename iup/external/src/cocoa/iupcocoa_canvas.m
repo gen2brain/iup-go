@@ -124,6 +124,24 @@ static void cocoaCanvasFireGesture(Ihandle* ih, int gesture, int state, int x, i
 }
 #endif /* !GNUSTEP */
 
+static bool cocoaCanvasLockMotion(Ihandle* ih, NSEvent* ns_event)
+{
+  IFndds cb;
+
+  if (!ih || !iupAttribGet(ih, "_IUPCOCOA_PGRAB_LOCK"))
+    return false;
+
+  cb = (IFndds)IupGetCallback(ih, "RELMOTION_CB");
+  if (cb && ([ns_event deltaX] != 0 || [ns_event deltaY] != 0))
+  {
+    char status[IUPKEY_STATUS_SIZE] = IUPKEY_STATUS_INIT;
+    iupcocoaButtonKeySetStatus(ns_event, status);
+    if (cb(ih, [ns_event deltaX], [ns_event deltaY], status) == IUP_CLOSE)
+      IupExitLoop();
+  }
+  return true;
+}
+
 @implementation IupCocoaCanvasView
 
 - (instancetype) initWithFrame:(NSRect)frame_rect ih:(Ihandle*)ih
@@ -721,6 +739,7 @@ static BOOL cocoaCanvasOptionIsMeta(Ihandle* ih, NSEvent* the_event)
 - (void) mouseMoved:(NSEvent*)the_event
 {
   if(![self isEnabled]) return;
+  if (cocoaCanvasLockMotion(_ih, the_event)) return;
 
   if(!iupcocoaCommonBaseHandleMouseMotionCallback(_ih, the_event, self))
   {
@@ -731,6 +750,7 @@ static BOOL cocoaCanvasOptionIsMeta(Ihandle* ih, NSEvent* the_event)
 - (void) mouseDragged:(NSEvent*)the_event
 {
   if(![self isEnabled]) return;
+  if (cocoaCanvasLockMotion(_ih, the_event)) return;
 
   if(!iupcocoaCommonBaseHandleMouseMotionCallback(_ih, the_event, self))
   {
@@ -775,6 +795,7 @@ static BOOL cocoaCanvasOptionIsMeta(Ihandle* ih, NSEvent* the_event)
 - (void) rightMouseDragged:(NSEvent*)the_event
 {
   if(![self isEnabled]) return;
+  if (cocoaCanvasLockMotion(_ih, the_event)) return;
 
   if(!iupcocoaCommonBaseHandleMouseMotionCallback(_ih, the_event, self))
   {
@@ -802,6 +823,7 @@ static BOOL cocoaCanvasOptionIsMeta(Ihandle* ih, NSEvent* the_event)
 - (void) otherMouseDragged:(NSEvent*)the_event
 {
   if(![self isEnabled]) return;
+  if (cocoaCanvasLockMotion(_ih, the_event)) return;
 
   if(!iupcocoaCommonBaseHandleMouseMotionCallback(_ih, the_event, self))
   {
@@ -1505,8 +1527,46 @@ IUP_SDK_API void iupdrvCanvasKeyboardGrab(Ihandle* ih, int grab)
 #endif
 }
 
+IUP_SDK_API void iupdrvCanvasPointerGrab(Ihandle* ih, const char* mode)
+{
+  if (!mode)
+  {
+    if (iupAttribGet(ih, "_IUPCOCOA_PGRAB_LOCK"))
+    {
+      iupAttribSet(ih, "_IUPCOCOA_PGRAB_LOCK", NULL);
+#ifndef GNUSTEP
+      CGAssociateMouseAndMouseCursorPosition(true);
+#endif
+      iupdrvBaseSetCursorAttrib(ih, iupAttribGetStr(ih, "CURSOR"));
+      iupCanvasPointerGrabChanged(ih, NULL);
+    }
+    return;
+  }
+
+#ifndef GNUSTEP
+  if (iupStrEqual(mode, "LOCK") && CGAssociateMouseAndMouseCursorPosition(false) == kCGErrorSuccess)
+  {
+    iupAttribSet(ih, "_IUPCOCOA_PGRAB_LOCK", "1");
+    iupdrvBaseSetCursorAttrib(ih, "NONE");
+    iupCanvasPointerGrabChanged(ih, mode);
+    return;
+  }
+#endif
+
+  iupCanvasPointerGrabChanged(ih, NULL);
+}
+
 static void cocoaCanvasUnMapMethod(Ihandle* ih)
 {
+  if (iupAttribGet(ih, "_IUPCOCOA_PGRAB_LOCK"))
+  {
+    iupAttribSet(ih, "_IUPCOCOA_PGRAB_LOCK", NULL);
+#ifndef GNUSTEP
+    CGAssociateMouseAndMouseCursorPosition(true);
+#endif
+    iupAttribSet(ih, "_IUPCANVAS_PGRAB_ACTIVE", NULL);
+  }
+
 #ifndef GNUSTEP
   if (iupAttribGet(ih, "_IUPCANVAS_GRAB_ACTIVE"))
   {

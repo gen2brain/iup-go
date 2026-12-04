@@ -1190,6 +1190,12 @@ extern "C" IUP_SDK_API void iupdrvCanvasKeyboardGrab(Ihandle* ih, int grab)
   iupCanvasKeyboardGrabChanged(ih, granted ? 1 : 0);
 }
 
+extern "C" IUP_SDK_API void iupdrvCanvasPointerGrab(Ihandle* ih, const char* mode)
+{
+  if (mode)
+    iupCanvasPointerGrabChanged(ih, NULL);
+}
+
 extern "C" IUP_SDK_API void iupdrvCanvasInitClass(Iclass* ic)
 {
   ic->Map = qmlCanvasMapMethod;

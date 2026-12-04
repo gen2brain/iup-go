@@ -24,6 +24,7 @@
 
 #include "iupwin_drv.h"
 #include "iupwin_keyboardgrab.h"
+#include "iupwin_pointergrab.h"
 #include "iupwin_draw.h"
 #include "iupwin_handle.h"
 #include "iupwin_brush.h"
@@ -744,6 +745,9 @@ static int winCanvasMapMethod(Ihandle* ih)
 
 static void winCanvasUnMapMethod(Ihandle* ih)
 {
+  iupwinPointerGrabStop(ih);
+  iupAttribSet(ih, "_IUPCANVAS_PGRAB_ACTIVE", NULL);
+
   iupwinKeyboardGrabStop(ih);
   iupAttribSet(ih, "_IUPCANVAS_GRAB_ACTIVE", NULL);
 

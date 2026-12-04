@@ -840,6 +840,12 @@ static int fltkCanvasSetUpdateRectAttrib(Ihandle* ih, const char* value)
  * Canvas Driver Initialization
  ****************************************************************************/
 
+extern "C" IUP_SDK_API void iupdrvCanvasPointerGrab(Ihandle* ih, const char* mode)
+{
+  if (mode)
+    iupCanvasPointerGrabChanged(ih, NULL);
+}
+
 extern "C" IUP_SDK_API void iupdrvCanvasInitClass(Iclass* ic)
 {
   ic->Map = fltkCanvasMapMethod;

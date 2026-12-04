@@ -966,6 +966,12 @@ static int eflCanvasSetUpdateRectAttrib(Ihandle* ih, const char* value)
   return 0;
 }
 
+IUP_SDK_API void iupdrvCanvasPointerGrab(Ihandle* ih, const char* mode)
+{
+  if (mode)
+    iupCanvasPointerGrabChanged(ih, NULL);
+}
+
 IUP_SDK_API void iupdrvCanvasInitClass(Iclass* ic)
 {
   ic->Map = eflCanvasMapMethod;

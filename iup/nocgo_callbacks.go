@@ -228,6 +228,10 @@ func SetCallback(ih Ihandle, name string, fn interface{}) {
 		setFocusFunc(ih, fn.(FocusFunc))
 	case "KEYBOARDGRAB_CB":
 		setKeyboardGrabFunc(ih, fn.(KeyboardGrabFunc))
+	case "POINTERGRAB_CB":
+		setPointerGrabFunc(ih, fn.(PointerGrabFunc))
+	case "RELMOTION_CB":
+		setRelMotionFunc(ih, fn.(RelMotionFunc))
 	case "GESTURE_CB":
 		setGestureFunc(ih, fn.(GestureFunc))
 	case "MASKFAIL_CB":
@@ -1701,6 +1705,34 @@ var keyboardGrabCB = sync.OnceValue(func() uintptr {
 func setKeyboardGrabFunc(ih Ihandle, f KeyboardGrabFunc) {
 	storeCallback(ih, "_IUPGO_KEYBOARDGRAB_CB", f)
 	iupSetCallback(uintptr(ih), "KEYBOARDGRAB_CB", keyboardGrabCB())
+}
+
+var pointerGrabCB = sync.OnceValue(func() uintptr {
+	return purego.NewCallback(func(ih, mode uintptr) int {
+		if f, ok := loadCallback(Ihandle(ih), "_IUPGO_POINTERGRAB_CB").(PointerGrabFunc); ok {
+			return f(Ihandle(ih), goString(mode))
+		}
+		return 0
+	})
+})
+
+func setPointerGrabFunc(ih Ihandle, f PointerGrabFunc) {
+	storeCallback(ih, "_IUPGO_POINTERGRAB_CB", f)
+	iupSetCallback(uintptr(ih), "POINTERGRAB_CB", pointerGrabCB())
+}
+
+var relMotionCB = sync.OnceValue(func() uintptr {
+	return newFloatCallback(func(ih uintptr, dx, dy float64, status uintptr) int {
+		if f, ok := loadCallback(Ihandle(ih), "_IUPGO_RELMOTION_CB").(RelMotionFunc); ok {
+			return f(Ihandle(ih), dx, dy, goString(status))
+		}
+		return 0
+	})
+})
+
+func setRelMotionFunc(ih Ihandle, f RelMotionFunc) {
+	storeCallback(ih, "_IUPGO_RELMOTION_CB", f)
+	iupSetCallback(uintptr(ih), "RELMOTION_CB", relMotionCB())
 }
 
 var gestureCB = sync.OnceValue(func() uintptr {

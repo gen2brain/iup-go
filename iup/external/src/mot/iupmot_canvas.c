@@ -691,6 +691,43 @@ static void motCanvasLayoutUpdateMethod(Ihandle* ih)
   iupmotSetPosition(sb_win, ih->x, ih->y);
 }
 
+static void motCanvasWarpCenter(Ihandle* ih)
+{
+  Dimension width = 0, height = 0;
+  XtVaGetValues(ih->handle, XmNwidth, &width, XmNheight, &height, NULL);
+  XWarpPointer(iupmot_display, None, XtWindow(ih->handle), 0, 0, 0, 0, width / 2, height / 2);
+}
+
+static void motCanvasPointerMotionEvent(Widget w, Ihandle* ih, XEvent* evt, Boolean* cont)
+{
+  if (iupStrEqual(iupAttribGet(ih, "_IUPMOT_PGRAB"), "LOCK"))
+  {
+    XMotionEvent* motion_evt = (XMotionEvent*)evt;
+    Dimension width = 0, height = 0;
+    int dx, dy;
+
+    XtVaGetValues(ih->handle, XmNwidth, &width, XmNheight, &height, NULL);
+    dx = motion_evt->x - width / 2;
+    dy = motion_evt->y - height / 2;
+    if (dx != 0 || dy != 0)
+    {
+      IFndds cb = (IFndds)IupGetCallback(ih, "RELMOTION_CB");
+      if (cb)
+      {
+        char status[IUPKEY_STATUS_SIZE] = IUPKEY_STATUS_INIT;
+        iupmotButtonKeySetStatus(motion_evt->state, 0, status, 0);
+        if (cb(ih, dx, dy, status) == IUP_CLOSE)
+          IupExitLoop();
+      }
+      if (iupObjectCheck(ih) && iupAttribGet(ih, "_IUPMOT_PGRAB"))
+        motCanvasWarpCenter(ih);
+    }
+    return;
+  }
+
+  iupmotPointerMotionEvent(w, ih, evt, cont);
+}
+
 static int motCanvasMapMethod(Ihandle* ih)
 {
   Widget sb_win;
@@ -856,7 +893,7 @@ static int motCanvasMapMethod(Ihandle* ih)
   XtAddEventHandler(ih->handle, FocusChangeMask, False,(XtEventHandler)iupmotFocusChangeEvent,        (XtPointer)ih);
   XtAddEventHandler(ih->handle, KeyPressMask,    False, (XtEventHandler)iupmotKeyPressEvent,    (XtPointer)ih);
   XtAddEventHandler(ih->handle, KeyReleaseMask,  False, (XtEventHandler)iupmotCanvasKeyReleaseEvent,  (XtPointer)ih);
-  XtAddEventHandler(ih->handle, PointerMotionMask, False, (XtEventHandler)iupmotPointerMotionEvent, (XtPointer)ih);
+  XtAddEventHandler(ih->handle, PointerMotionMask, False, (XtEventHandler)motCanvasPointerMotionEvent, (XtPointer)ih);
 
   /* initialize the widget */
   XtRealizeWidget(sb_win);
@@ -870,6 +907,50 @@ static int motCanvasMapMethod(Ihandle* ih)
   return IUP_NOERROR;
 }
 
+static int motCanvasPointerUngrab(Ihandle* ih)
+{
+  if (!iupAttribGet(ih, "_IUPMOT_PGRAB"))
+    return 0;
+
+  XtUngrabPointer((Widget)ih->handle, CurrentTime);
+  iupAttribSet(ih, "_IUPMOT_PGRAB", NULL);
+  if (iupAttribGet(ih, "_IUPMOT_PGRAB_HIDDEN"))
+  {
+    iupAttribSet(ih, "_IUPMOT_PGRAB_HIDDEN", NULL);
+    iupdrvBaseSetCursorAttrib(ih, iupAttribGetStr(ih, "CURSOR"));
+  }
+  return 1;
+}
+
+IUP_SDK_API void iupdrvCanvasPointerGrab(Ihandle* ih, const char* mode)
+{
+  Widget widget = (Widget)ih->handle;
+  int lock = iupStrEqual(mode, "LOCK");
+
+  if (!mode)
+  {
+    if (motCanvasPointerUngrab(ih) && iupAttribGet(ih, "_IUPCANVAS_PGRAB_ACTIVE"))
+      iupCanvasPointerGrabChanged(ih, NULL);
+    return;
+  }
+
+  if (XtGrabPointer(widget, True, ButtonPressMask | ButtonReleaseMask | PointerMotionMask, GrabModeAsync, GrabModeAsync,
+                    XtWindow(widget), None, CurrentTime) != GrabSuccess)
+  {
+    iupCanvasPointerGrabChanged(ih, NULL);
+    return;
+  }
+
+  iupAttribSet(ih, "_IUPMOT_PGRAB", lock ? "LOCK" : "CONFINE");
+  if (lock)
+  {
+    iupAttribSet(ih, "_IUPMOT_PGRAB_HIDDEN", "1");
+    iupdrvBaseSetCursorAttrib(ih, "NONE");
+    motCanvasWarpCenter(ih);
+  }
+  iupCanvasPointerGrabChanged(ih, mode);
+}
+
 IUP_SDK_API void iupdrvCanvasKeyboardGrab(Ihandle* ih, int grab)
 {
   Widget widget = (Widget)ih->handle;
@@ -878,20 +959,23 @@ IUP_SDK_API void iupdrvCanvasKeyboardGrab(Ihandle* ih, int grab)
   {
     if (iupAttribGet(ih, "_IUPCANVAS_GRAB_ACTIVE"))
     {
-      XtUngrabKeyboard(widget, XtLastTimestampProcessed(iupmot_display));
+      XtUngrabKeyboard(widget, CurrentTime);
       iupCanvasKeyboardGrabChanged(ih, 0);
     }
     return;
   }
 
-  iupCanvasKeyboardGrabChanged(ih, XtGrabKeyboard(widget, True, GrabModeAsync, GrabModeAsync, XtLastTimestampProcessed(iupmot_display)) == GrabSuccess ? 1 : 0);
+  iupCanvasKeyboardGrabChanged(ih, XtGrabKeyboard(widget, True, GrabModeAsync, GrabModeAsync, CurrentTime) == GrabSuccess ? 1 : 0);
 }
 
 static void motCanvasUnMapMethod(Ihandle* ih)
 {
+  if (motCanvasPointerUngrab(ih))
+    iupAttribSet(ih, "_IUPCANVAS_PGRAB_ACTIVE", NULL);
+
   if (iupAttribGet(ih, "_IUPCANVAS_GRAB_ACTIVE"))
   {
-    XtUngrabKeyboard((Widget)ih->handle, XtLastTimestampProcessed(iupmot_display));
+    XtUngrabKeyboard((Widget)ih->handle, CurrentTime);
     iupAttribSet(ih, "_IUPCANVAS_GRAB_ACTIVE", NULL);
   }
 

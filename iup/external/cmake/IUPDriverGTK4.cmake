@@ -14,6 +14,7 @@ if(UNIX AND NOT APPLE)
   include(IUPUnixCommon)
   list(APPEND _GTK4_SOURCES ${IUP_UNIX_COMMON_SOURCES})
   list(APPEND _GTK4_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/src/unix/iupunix_sni.c")
+  list(APPEND _GTK4_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/src/unix/iupunix_wlpointer.c")
   list(APPEND IUP_DRIVER_INCLUDE_DIRS "${CMAKE_CURRENT_SOURCE_DIR}/src/unix")
 elseif(APPLE)
   list(APPEND _GTK4_SOURCES

@@ -24,6 +24,7 @@ typedef unsigned long Colormap;
 typedef unsigned long VisualID;
 typedef unsigned long Cursor;
 typedef unsigned long Pixmap;
+typedef unsigned long Time;
 typedef int Bool;
 typedef void* XPointer;
 
@@ -186,6 +187,13 @@ typedef union _XEvent {
 #define SubstructureNotifyMask    (1L << 19)
 #define AnyPropertyType   0L
 #define Success           0
+#define GrabModeAsync     1
+#define InputOnly         2
+#define CopyFromParent    0L
+#define GrabSuccess       0
+#define ButtonPressMask   (1L << 2)
+#define ButtonReleaseMask (1L << 3)
+#define PointerMotionMask (1L << 6)
 
 #endif /* _X11_XLIB_H_ */
 
@@ -224,6 +232,9 @@ static int (*iupx11_XMapWindow)(Display*, Window) = NULL;
 static int (*iupx11_XUnmapWindow)(Display*, Window) = NULL;
 static int (*iupx11_XDestroyWindow)(Display*, Window) = NULL;
 static Window (*iupx11_XGetSelectionOwner)(Display*, Atom) = NULL;
+static int (*iupx11_XGrabPointer)(Display*, Window, Bool, unsigned int, int, int, Window, Cursor, Time) = NULL;
+static int (*iupx11_XUngrabPointer)(Display*, Time) = NULL;
+static Window (*iupx11_XCreateWindow)(Display*, Window, int, int, unsigned int, unsigned int, unsigned int, int, unsigned int, Visual*, unsigned long, void*) = NULL;
 static Bool (*iupx11_XkbGetNamedIndicator)(Display*, Atom, int*, Bool*, void*, Bool*) = NULL;
 
 #define XCreateGC iupx11_XCreateGC
@@ -259,6 +270,9 @@ static Bool (*iupx11_XkbGetNamedIndicator)(Display*, Atom, int*, Bool*, void*, B
 #define XUnmapWindow iupx11_XUnmapWindow
 #define XDestroyWindow iupx11_XDestroyWindow
 #define XGetSelectionOwner iupx11_XGetSelectionOwner
+#define XGrabPointer iupx11_XGrabPointer
+#define XUngrabPointer iupx11_XUngrabPointer
+#define XCreateWindow iupx11_XCreateWindow
 
 static int iupX11Open(void)
 {
@@ -305,6 +319,9 @@ static int iupX11Open(void)
   iupx11_XUnmapWindow = (int (*)(Display*, Window))dlsym(iupx11_handle, "XUnmapWindow");
   iupx11_XDestroyWindow = (int (*)(Display*, Window))dlsym(iupx11_handle, "XDestroyWindow");
   iupx11_XGetSelectionOwner = (Window (*)(Display*, Atom))dlsym(iupx11_handle, "XGetSelectionOwner");
+  iupx11_XGrabPointer = (int (*)(Display*, Window, Bool, unsigned int, int, int, Window, Cursor, Time))dlsym(iupx11_handle, "XGrabPointer");
+  iupx11_XUngrabPointer = (int (*)(Display*, Time))dlsym(iupx11_handle, "XUngrabPointer");
+  iupx11_XCreateWindow = (Window (*)(Display*, Window, int, int, unsigned int, unsigned int, unsigned int, int, unsigned int, Visual*, unsigned long, void*))dlsym(iupx11_handle, "XCreateWindow");
   iupx11_XkbGetNamedIndicator = (Bool (*)(Display*, Atom, int*, Bool*, void*, Bool*))dlsym(iupx11_handle, "XkbGetNamedIndicator");
 
   if (!iupx11_XDefaultScreen || !iupx11_XServerVendor || !iupx11_XVendorRelease)

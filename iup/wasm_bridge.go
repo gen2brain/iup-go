@@ -625,6 +625,8 @@ func dispatch(ih Ihandle, name string, i1, i2, i3, i4 int, sarg string) int {
 		ret = f(ih, i1)
 	case KeyboardGrabFunc:
 		ret = f(ih, i1)
+	case PointerGrabFunc:
+		ret = f(ih, sarg)
 	case TrayClickFunc:
 		ret = f(ih, i1, i2, i3)
 	case ThreadFunc:

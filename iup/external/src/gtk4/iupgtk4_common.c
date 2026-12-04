@@ -1028,7 +1028,15 @@ IUP_DRV_API void iupgtk4ButtonReleased(GtkGestureClick* gesture, int n_press, do
 
 static void gtk4MotionNotify(GtkEventControllerMotion* controller, double x, double y, Ihandle* ih)
 {
-  IFniis cb = (IFniis)IupGetCallback(ih, "MOTION_CB");
+  IFniis cb;
+
+  if (iupStrEqual(iupAttribGet(ih, "_IUPGTK4_PGRAB_X11"), "LOCK"))
+  {
+    iupgtk4CanvasLockMotion(ih, x, y);
+    return;
+  }
+
+  cb = (IFniis)IupGetCallback(ih, "MOTION_CB");
   if (cb)
   {
     char status[IUPKEY_STATUS_SIZE] = IUPKEY_STATUS_INIT;
