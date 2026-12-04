@@ -981,12 +981,17 @@ IUP_DRV_API void iupgtk4SetupEnterLeaveEvents(GtkWidget* widget, Ihandle* ih)
   g_signal_connect(motion_controller, "leave", G_CALLBACK(gtk4LeaveNotify), ih);
 }
 
+static int gtk4MapButton(int button)
+{
+  return (button == 8 || button == 9) ? button - 4 : button;
+}
+
 IUP_DRV_API void iupgtk4ButtonPressed(GtkGestureClick* gesture, int n_press, double x, double y, Ihandle* ih)
 {
   IFniiiis cb = (IFniiiis)IupGetCallback(ih, "BUTTON_CB");
   if (cb)
   {
-    int button = gtk_gesture_single_get_current_button(GTK_GESTURE_SINGLE(gesture));
+    int button = gtk4MapButton(gtk_gesture_single_get_current_button(GTK_GESTURE_SINGLE(gesture)));
     int b = IUP_BUTTON1 + (button - 1);
     int doubleclick = (n_press == 2) ? 1 : 0;
     char status[IUPKEY_STATUS_SIZE] = IUPKEY_STATUS_INIT;
@@ -1009,7 +1014,7 @@ IUP_DRV_API void iupgtk4ButtonReleased(GtkGestureClick* gesture, int n_press, do
   IFniiiis cb = (IFniiiis)IupGetCallback(ih, "BUTTON_CB");
   if (cb)
   {
-    int button = gtk_gesture_single_get_current_button(GTK_GESTURE_SINGLE(gesture));
+    int button = gtk4MapButton(gtk_gesture_single_get_current_button(GTK_GESTURE_SINGLE(gesture)));
     int b = IUP_BUTTON1 + (button - 1);
     char status[IUPKEY_STATUS_SIZE] = IUPKEY_STATUS_INIT;
     GdkModifierType state = gtk_event_controller_get_current_event_state(GTK_EVENT_CONTROLLER(gesture));
@@ -1055,7 +1060,8 @@ IUP_DRV_API void iupgtk4EventCoords(GtkWidget* widget, GdkEvent* event, int* ox,
 {
   double sx = 0, sy = 0;
   GtkNative* native = gtk_widget_get_native(widget);
-  gdk_event_get_position(event, &sx, &sy);
+  if ((!gdk_event_get_position(event, &sx, &sy) || sx != sx || sy != sy) && native)
+    iupgtk4SurfaceGetPointer(gtk_native_get_surface(native), &sx, &sy, NULL);
   *ox = (int)sx; *oy = (int)sy;
   if (native)
   {
@@ -1072,7 +1078,7 @@ static gboolean gtk4ButtonReleaseEvent(GtkEventControllerLegacy* controller, Gdk
   IFniiiis cb = (IFniiiis)IupGetCallback(ih, "BUTTON_CB");
   if (cb && gdk_event_get_event_type(event) == GDK_BUTTON_RELEASE)
   {
-    int button = (int)gdk_button_event_get_button(event);
+    int button = gtk4MapButton((int)gdk_button_event_get_button(event));
     char status[IUPKEY_STATUS_SIZE] = IUPKEY_STATUS_INIT;
     int x, y;
 

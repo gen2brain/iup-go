@@ -41,8 +41,8 @@ static gboolean gtk4GlobalEventCb(GtkEventControllerLegacy* ctrl, GdkEvent* even
         if (b == GDK_BUTTON_PRIMARY) button = IUP_BUTTON1;
         else if (b == GDK_BUTTON_MIDDLE) button = IUP_BUTTON2;
         else if (b == GDK_BUTTON_SECONDARY) button = IUP_BUTTON3;
-        else if (b == 4) button = IUP_BUTTON4;
-        else if (b == 5) button = IUP_BUTTON5;
+        else if (b == 8) button = IUP_BUTTON4;
+        else if (b == 9) button = IUP_BUTTON5;
         if (button)
         {
           double x, y;

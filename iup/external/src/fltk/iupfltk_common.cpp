@@ -501,6 +501,10 @@ IUP_DRV_API int iupfltkMouseButtonEvent(Fl_Widget* widget, Ihandle* ih, int even
       button = IUP_BUTTON2;
     else if (fl_button == FL_RIGHT_MOUSE)
       button = IUP_BUTTON3;
+    else if (fl_button == FL_BACK_MOUSE)
+      button = IUP_BUTTON4;
+    else if (fl_button == FL_FORWARD_MOUSE)
+      button = IUP_BUTTON5;
 
     iupfltkButtonKeySetStatus(Fl::event_state(), button, status, doubleclick);
 

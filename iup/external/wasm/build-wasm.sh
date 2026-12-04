@@ -26,7 +26,7 @@
 #                kpkey:CODE[##KEY[##TEXT]] (a keypad key: dispatches CODE with
 #                location 3, e.g. kpkey:Numpad7##Home or kpkey:Numpad7##7##7),
 #                wait:MS, reload[:MS], shot (writes _stepN.png), drag:SRC##TGT[##x,y],
-#                mdrag:SEL##dx,dy,
+#                mdrag:SEL##dx,dy, wheel:SEL##dx,dy (mouse wheel over the element),
 #                tap:SEL[##x,y[##holdms]], swipe:SEL##dx,dy, pinch:SEL##scale,
 #                rotate:SEL##degrees (touch is enabled for the
 #                whole run as soon as one of these appears)

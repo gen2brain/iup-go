@@ -121,6 +121,38 @@ public:
   Ihandle* ih;
   int in_draw;
   int blit_pending;
+
+  void wheelAxis(bool horizontal, int delta)
+  {
+    auto wcb = reinterpret_cast<IFnfiis>(IupGetCallback(ih, horizontal ? "HWHEEL_CB" : "WHEEL_CB"));
+    if (wcb)
+    {
+      char status[IUPKEY_STATUS_SIZE] = IUPKEY_STATUS_INIT;
+      iupfltkButtonKeySetStatus(Fl::event_state(), 0, status, 0);
+      wcb(ih, static_cast<float>(delta), Fl::event_x() - x(), Fl::event_y() - y(), status);
+      return;
+    }
+
+    int op;
+    if (!horizontal)
+    {
+      double posy = ih->data->posy;
+      posy -= delta * iupAttribGetDouble(ih, "DY") / 10.0;
+      IupSetDouble(ih, "POSY", posy);
+      op = delta > 0 ? IUP_SBUP : IUP_SBDN;
+    }
+    else
+    {
+      double posx = ih->data->posx;
+      posx -= delta * iupAttribGetDouble(ih, "DX") / 10.0;
+      IupSetDouble(ih, "POSX", posx);
+      op = delta > 0 ? IUP_SBLEFT : IUP_SBRIGHT;
+    }
+
+    auto scb = reinterpret_cast<IFniff>(IupGetCallback(ih, "SCROLL_CB"));
+    if (scb)
+      scb(ih, op, static_cast<float>(ih->data->posx), static_cast<float>(ih->data->posy));
+  }
   IupFltkCanvas(int x, int y, int w, int h, Ihandle* _ih)
     : Fl_Widget(x, y, w, h), ih(_ih), in_draw(0), blit_pending(0)
   {
@@ -267,8 +299,6 @@ public:
 
       case FL_MOUSEWHEEL:
       {
-        auto wcb = reinterpret_cast<IFnfiis>(IupGetCallback(ih, "WHEEL_CB"));
-
         if (iupAttribGetBoolean(ih, "WHEELDROPFOCUS"))
         {
           Ihandle* ih_focus = IupGetFocus();
@@ -276,40 +306,10 @@ public:
             iupAttribSetClassObject(ih_focus, "SHOWDROPDOWN", "NO");
         }
 
-        if (wcb)
-        {
-          int delta = -Fl::event_dy();
-          char status[IUPKEY_STATUS_SIZE] = IUPKEY_STATUS_INIT;
-          iupfltkButtonKeySetStatus(Fl::event_state(), 0, status, 0);
-          wcb(ih, static_cast<float>(delta), Fl::event_x() - x(), Fl::event_y() - y(), status);
-        }
-        else
-        {
-          int delta = -Fl::event_dy();
-          int deltax = -Fl::event_dx();
-
-          if (delta != 0)
-          {
-            double posy = ih->data->posy;
-            posy -= delta * iupAttribGetDouble(ih, "DY") / 10.0;
-            IupSetDouble(ih, "POSY", posy);
-          }
-          else if (deltax != 0)
-          {
-            double posx = ih->data->posx;
-            posx -= deltax * iupAttribGetDouble(ih, "DX") / 10.0;
-            IupSetDouble(ih, "POSX", posx);
-          }
-
-          auto scb = reinterpret_cast<IFniff>(IupGetCallback(ih, "SCROLL_CB"));
-          if (scb)
-          {
-            int op = delta > 0 ? IUP_SBUP : IUP_SBDN;
-            if (delta == 0)
-              op = deltax > 0 ? IUP_SBLEFT : IUP_SBRIGHT;
-            scb(ih, op, static_cast<float>(ih->data->posx), static_cast<float>(ih->data->posy));
-          }
-        }
+        if (Fl::event_dy() != 0)
+          wheelAxis(false, -Fl::event_dy());
+        if (Fl::event_dx() != 0 && iupObjectCheck(ih))
+          wheelAxis(true, -Fl::event_dx());
         return 1;
       }
 

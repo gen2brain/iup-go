@@ -152,6 +152,7 @@ var (
 	GestureCB                     = newCallback[GestureFunc]("GESTURE_CB")
 	GetFocusCB                    = newCallback[GetFocusFunc]("GETFOCUS_CB")
 	HSpanCB                       = newCallback[HSpanFunc]("HSPAN_CB")
+	HWheelCB                      = newCallback[WheelFunc]("HWHEEL_CB")
 	HeightCB                      = newCallback[HeightFunc]("HEIGHT_CB")
 	HelpCB                        = newCallback[HelpFunc]("HELP_CB")
 	HighlightCB                   = newCallback[HighlightFunc]("HIGHLIGHT_CB")

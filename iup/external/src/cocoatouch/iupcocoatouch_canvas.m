@@ -789,25 +789,29 @@ static void cocoaTouchCanvasFireMotion(Ihandle* ih, UITouch* touch, UIEvent* eve
 - (void)onScroll:(UIPanGestureRecognizer*)gr
 {
 	if (!_ihandle) return;
-	IFnfiis cb = (IFnfiis)IupGetCallback(_ihandle, "WHEEL_CB");
+	IFnfiis vcb = (IFnfiis)IupGetCallback(_ihandle, "WHEEL_CB");
+	IFnfiis hcb = (IFnfiis)IupGetCallback(_ihandle, "HWHEEL_CB");
 
 	CGPoint t = [gr translationInView:self];
 	CGPoint p = [gr locationInView:self];
 	[gr setTranslation:CGPointZero inView:self];
-	if (!cb)
-	{
-		if (cocoaTouchCanvasCanScroll(_ihandle))
-			cocoaTouchCanvasScrollBy(_ihandle, t.x, t.y, self.bounds.size);
-		return;
-	}
 
-	/* IUP delta is positive = forward/up; UIPan y grows down */
-	float delta = (float)(-t.y / 10.0);
-	if (delta == 0.0f) return;
-
+	/* IUP delta is positive = up/left; UIPan y grows down and x grows right */
 	char status[IUPKEY_STATUS_SIZE];
 	memcpy(status, IUPKEY_STATUS_INIT, IUPKEY_STATUS_SIZE);
-	if (cb(_ihandle, delta, (int)p.x, (int)p.y, status) == IUP_CLOSE) IupExitLoop();
+	if (vcb && t.y != 0)
+	{
+		if (vcb(_ihandle, (float)(-t.y / 10.0), (int)p.x, (int)p.y, status) == IUP_CLOSE) IupExitLoop();
+		if (!iupObjectCheck(_ihandle)) return;
+	}
+	if (hcb && t.x != 0)
+	{
+		if (hcb(_ihandle, (float)(-t.x / 10.0), (int)p.x, (int)p.y, status) == IUP_CLOSE) IupExitLoop();
+		if (!iupObjectCheck(_ihandle)) return;
+	}
+
+	if ((!vcb || !hcb) && cocoaTouchCanvasCanScroll(_ihandle))
+		cocoaTouchCanvasScrollBy(_ihandle, hcb ? 0 : t.x, vcb ? 0 : t.y, self.bounds.size);
 }
 
 @end

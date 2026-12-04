@@ -912,7 +912,8 @@ IUP_DRV_API gboolean iupgtkButtonEvent(GtkWidget* widget, GdkEventButton* evt, I
   if (cb)
   {
     int doubleclick = 0, ret, press = 1;
-    int b = IUP_BUTTON1+(evt->button-1);
+    int button = (evt->button == 8 || evt->button == 9) ? (int)evt->button - 4 : (int)evt->button;
+    int b = IUP_BUTTON1+(button-1);
     char status[IUPKEY_STATUS_SIZE] = IUPKEY_STATUS_INIT;
 
     if (evt->type == GDK_BUTTON_RELEASE)
@@ -921,7 +922,7 @@ IUP_DRV_API gboolean iupgtkButtonEvent(GtkWidget* widget, GdkEventButton* evt, I
     if (evt->type == GDK_2BUTTON_PRESS)
       doubleclick = 1;
 
-    iupgtkButtonKeySetStatus(evt->state, evt->button, status, doubleclick);
+    iupgtkButtonKeySetStatus(evt->state, button, status, doubleclick);
 
     if (doubleclick)
     {
@@ -1072,7 +1073,9 @@ static void gtkSendMouseEvent(GdkEventType type, GdkWindow* window, int x, int y
 IUP_SDK_API void iupdrvSendMouse(int x, int y, int bt, int status)
 {
   guint button = (bt >= IUP_BUTTON1 && bt <= IUP_BUTTON5) ? (guint)(bt - IUP_BUTTON1 + 1) : 0;
-  guint mask = button ? (guint)(GDK_BUTTON1_MASK << (button - 1)) : 0;
+  guint mask = (button >= 1 && button <= 3) ? (guint)(GDK_BUTTON1_MASK << (button - 1)) : 0;
+  if (button == 4 || button == 5)
+    button += 4;
 
   if (status == -1)
   {
@@ -1169,12 +1172,12 @@ IUP_SDK_API void iupdrvSendMouse(int x, int y, int bt, int status)
       evt.button = 3;
       break;
     case IUP_BUTTON4:
-      evt.state = GDK_BUTTON4_MASK;
-      evt.button = 4;
+      evt.state = 0;
+      evt.button = 8;
       break;
     case IUP_BUTTON5:
-      evt.state = GDK_BUTTON5_MASK;
-      evt.button = 5;
+      evt.state = 0;
+      evt.button = 9;
       break;
     default:
       return;

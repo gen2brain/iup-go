@@ -1840,12 +1840,12 @@ IUP_DRV_API void iupcocoaCommonBaseSetContextMenuForWidget(Ihandle* ih, id widge
 IUP_DRV_API int iupcocoaCommonBaseIupButtonForCocoaButton(NSInteger which_cocoa_button)
 {
 #ifdef GNUSTEP
-  /* GNUstep-back follows X11: 1=left, 2=middle, 3=right, 4/5=wheel. */
+  /* GNUstep-back follows X11: 1=left, 2=middle, 3=right, 4 to 7=wheel, 8/9=back/forward. */
   if(1 == which_cocoa_button) return IUP_BUTTON1;
   if(2 == which_cocoa_button) return IUP_BUTTON2;
   if(3 == which_cocoa_button) return IUP_BUTTON3;
-  if(4 == which_cocoa_button) return IUP_BUTTON4;
-  if(5 == which_cocoa_button) return IUP_BUTTON5;
+  if(8 == which_cocoa_button) return IUP_BUTTON4;
+  if(9 == which_cocoa_button) return IUP_BUTTON5;
 #else
   if(0 == which_cocoa_button) return IUP_BUTTON1;
   if(1 == which_cocoa_button) return IUP_BUTTON3;
@@ -2010,19 +2010,17 @@ IUP_DRV_API bool iupcocoaCommonBaseHandleMouseMotionCallback(Ihandle* ih, NSEven
   return !caller_should_propagate;
 }
 
-IUP_DRV_API bool iupcocoaCommonBaseScrollWheelCallback(Ihandle* ih, NSEvent* the_event, NSView* represented_view)
+IUP_DRV_API bool iupcocoaCommonBaseScrollWheelCallback(Ihandle* ih, NSEvent* the_event, NSView* represented_view, const char* name, CGFloat delta)
 {
   IFnfiis callback_function;
   bool caller_should_propagate = true;
 
-  callback_function = (IFnfiis)IupGetCallback(ih, "WHEEL_CB");
+  callback_function = (IFnfiis)IupGetCallback(ih, name);
   if(callback_function)
   {
     NSPoint the_point = [the_event locationInWindow];
     NSPoint converted_point = [represented_view convertPoint:the_point fromView:nil];
     CGFloat final_y = converted_point.y;
-
-    CGFloat delta = [the_event deltaY];
 
     if(![represented_view isFlipped])
     {

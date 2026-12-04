@@ -332,6 +332,8 @@ func SetCallback(ih Ihandle, name string, fn interface{}) {
 		setSwitchFunc(ih, fn.(SwitchFunc))
 	case "WHEEL_CB":
 		setWheelFunc(ih, fn.(WheelFunc))
+	case "HWHEEL_CB":
+		setHWheelFunc(ih, fn.(WheelFunc))
 	case "DRAGDROP_CB":
 		setDragDropFunc(ih, fn.(DragDropFunc))
 	case "DRAGBEGIN_CB":

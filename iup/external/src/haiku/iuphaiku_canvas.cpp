@@ -190,6 +190,34 @@ void iuphaikuCanvasOnMouseMoved(Ihandle* ih, BView* view, BPoint where, unsigned
   if (cb) cb(ih, static_cast<int>(where.x), static_cast<int>(where.y), status);
 }
 
+static void haikuCanvasWheelAxis(Ihandle* ih, bool horizontal, float delta, BPoint pt, char* status)
+{
+  auto cb = reinterpret_cast<IFnfiis>(IupGetCallback(ih, horizontal ? "HWHEEL_CB" : "WHEEL_CB"));
+  if (cb)
+  {
+    cb(ih, -delta, static_cast<int>(pt.x), static_cast<int>(pt.y), status);
+    return;
+  }
+
+  /* drive the scrollbar so SCROLL_CB-based scrollers get wheel scrolling */
+  if (!ih->data || !(ih->data->sb & (horizontal ? IUP_SB_HORIZ : IUP_SB_VERT)))
+    return;
+
+  double vmin = iupAttribGetDouble(ih, horizontal ? "XMIN" : "YMIN");
+  double vmax = iupAttribGetDouble(ih, horizontal ? "XMAX" : "YMAX");
+  double page = iupAttribGetDouble(ih, horizontal ? "DX" : "DY");
+  if (page >= (vmax - vmin))
+    return;
+
+  double step = (page > 0) ? (page / 5.0) : ((vmax - vmin) / 20.0);
+  if (step < 1) step = 1;
+  double newpos = (horizontal ? ih->data->posx : ih->data->posy) + delta * step;
+  if (newpos < vmin) newpos = vmin;
+  if (newpos > vmax - page) newpos = vmax - page;
+  if (auto* sb = reinterpret_cast<BScrollBar*>(iupAttribGet(ih, horizontal ? "_IUPHAIKU_CANVAS_HSB" : "_IUPHAIKU_CANVAS_VSB")))
+    sb->SetValue(static_cast<float>(newpos));
+}
+
 /* KeyDown bytes are already UTF-8 from the input server, dead keys and IME included */
 static bool haikuCanvasTextInput(Ihandle* ih, const char* bytes, int numBytes, int raw_char, int raw_key, unsigned int mods)
 {
@@ -279,31 +307,11 @@ bool iuphaikuCanvasOnMessageReceived(Ihandle* ih, BView* view, BMessage* msg)
     char status[IUPKEY_STATUS_SIZE] = IUPKEY_STATUS_INIT;
     iuphaikuButtonKeySetStatus(static_cast<unsigned>(mods), buttons, 0, status, 0);
 
-    /* Haiku wheel delta is positive-down; IUP convention positive-up. */
-    auto cb = reinterpret_cast<IFnfiis>(IupGetCallback(ih, "WHEEL_CB"));
-    if (cb)
-    {
-      cb(ih, -dy, static_cast<int>(pt.x), static_cast<int>(pt.y), status);
-      return true;
-    }
-
-    /* drive the vertical scrollbar so SCROLL_CB-based scrollers get wheel scrolling */
-    if (ih->data && (ih->data->sb & IUP_SB_VERT) && dy != 0.0f)
-    {
-      double ymin = iupAttribGetDouble(ih, "YMIN");
-      double ymax = iupAttribGetDouble(ih, "YMAX");
-      double page = iupAttribGetDouble(ih, "DY");
-      if (page < (ymax - ymin))
-      {
-        double step = (page > 0) ? (page / 5.0) : ((ymax - ymin) / 20.0);
-        if (step < 1) step = 1;
-        double newpos = ih->data->posy + dy * step;
-        if (newpos < ymin) newpos = ymin;
-        if (newpos > ymax - page) newpos = ymax - page;
-        if (auto* vsb = reinterpret_cast<BScrollBar*>(iupAttribGet(ih, "_IUPHAIKU_CANVAS_VSB")))
-          vsb->SetValue(static_cast<float>(newpos));
-      }
-    }
+    /* Haiku wheel delta is positive-down/right; IUP convention positive-up/left. */
+    if (dy != 0.0f)
+      haikuCanvasWheelAxis(ih, false, dy, pt, status);
+    if (dx != 0.0f && iupObjectCheck(ih))
+      haikuCanvasWheelAxis(ih, true, dx, pt, status);
     return true;
   }
   return false;
@@ -660,6 +668,7 @@ static int haikuCanvasMapMethod(Ihandle* ih)
   ih->handle = reinterpret_cast<InativeHandle*>(canvas);
   iupAttribSet(ih, "_IUP_EXTRAPARENT", reinterpret_cast<char*>(wrap));
   if (vsb) iupAttribSet(ih, "_IUPHAIKU_CANVAS_VSB", reinterpret_cast<char*>(vsb));
+  if (hsb) iupAttribSet(ih, "_IUPHAIKU_CANVAS_HSB", reinterpret_cast<char*>(hsb));
   iuphaikuAddToParent(ih);
 
   haikuCanvasSyncScrollBar(ih, true);
@@ -680,6 +689,7 @@ static void haikuCanvasUnMapMethod(Ihandle* ih)
     v->SetIhandle(nullptr);
   }
   iupAttribSet(ih, "_IUPHAIKU_CANVAS_VSB", nullptr);
+  iupAttribSet(ih, "_IUPHAIKU_CANVAS_HSB", nullptr);
   iupdrvBaseUnMapMethod(ih);
   iupAttribSet(ih, "_IUP_EXTRAPARENT", nullptr);
 }

@@ -246,7 +246,7 @@ static const void* IUP_COCOA_BUTTON_RECEIVER_OBJ_KEY = @"IUP_COCOA_BUTTON_RECEIV
   Ihandle* ih = (Ihandle*)objc_getAssociatedObject(self, IHANDLE_ASSOCIATED_OBJ_KEY);
   if (ih)
   {
-    if (!iupcocoaCommonBaseScrollWheelCallback(ih, event, self))
+    if (!iupcocoaCommonBaseScrollWheelCallback(ih, event, self, "WHEEL_CB", [event deltaY]))
       [super scrollWheel:event];
   }
   else

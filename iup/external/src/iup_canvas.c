@@ -171,6 +171,7 @@ Iclass* iupCanvasNewClass(void)
   iupClassRegisterCallback(ic, "ACTION", "");
   iupClassRegisterCallback(ic, "SCROLL_CB", "iff");
   iupClassRegisterCallback(ic, "WHEEL_CB", "fiis");
+  iupClassRegisterCallback(ic, "HWHEEL_CB", "fiis");
 
   /* Common Callbacks */
   iupBaseRegisterCommonCallbacks(ic);

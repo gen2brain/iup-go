@@ -408,7 +408,7 @@ type TextLinkFunc func(ih Ihandle, url string) int
 // Action generated when the new text fails at the mask check.
 type MaskFailFunc func(ih Ihandle, newValue string) int
 
-// WheelFunc for WHEEL_CB callback.
+// WheelFunc for WHEEL_CB and HWHEEL_CB callbacks.
 // Action generated when the mouse wheel is rotated.
 type WheelFunc func(ih Ihandle, delta float64, x, y int, status string) int
 

@@ -354,6 +354,8 @@ static void eflCanvasButtonCallback(void* data, const Efl_Event* ev)
     if (button == 1) iup_button = IUP_BUTTON1;
     else if (button == 2) iup_button = IUP_BUTTON2;
     else if (button == 3) iup_button = IUP_BUTTON3;
+    else if (button == 8) iup_button = IUP_BUTTON4;
+    else if (button == 9) iup_button = IUP_BUTTON5;
 
     if (efl_input_pointer_double_click_get(pointer))
       iupKEY_SETDOUBLE(status);
@@ -382,7 +384,7 @@ IUP_DRV_API void iupeflCanvasWheel(Ihandle* ih, Efl_Input_Pointer* pointer)
   int wheel_delta = efl_input_pointer_wheel_delta_get(pointer);
   Eina_Bool horizontal = efl_input_pointer_wheel_horizontal_get(pointer);
 
-  cb = (IFnfiis)IupGetCallback(ih, "WHEEL_CB");
+  cb = (IFnfiis)IupGetCallback(ih, horizontal ? "HWHEEL_CB" : "WHEEL_CB");
   if (cb)
   {
     char status[IUPKEY_STATUS_SIZE] = IUPKEY_STATUS_INIT;

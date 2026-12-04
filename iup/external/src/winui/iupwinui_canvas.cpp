@@ -131,11 +131,14 @@ static LRESULT CALLBACK winuiGLCanvasWndProc(HWND hwnd, UINT msg, WPARAM wParam,
   }
 
   case WM_MOUSEWHEEL:
+  case WM_MOUSEHWHEEL:
   {
-    auto cb = reinterpret_cast<IFnfiis>(IupGetCallback(ih, "WHEEL_CB"));
+    auto cb = reinterpret_cast<IFnfiis>(IupGetCallback(ih, msg == WM_MOUSEHWHEEL ? "HWHEEL_CB" : "WHEEL_CB"));
     if (cb)
     {
       int delta = GET_WHEEL_DELTA_WPARAM(wParam);
+      if (msg == WM_MOUSEHWHEEL)
+        delta = -delta;
       POINT pt;
       pt.x = static_cast<short>(LOWORD(lParam));
       pt.y = static_cast<short>(HIWORD(lParam));
@@ -970,33 +973,37 @@ static int winuiCanvasMapMethod(Ihandle* ih)
   aux->pointerWheelToken = canvas.PointerWheelChanged([ih](IInspectable const&, PointerRoutedEventArgs const& args) {
     auto point = args.GetCurrentPoint(winuiGetHandle<Canvas>(ih));
     auto props = point.Properties();
-    int delta = props.MouseWheelDelta();
+    bool horizontal = props.IsHorizontalMouseWheel();
+    double delta = props.MouseWheelDelta() / 120.0;
+    if (horizontal)
+      delta = -delta;
 
-    auto cb = reinterpret_cast<IFnfiis>(IupGetCallback(ih, "WHEEL_CB"));
+    auto cb = reinterpret_cast<IFnfiis>(IupGetCallback(ih, horizontal ? "HWHEEL_CB" : "WHEEL_CB"));
     if (cb)
     {
       int x, y;
       iupwinuiPointerToPixel(ih, point.Position(), &x, &y);
       char status[IUPKEY_STATUS_SIZE] = IUPKEY_STATUS_INIT;
       iupwinuiButtonKeySetStatus(iupwinuiGetModifierKeys(), 0, status, 0);
-      cb(ih, static_cast<float>(delta) / 120.0f, x, y, status);
+      cb(ih, static_cast<float>(delta), x, y, status);
     }
-    else
+    else if (ih->data->sb & (horizontal ? IUP_SB_HORIZ : IUP_SB_VERT))
     {
-      if (ih->data->sb & IUP_SB_VERT)
+      int op;
+      if (horizontal)
       {
-        double posy = ih->data->posy;
-        double dy = iupAttribGetDouble(ih, "DY");
-        posy -= (static_cast<double>(delta) / 120.0) * dy / 10.0;
-        IupSetDouble(ih, "POSY", posy);
-
-        auto scroll_cb = reinterpret_cast<IFniff>(IupGetCallback(ih, "SCROLL_CB"));
-        if (scroll_cb)
-        {
-          int op = delta > 0 ? IUP_SBUP : IUP_SBDN;
-          scroll_cb(ih, op, static_cast<float>(ih->data->posx), static_cast<float>(ih->data->posy));
-        }
+        IupSetDouble(ih, "POSX", ih->data->posx - delta * iupAttribGetDouble(ih, "DX") / 10.0);
+        op = delta > 0 ? IUP_SBLEFT : IUP_SBRIGHT;
       }
+      else
+      {
+        IupSetDouble(ih, "POSY", ih->data->posy - delta * iupAttribGetDouble(ih, "DY") / 10.0);
+        op = delta > 0 ? IUP_SBUP : IUP_SBDN;
+      }
+
+      auto scroll_cb = reinterpret_cast<IFniff>(IupGetCallback(ih, "SCROLL_CB"));
+      if (scroll_cb)
+        scroll_cb(ih, op, static_cast<float>(ih->data->posx), static_cast<float>(ih->data->posy));
     }
 
     args.Handled(true);

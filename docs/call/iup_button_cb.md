@@ -11,7 +11,9 @@ Action generated when a mouse button is pressed or released.
 
 > IUP_BUTTON1 - left mouse button (button 1);\
 > IUP_BUTTON2 - middle mouse button (button 2);\
-> IUP_BUTTON3 - right mouse button (button 3).
+> IUP_BUTTON3 - right mouse button (button 3);\
+> IUP_BUTTON4 - back mouse button (button 4);\
+> IUP_BUTTON5 - forward mouse button (button 5).
 
 **pressed**: indicates the state of the button:
 

@@ -403,6 +403,8 @@ IUP_DRV_API void iuphaikuFireGlobalInputCB(BMessage* msg)
       if      (changed & B_PRIMARY_MOUSE_BUTTON)   btn = IUP_BUTTON1;
       else if (changed & B_SECONDARY_MOUSE_BUTTON) btn = IUP_BUTTON3;
       else if (changed & B_TERTIARY_MOUSE_BUTTON)  btn = IUP_BUTTON2;
+      else if (changed & B_MOUSE_BUTTON(4))        btn = IUP_BUTTON4;
+      else if (changed & B_MOUSE_BUTTON(5))        btn = IUP_BUTTON5;
       if (!btn) return;
       char status[IUPKEY_STATUS_SIZE] = IUPKEY_STATUS_INIT;
       iuphaikuButtonKeySetStatus(static_cast<unsigned>(mods), static_cast<unsigned>(buttons), 0, status, clicks == 2 ? 1 : 0);
@@ -905,6 +907,10 @@ IUP_DRV_API int iuphaikuMouseButtonChanged(Ihandle* ih, int32 buttons, int press
     return IUP_BUTTON3;
   if (changed & B_TERTIARY_MOUSE_BUTTON)
     return IUP_BUTTON2;
+  if (changed & B_MOUSE_BUTTON(4))
+    return IUP_BUTTON4;
+  if (changed & B_MOUSE_BUTTON(5))
+    return IUP_BUTTON5;
   return IUP_BUTTON1;
 }
 

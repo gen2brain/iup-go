@@ -871,6 +871,7 @@ IUP_DRV_API int iupwinBaseContainerMsgProc(Ihandle* ih, UINT msg, WPARAM wp, LPA
       break;
     }
   case WM_MOUSEWHEEL:
+  case WM_MOUSEHWHEEL:
   {
     /* Notice that this message is sent to the focus window. Also, it will be automatically propagated to the native parent.
        But we want it to be sent to the canvas under the cursor.
@@ -893,7 +894,7 @@ IUP_DRV_API int iupwinBaseContainerMsgProc(Ihandle* ih, UINT msg, WPARAM wp, LPA
         if (iupObjectCheck(child) && IupClassMatch(child, "canvas"))
         {
           if (!iupAttribGet(child, "_IUP_WHEEL_PROPAGATING")) /* to avoid a parent to propagate again to the child */
-            SendMessage(child->handle, WM_MOUSEWHEEL, wp, lp);
+            SendMessage(child->handle, msg, wp, lp);
           else
             iupAttribSet(child, "_IUP_WHEEL_PROPAGATING", NULL);
 

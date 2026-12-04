@@ -2899,7 +2899,11 @@
           });
           csro.observe(el); el.__iupRO = csro;
           el.addEventListener('mousemove', function (e) { D('iupwasmCanvasMotion', csid, Math.round(e.offsetX), Math.round(e.offsetY), mmods(e)); });
-          el.addEventListener('wheel', function (e) { D('iupwasmCanvasWheel', csid, e.deltaY < 0 ? 1 : -1, Math.round(e.offsetX), Math.round(e.offsetY), mmods(e)); e.preventDefault(); }, { passive: false });
+          el.addEventListener('wheel', function (e) {
+            if (e.deltaY) D('iupwasmCanvasWheel', csid, 0, e.deltaY < 0 ? 1 : -1, Math.round(e.offsetX), Math.round(e.offsetY), mmods(e));
+            if (e.deltaX) D('iupwasmCanvasWheel', csid, 1, e.deltaX < 0 ? 1 : -1, Math.round(e.offsetX), Math.round(e.offsetY), mmods(e));
+            e.preventDefault();
+          }, { passive: false });
 
           // raw touch + semantic gesture recognition (touch pointers only; mouse stays BUTTON/MOTION/WHEEL)
           var tpts = {}, g1 = null, g2 = null, lpTimer = null;

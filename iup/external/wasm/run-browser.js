@@ -283,6 +283,14 @@ function serve(dir) {
           await page.mouse.move(cx + (+d[0]), cy + (+d[1]), { steps: 12 }); await page.mouse.up();
         } else logs.push('mdrag: element not found: ' + p[0]);
       }
+      else if (cmd === 'wheel') {
+        const p = arg.split('##'), d = (p[1] || '0,100').split(',');
+        const box = await page.locator(p[0]).boundingBox().catch(() => null);
+        if (box) {
+          await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+          await page.mouse.wheel(+d[0], +d[1]);
+        } else logs.push('wheel: element not found: ' + p[0]);
+      }
       else if (cmd === 'shot') { await fitViewport(); const f = shot.replace(/\.png$/, '_step' + (++n) + '.png'); await capture(f); logs.push('step ' + n + ': ' + f); }
     }
     await fitViewport();

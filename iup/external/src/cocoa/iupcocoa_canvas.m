@@ -914,73 +914,53 @@ static BOOL cocoaCanvasOptionIsMeta(Ihandle* ih, NSEvent* the_event)
       iupAttribSetClassObject(ih_focus, "SHOWDROPDOWN", "NO");
   }
 
-  IFnfiis wheel_cb = (IFnfiis)IupGetCallback(_ih, "WHEEL_CB");
-  if (wheel_cb)
-  {
-    iupcocoaCommonBaseScrollWheelCallback(_ih, the_event, self);
-    return;
-  }
-
   CGFloat deltaY = [the_event deltaY];
   CGFloat deltaX = [the_event deltaX];
-  IFniff scroll_cb = (IFniff)IupGetCallback(_ih, "SCROLL_CB");
+  BOOL handled = NO;
 
   if (fabs(deltaY) > 0.0)
-  {
-    double dy = iupAttribGetDouble(_ih, "DY");
-    if (dy > 0.0)
-    {
-      double posy = _ih->data->posy;
-      posy -= deltaY * dy / 10.0;
-      IupSetDouble(_ih, "POSY", posy);
+    handled = [self _wheelAxis:NO delta:deltaY event:the_event];
+#ifdef GNUSTEP
+  deltaX = -deltaX;
+#endif
+  if (fabs(deltaX) > 0.0 && iupObjectCheck(_ih))
+    handled = [self _wheelAxis:YES delta:deltaX event:the_event] || handled;
 
-      if (scroll_cb)
-      {
-        int op = (deltaY > 0) ? IUP_SBUP : IUP_SBDN;
-        scroll_cb(_ih, op, (float)_ih->data->posx, (float)_ih->data->posy);
-      }
-      else
-      {
-        IFn action_cb = (IFn)IupGetCallback(_ih, "ACTION");
-        if (action_cb)
-          iupdrvRedrawNow(_ih);
-      }
-    }
-    else
-    {
-      [super scrollWheel:the_event];
-    }
+  if (!handled)
+    [super scrollWheel:the_event];
+}
+
+- (BOOL) _wheelAxis:(BOOL)horizontal delta:(CGFloat)delta event:(NSEvent*)the_event
+{
+  const char* name = horizontal ? "HWHEEL_CB" : "WHEEL_CB";
+  if (IupGetCallback(_ih, name))
+  {
+    iupcocoaCommonBaseScrollWheelCallback(_ih, the_event, self, name, delta);
+    return YES;
   }
-  else if (fabs(deltaX) > 0.0)
-  {
-    double dx = iupAttribGetDouble(_ih, "DX");
-    if (dx > 0.0)
-    {
-      double posx = _ih->data->posx;
-      posx += deltaX * dx / 10.0;
-      IupSetDouble(_ih, "POSX", posx);
 
-      if (scroll_cb)
-      {
-        int op = (deltaX > 0) ? IUP_SBRIGHT : IUP_SBLEFT;
-        scroll_cb(_ih, op, (float)_ih->data->posx, (float)_ih->data->posy);
-      }
-      else
-      {
-        IFn action_cb = (IFn)IupGetCallback(_ih, "ACTION");
-        if (action_cb)
-          iupdrvRedrawNow(_ih);
-      }
-    }
-    else
-    {
-      [super scrollWheel:the_event];
-    }
+  double step = iupAttribGetDouble(_ih, horizontal ? "DX" : "DY");
+  if (step <= 0.0)
+    return NO;
+
+  int op;
+  if (horizontal)
+  {
+    IupSetDouble(_ih, "POSX", _ih->data->posx - delta * step / 10.0);
+    op = (delta > 0) ? IUP_SBLEFT : IUP_SBRIGHT;
   }
   else
   {
-    [super scrollWheel:the_event];
+    IupSetDouble(_ih, "POSY", _ih->data->posy - delta * step / 10.0);
+    op = (delta > 0) ? IUP_SBUP : IUP_SBDN;
   }
+
+  IFniff scroll_cb = (IFniff)IupGetCallback(_ih, "SCROLL_CB");
+  if (scroll_cb)
+    scroll_cb(_ih, op, (float)_ih->data->posx, (float)_ih->data->posy);
+  else if (IupGetCallback(_ih, "ACTION"))
+    iupdrvRedrawNow(_ih);
+  return YES;
 }
 
 - (NSDragOperation) draggingEntered:(id<NSDraggingInfo>)the_sender

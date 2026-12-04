@@ -224,14 +224,44 @@ static void gtkCanvasAdjustVertValueChanged(GtkAdjustment* adjustment, Ihandle* 
   }
 }
 
+static void gtkCanvasWheel(Ihandle* ih, int horizontal, double delta, int x, int y, guint state)
+{
+  IFnfiis wcb = (IFnfiis)IupGetCallback(ih, horizontal ? "HWHEEL_CB" : "WHEEL_CB");
+
+  if (wcb)
+  {
+    char status[IUPKEY_STATUS_SIZE] = IUPKEY_STATUS_INIT;
+    iupgtkButtonKeySetStatus(state, delta > 0 ? 4 : 5, status, 0);
+    wcb(ih, (float)delta, x, y, status);
+  }
+  else
+  {
+    IFniff scb = (IFniff)IupGetCallback(ih, "SCROLL_CB");
+    int op;
+
+    if (!horizontal)
+    {
+      double posy = ih->data->posy;
+      posy -= delta*iupAttribGetDouble(ih, "DY")/10.0;
+      IupSetDouble(ih, "POSY", posy);
+      op = delta > 0 ? IUP_SBUP : IUP_SBDN;
+    }
+    else
+    {
+      double posx = ih->data->posx;
+      posx -= delta*iupAttribGetDouble(ih, "DX")/10.0;
+      IupSetDouble(ih, "POSX", posx);
+      op = delta > 0 ? IUP_SBLEFT : IUP_SBRIGHT;
+    }
+
+    if (scb)
+      scb(ih, op, (float)ih->data->posx, (float)ih->data->posy);
+  }
+}
+
 static gboolean gtkCanvasScrollEvent(GtkWidget* widget, GdkEventScroll* evt, Ihandle* ih)
 {
   /* occurs only for the mouse wheel. Not related to the scrollbars */
-  IFnfiis wcb = (IFnfiis)IupGetCallback(ih, "WHEEL_CB");
-
-  if (evt->direction > GDK_SCROLL_RIGHT)
-    return TRUE;
-
   if (iupAttribGetBoolean(ih, "WHEELDROPFOCUS"))
   {
     Ihandle* ih_focus = IupGetFocus();
@@ -239,39 +269,34 @@ static gboolean gtkCanvasScrollEvent(GtkWidget* widget, GdkEventScroll* evt, Iha
       iupAttribSetClassObject(ih_focus, "SHOWDROPDOWN", "NO");
   }
 
-  if (wcb)
+  switch (evt->direction)
   {
-    int delta = evt->direction==GDK_SCROLL_UP||evt->direction==GDK_SCROLL_LEFT? 1: -1;
-    char status[IUPKEY_STATUS_SIZE] = IUPKEY_STATUS_INIT;
-    int button = evt->direction==GDK_SCROLL_UP||evt->direction==GDK_SCROLL_LEFT? 4: 5;
-    iupgtkButtonKeySetStatus(evt->state, button, status, 0);
-
-    wcb(ih, (float)delta, (int)evt->x, (int)evt->y, status);
-  }
-  else
-  {
-    IFniff scb = (IFniff)IupGetCallback(ih,"SCROLL_CB");
-    int delta = evt->direction==GDK_SCROLL_UP||evt->direction==GDK_SCROLL_LEFT? 1: -1;
-
-    if (evt->direction==GDK_SCROLL_UP || evt->direction==GDK_SCROLL_DOWN)
+  case GDK_SCROLL_UP:
+    gtkCanvasWheel(ih, 0, 1, (int)evt->x, (int)evt->y, evt->state);
+    break;
+  case GDK_SCROLL_DOWN:
+    gtkCanvasWheel(ih, 0, -1, (int)evt->x, (int)evt->y, evt->state);
+    break;
+  case GDK_SCROLL_LEFT:
+    gtkCanvasWheel(ih, 1, 1, (int)evt->x, (int)evt->y, evt->state);
+    break;
+  case GDK_SCROLL_RIGHT:
+    gtkCanvasWheel(ih, 1, -1, (int)evt->x, (int)evt->y, evt->state);
+    break;
+#if GTK_CHECK_VERSION(3, 4, 0)
+  case GDK_SCROLL_SMOOTH:
     {
-      double posy = ih->data->posy;
-      posy -= delta*iupAttribGetDouble(ih, "DY")/10.0;
-      IupSetDouble(ih, "POSY", posy);
+      gdouble dx = 0, dy = 0;
+      gdk_event_get_scroll_deltas((GdkEvent*)evt, &dx, &dy);
+      if (dy != 0)
+        gtkCanvasWheel(ih, 0, -dy, (int)evt->x, (int)evt->y, evt->state);
+      if (dx != 0 && iupObjectCheck(ih))
+        gtkCanvasWheel(ih, 1, -dx, (int)evt->x, (int)evt->y, evt->state);
     }
-    else
-    {
-      double posx = ih->data->posx;
-      posx -= delta*iupAttribGetDouble(ih, "DX")/10.0;
-      IupSetDouble(ih, "POSX", posx);
-    }
-
-    if (scb)
-    {
-      int scroll_gtk2iup[4] = {IUP_SBUP, IUP_SBDN, IUP_SBLEFT, IUP_SBRIGHT};
-      int op = scroll_gtk2iup[evt->direction];
-      scb(ih, op, (float)ih->data->posx, (float)ih->data->posy);
-    }
+    break;
+#endif
+  default:
+    break;
   }
   (void)widget;
   return TRUE;
@@ -1201,6 +1226,9 @@ static int gtkCanvasMapMethod(Ihandle* ih)
     GDK_BUTTON_PRESS_MASK|GDK_BUTTON_RELEASE_MASK|GDK_BUTTON_MOTION_MASK|
     GDK_KEY_PRESS_MASK | GDK_KEY_RELEASE_MASK |
     GDK_SCROLL_MASK |  /* Added for GTK3, but it seems to work ok for GTK2 */
+#if GTK_CHECK_VERSION(3, 4, 0)
+    GDK_SMOOTH_SCROLL_MASK |
+#endif
 #if GTK_CHECK_VERSION(3, 14, 0)
     GDK_TOUCH_MASK |
 #endif

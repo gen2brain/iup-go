@@ -533,6 +533,41 @@ static int winCanvasMsgProc(Ihandle* ih, UINT msg, WPARAM wp, LPARAM lp, LRESULT
       iupAttribSet(ih, "_IUP_WHEEL_PROPAGATING", "1"); /* to avoid a parent to propagate again to the child */
       break; /* let DefWindowProc forward the message to the parent */
     }
+  case WM_MOUSEHWHEEL:
+    {
+      IFnfiis cb = (IFnfiis)IupGetCallback(ih, "HWHEEL_CB");
+      short delta = (short)HIWORD(wp);
+
+      if (cb)
+      {
+        char status[IUPKEY_STATUS_SIZE] = IUPKEY_STATUS_INIT;
+        POINT p;
+        p.x = GET_X_LPARAM(lp);
+        p.y = GET_Y_LPARAM(lp);
+
+        ScreenToClient(ih->handle, &p);
+
+        iupwinButtonKeySetStatus(LOWORD(wp), status, 0);
+
+        cb(ih, -(float)delta/120.0f, p.x, p.y, status);
+
+        *result = 0;
+        return 1;
+      }
+      else if (ih->data->sb & IUP_SB_HORIZ)
+      {
+        int i, winop = delta>0? SB_LINERIGHT: SB_LINELEFT;
+        delta = (short)abs(delta/120);
+        for (i=0; i < delta; i++)
+          SendMessage(ih->handle, WM_HSCROLL, MAKELONG(winop, 0), 0);
+
+        *result = 0;
+        return 1;
+      }
+
+      iupAttribSet(ih, "_IUP_WHEEL_PROPAGATING", "1");
+      break;
+    }
   case WM_XBUTTONDBLCLK:
   case WM_LBUTTONDBLCLK:
   case WM_MBUTTONDBLCLK:

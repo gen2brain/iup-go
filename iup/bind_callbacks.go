@@ -1535,6 +1535,21 @@ func setWheelFunc(ih Ihandle, f WheelFunc) {
 	C.goIupSetWheelFunc(ih.ptr())
 }
 
+//export goIupHWheelCB
+func goIupHWheelCB(ih unsafe.Pointer, delta C.float, x, y C.int, status unsafe.Pointer) C.int {
+	f := loadCallback((Ihandle)(ih), "_IUPGO_HWHEEL_CB").Value().(WheelFunc)
+
+	goStatus := C.GoString((*C.char)(status))
+	return C.int(f((Ihandle)(ih), float64(delta), int(x), int(y), goStatus))
+}
+
+// setHWheelFunc for HWHEEL_CB callback.
+func setHWheelFunc(ih Ihandle, f WheelFunc) {
+	storeCallback(ih, "_IUPGO_HWHEEL_CB", f)
+
+	C.goIupSetHWheelFunc(ih.ptr())
+}
+
 //--------------------
 
 //export goIupDragDropCB

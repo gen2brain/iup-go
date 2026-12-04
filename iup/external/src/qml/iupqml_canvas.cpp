@@ -430,6 +430,40 @@ protected:
       iupqmlEnterLeaveEvent(event, ih);
   }
 
+  void wheelAxis(bool horizontal, float delta, int x, int y, Qt::KeyboardModifiers modifiers)
+  {
+    auto cb = reinterpret_cast<IFnfiis>(IupGetCallback(ih, horizontal ? "HWHEEL_CB" : "WHEEL_CB"));
+    if (cb)
+    {
+      char status[IUPKEY_STATUS_SIZE] = IUPKEY_STATUS_INIT;
+      iupqmlButtonKeySetStatus(modifiers, Qt::NoButton, 0, status, 0);
+      cb(ih, delta, x, y, status);
+      return;
+    }
+
+    int op;
+    if (!horizontal)
+    {
+      double posy = ih->data->posy;
+      posy -= delta * iupAttribGetDouble(ih, "DY") / 10.0;
+      IupSetDouble(ih, "POSY", posy);
+      op = delta > 0 ? IUP_SBUP : IUP_SBDN;
+    }
+    else
+    {
+      double posx = ih->data->posx;
+      posx -= delta * iupAttribGetDouble(ih, "DX") / 10.0;
+      IupSetDouble(ih, "POSX", posx);
+      op = delta > 0 ? IUP_SBLEFT : IUP_SBRIGHT;
+    }
+
+    auto scb = reinterpret_cast<IFniff>(IupGetCallback(ih, "SCROLL_CB"));
+    if (scb)
+      scb(ih, op, static_cast<float>(ih->data->posx), static_cast<float>(ih->data->posy));
+    else if (IupGetCallback(ih, "ACTION"))
+      requestRedraw();
+  }
+
   void wheelEvent(QWheelEvent* event) override
   {
     if (!ih)
@@ -443,42 +477,13 @@ protected:
     }
 
     QPoint angle = event->angleDelta();
-    float delta = angle.y() / 120.0f;
-
-    auto cb = reinterpret_cast<IFnfiis>(IupGetCallback(ih, "WHEEL_CB"));
-    if (cb)
-    {
-      char status[IUPKEY_STATUS_SIZE] = IUPKEY_STATUS_INIT;
-      iupqmlButtonKeySetStatus(event->modifiers(), Qt::NoButton, 0, status, 0);
-
-      cb(ih, delta, static_cast<int>(event->position().x()), static_cast<int>(event->position().y()), status);
-      event->accept();
-      return;
-    }
+    int x = static_cast<int>(event->position().x());
+    int y = static_cast<int>(event->position().y());
 
     if (angle.y() != 0)
-    {
-      double posy = ih->data->posy;
-      posy -= delta * iupAttribGetDouble(ih, "DY") / 10.0;
-      IupSetDouble(ih, "POSY", posy);
-    }
-    else if (angle.x() != 0)
-    {
-      double posx = ih->data->posx;
-      posx -= angle.x() / 120.0 * iupAttribGetDouble(ih, "DX") / 10.0;
-      IupSetDouble(ih, "POSX", posx);
-    }
-
-    auto scb = reinterpret_cast<IFniff>(IupGetCallback(ih, "SCROLL_CB"));
-    if (scb)
-    {
-      int op = angle.y() > 0 ? IUP_SBUP : IUP_SBDN;
-      if (angle.y() == 0)
-        op = angle.x() > 0 ? IUP_SBLEFT : IUP_SBRIGHT;
-      scb(ih, op, static_cast<float>(ih->data->posx), static_cast<float>(ih->data->posy));
-    }
-    else if (IupGetCallback(ih, "ACTION"))
-      requestRedraw();
+      wheelAxis(false, angle.y() / 120.0f, x, y, event->modifiers());
+    if (angle.x() != 0 && iupObjectCheck(ih))
+      wheelAxis(true, angle.x() / 120.0f, x, y, event->modifiers());
 
     event->accept();
   }

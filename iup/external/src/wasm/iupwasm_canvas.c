@@ -142,14 +142,14 @@ EMSCRIPTEN_KEEPALIVE void iupwasmCanvasMotion(int cid, int x, int y, int mods)
   }
 }
 
-EMSCRIPTEN_KEEPALIVE void iupwasmCanvasWheel(int cid, int delta, int x, int y, int mods)
+EMSCRIPTEN_KEEPALIVE void iupwasmCanvasWheel(int cid, int horizontal, int delta, int x, int y, int mods)
 {
   Ihandle* ih = iupwasmHandleFromId(cid);
   IFnfiis cb;
   char status[IUPKEY_STATUS_SIZE];
   if (!ih)
     return;
-  cb = (IFnfiis)IupGetCallback(ih, "WHEEL_CB");
+  cb = (IFnfiis)IupGetCallback(ih, horizontal ? "HWHEEL_CB" : "WHEEL_CB");
   if (cb)
   {
     iupwasmFillStatus(status, mods);

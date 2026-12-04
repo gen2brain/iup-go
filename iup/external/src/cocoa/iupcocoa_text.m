@@ -355,7 +355,7 @@ IUPCOCOA_TEXTFIELD_MOUSE_METHODS
   if (ih && IupGetCallback(ih, "WHEEL_CB"))
   {
     if ([the_event deltaY] != 0)
-      iupcocoaCommonBaseScrollWheelCallback(ih, the_event, self);
+      iupcocoaCommonBaseScrollWheelCallback(ih, the_event, self, "WHEEL_CB", [the_event deltaY]);
     return;
   }
   [super scrollWheel:the_event];
@@ -496,7 +496,7 @@ IUPCOCOA_TEXTFIELD_MOUSE_METHODS
   if (ih && IupGetCallback(ih, "WHEEL_CB"))
   {
     if ([the_event deltaY] != 0)
-      iupcocoaCommonBaseScrollWheelCallback(ih, the_event, self);
+      iupcocoaCommonBaseScrollWheelCallback(ih, the_event, self, "WHEEL_CB", [the_event deltaY]);
     return;
   }
   [super scrollWheel:the_event];
@@ -630,7 +630,7 @@ IUPCOCOA_TEXTFIELD_MOUSE_METHODS
   if (ih && IupGetCallback(ih, "WHEEL_CB"))
   {
     if ([the_event deltaY] != 0)
-      iupcocoaCommonBaseScrollWheelCallback(ih, the_event, self);
+      iupcocoaCommonBaseScrollWheelCallback(ih, the_event, self, "WHEEL_CB", [the_event deltaY]);
     return;
   }
   [super scrollWheel:the_event];

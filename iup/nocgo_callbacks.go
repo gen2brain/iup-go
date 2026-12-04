@@ -311,6 +311,8 @@ func SetCallback(ih Ihandle, name string, fn interface{}) {
 		setMotionFunc(ih, fn.(MotionFunc))
 	case "WHEEL_CB":
 		setWheelFunc(ih, fn.(WheelFunc))
+	case "HWHEEL_CB":
+		setHWheelFunc(ih, fn.(WheelFunc))
 	case "RESIZE_CB":
 		setResizeFunc(ih, fn.(ResizeFunc))
 	case "MOVE_CB":
@@ -1238,6 +1240,20 @@ var wheelCB = sync.OnceValue(func() uintptr {
 func setWheelFunc(ih Ihandle, f WheelFunc) {
 	storeCallback(ih, "_IUPGO_WHEEL_CB", f)
 	iupSetCallback(uintptr(ih), "WHEEL_CB", wheelCB())
+}
+
+var hwheelCB = sync.OnceValue(func() uintptr {
+	return newFloatCallback(func(ih uintptr, delta float32, x, y int32, status uintptr) int {
+		if f, ok := loadCallback(Ihandle(ih), "_IUPGO_HWHEEL_CB").(WheelFunc); ok {
+			return f(Ihandle(ih), float64(delta), int(x), int(y), goString(status))
+		}
+		return 0
+	})
+})
+
+func setHWheelFunc(ih Ihandle, f WheelFunc) {
+	storeCallback(ih, "_IUPGO_HWHEEL_CB", f)
+	iupSetCallback(uintptr(ih), "HWHEEL_CB", hwheelCB())
 }
 
 var scrollCB = sync.OnceValue(func() uintptr {

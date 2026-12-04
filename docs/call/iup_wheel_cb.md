@@ -15,7 +15,11 @@ The same macros used for [BUTTON_CB](../call/iup_button_cb.md) can be used for t
 
 ### Notes
 
-In GTK, GTK 4, Motif, FLTK, EFL and Haiku, delta is always 1 or -1.
+Only the vertical wheel is reported; in IupCanvas the horizontal wheel is reported by
+[HWHEEL_CB](../call/iup_hwheel_cb.md).
+
+In GTK and GTK 4, delta is 1 or -1 for a wheel and fractional for smooth scrolling devices such as touchpads.
+In Motif, FLTK, EFL, Haiku and WebAssembly, delta is always 1 or -1.
 In Win32, WinUI, Qt and QML, delta is normalized in WHEEL_DELTA units (1 per notch typical, fractional or 2 and more on some devices).
 In macOS and iOS, delta can be fractional (precision or trackpad scrolling reports sub-notch values).
 In macOS, the sign follows the system scroll direction setting (natural scrolling).

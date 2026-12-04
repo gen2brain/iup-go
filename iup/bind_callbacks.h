@@ -503,6 +503,11 @@ static void goIupSetWheelFunc(Ihandle *ih) {
 	IupSetCallback(ih, "WHEEL_CB", (Icallback) goIupWheelCB);
 }
 
+CGO_EXPORT extern int goIupHWheelCB(void *, float delta, int x, int y, void *status);
+static void goIupSetHWheelFunc(Ihandle *ih) {
+	IupSetCallback(ih, "HWHEEL_CB", (Icallback) goIupHWheelCB);
+}
+
 CGO_EXPORT extern int goIupDragDropCB(void *, int dragId, int dropId, int isShift, int isControl);
 static void goIupSetDragDropFunc(Ihandle *ih) {
 	IupSetCallback(ih, "DRAGDROP_CB", (Icallback) goIupDragDropCB);

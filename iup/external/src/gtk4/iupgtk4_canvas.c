@@ -160,10 +160,48 @@ static void gtk4CanvasAdjustVertValueChanged(GtkAdjustment* adjustment, Ihandle*
   }
 }
 
+static void gtk4CanvasWheel(GtkEventControllerScroll* controller, Ihandle* ih, int horizontal, double delta)
+{
+  IFnfiis wcb = (IFnfiis)IupGetCallback(ih, horizontal ? "HWHEEL_CB" : "WHEEL_CB");
+
+  if (wcb)
+  {
+    char status[IUPKEY_STATUS_SIZE] = IUPKEY_STATUS_INIT;
+    GdkModifierType state = gtk_event_controller_get_current_event_state(GTK_EVENT_CONTROLLER(controller));
+    GdkEvent* event = gtk_event_controller_get_current_event(GTK_EVENT_CONTROLLER(controller));
+    int x = 0, y = 0;
+    iupgtk4ButtonKeySetStatus(state, delta > 0 ? 4 : 5, status, 0);
+    if (event)
+      iupgtk4EventCoords(ih->handle, event, &x, &y);
+    wcb(ih, (float)delta, x, y, status);
+  }
+  else
+  {
+    IFniff scb = (IFniff)IupGetCallback(ih, "SCROLL_CB");
+    int op;
+
+    if (!horizontal)
+    {
+      double posy = ih->data->posy;
+      posy -= delta*iupAttribGetDouble(ih, "DY")/10.0;
+      IupSetDouble(ih, "POSY", posy);
+      op = delta > 0 ? IUP_SBUP : IUP_SBDN;
+    }
+    else
+    {
+      double posx = ih->data->posx;
+      posx -= delta*iupAttribGetDouble(ih, "DX")/10.0;
+      IupSetDouble(ih, "POSX", posx);
+      op = delta > 0 ? IUP_SBLEFT : IUP_SBRIGHT;
+    }
+
+    if (scb)
+      scb(ih, op, (float)ih->data->posx, (float)ih->data->posy);
+  }
+}
+
 static gboolean gtk4CanvasScrollEvent(GtkEventControllerScroll* controller, double dx, double dy, Ihandle* ih)
 {
-  IFnfiis wcb = (IFnfiis)IupGetCallback(ih, "WHEEL_CB");
-
   if (iupAttribGetBoolean(ih, "WHEELDROPFOCUS"))
   {
     Ihandle* ih_focus = IupGetFocus();
@@ -171,53 +209,11 @@ static gboolean gtk4CanvasScrollEvent(GtkEventControllerScroll* controller, doub
       iupAttribSetClassObject(ih_focus, "SHOWDROPDOWN", "NO");
   }
 
-  if (wcb)
-  {
-    int delta = dy < 0 ? 1 : -1;
-    char status[IUPKEY_STATUS_SIZE] = IUPKEY_STATUS_INIT;
-    int button = dy < 0 ? 4 : 5;
-    GdkModifierType state = gtk_event_controller_get_current_event_state(GTK_EVENT_CONTROLLER(controller));
-    iupgtk4ButtonKeySetStatus(state, button, status, 0);
+  if (dy != 0)
+    gtk4CanvasWheel(controller, ih, 0, -dy);
+  if (dx != 0 && iupObjectCheck(ih))
+    gtk4CanvasWheel(controller, ih, 1, -dx);
 
-    GdkEvent* event = gtk_event_controller_get_current_event(GTK_EVENT_CONTROLLER(controller));
-    double x, y;
-    gdk_event_get_position(event, &x, &y);
-
-    wcb(ih, (float)delta, (int)x, (int)y, status);
-  }
-  else
-  {
-    IFniff scb = (IFniff)IupGetCallback(ih,"SCROLL_CB");
-
-    if (dy != 0)
-    {
-      int delta = dy < 0 ? 1 : -1;
-      double posy = ih->data->posy;
-      posy -= delta*iupAttribGetDouble(ih, "DY")/10.0;
-      IupSetDouble(ih, "POSY", posy);
-
-      if (scb)
-      {
-        int op = dy < 0 ? IUP_SBUP : IUP_SBDN;
-        scb(ih, op, (float)ih->data->posx, (float)ih->data->posy);
-      }
-    }
-    else if (dx != 0)
-    {
-      int delta = dx < 0 ? 1 : -1;
-      double posx = ih->data->posx;
-      posx -= delta*iupAttribGetDouble(ih, "DX")/10.0;
-      IupSetDouble(ih, "POSX", posx);
-
-      if (scb)
-      {
-        int op = dx < 0 ? IUP_SBLEFT : IUP_SBRIGHT;
-        scb(ih, op, (float)ih->data->posx, (float)ih->data->posy);
-      }
-    }
-  }
-
-  (void)controller;
   return TRUE;
 }
 

@@ -312,6 +312,41 @@ static int motCanvasSetUpdateRectAttrib(Ihandle* ih, const char* value)
   return 0;
 }
 
+static void motCanvasWheel(Ihandle* ih, int horizontal, int delta, XButtonEvent* but_evt)
+{
+  IFnfiis wcb = (IFnfiis)IupGetCallback(ih, horizontal ? "HWHEEL_CB" : "WHEEL_CB");
+
+  if (wcb)
+  {
+    char status[IUPKEY_STATUS_SIZE] = IUPKEY_STATUS_INIT;
+    iupmotButtonKeySetStatus(but_evt->state, delta > 0 ? Button4 : Button5, status, 0);
+    wcb(ih, (float)delta, but_evt->x, but_evt->y, status);
+  }
+  else
+  {
+    IFniff scb = (IFniff)IupGetCallback(ih, "SCROLL_CB");
+    int op;
+
+    if (!horizontal)
+    {
+      double posy = ih->data->posy;
+      posy -= delta*iupAttribGetDouble(ih, "DY")/10.0;
+      IupSetDouble(ih, "POSY", posy);
+      op = delta > 0 ? IUP_SBUP : IUP_SBDN;
+    }
+    else
+    {
+      double posx = ih->data->posx;
+      posx -= delta*iupAttribGetDouble(ih, "DX")/10.0;
+      IupSetDouble(ih, "POSX", posx);
+      op = delta > 0 ? IUP_SBLEFT : IUP_SBRIGHT;
+    }
+
+    if (scb)
+      scb(ih, op, (float)ih->data->posx, (float)ih->data->posy);
+  }
+}
+
 static void motCanvasInputCallback(Widget w, Ihandle* ih, XtPointer call_data)
 {
   XEvent* evt = ((XmDrawingAreaCallbackStruct*)call_data)->event;
@@ -333,10 +368,8 @@ static void motCanvasInputCallback(Widget w, Ihandle* ih, XtPointer call_data)
       if (cont == False)
         return;
 
-      if ((evt->type==ButtonPress) && (but_evt->button==Button4 || but_evt->button==Button5))
+      if (evt->type==ButtonPress && but_evt->button >= Button4 && but_evt->button <= 7)
       {
-        IFnfiis wcb = (IFnfiis)IupGetCallback(ih, "WHEEL_CB");
-
         if (iupAttribGetBoolean(ih, "WHEELDROPFOCUS"))
         {
           Ihandle* ih_focus = IupGetFocus();
@@ -344,25 +377,7 @@ static void motCanvasInputCallback(Widget w, Ihandle* ih, XtPointer call_data)
             iupAttribSetClassObject(ih_focus, "SHOWDROPDOWN", "NO");
         }
 
-        if (wcb)
-        {
-          char status[IUPKEY_STATUS_SIZE] = IUPKEY_STATUS_INIT;
-          int delta = but_evt->button==Button4? 1: -1;
-          iupmotButtonKeySetStatus(but_evt->state, but_evt->button, status, 0);
-
-          wcb(ih, (float)delta, but_evt->x, but_evt->y, status);
-        }
-        else
-        {
-          IFniff scb = (IFniff)IupGetCallback(ih,"SCROLL_CB");
-          double posy = ih->data->posy;
-          int delta = but_evt->button==Button4? 1: -1;
-          int op = but_evt->button==Button4? IUP_SBUP: IUP_SBDN;
-          posy -= delta*iupAttribGetDouble(ih, "DY")/10.0;
-          IupSetDouble(ih, "POSY", posy);
-          if (scb)
-            scb(ih, op, (float)ih->data->posx, (float)ih->data->posy);
-        }
+        motCanvasWheel(ih, but_evt->button >= 6, (but_evt->button == Button4 || but_evt->button == 6) ? 1 : -1, but_evt);
       }
     }
     break;

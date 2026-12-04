@@ -37,10 +37,13 @@ static void iGdkEventFunc(GdkEvent* evt, gpointer data)
         GdkEventButton* evt_button = (GdkEventButton*)evt;
         gint win_x = 0, win_y = 0;
         int doubleclick = 0, press = 1;
-        int b = IUP_BUTTON1+(evt_button->button-1);
+        int b = IUP_BUTTON1+((evt_button->button == 8 || evt_button->button == 9) ? (int)evt_button->button - 5 : (int)evt_button->button - 1);
         char status[IUPKEY_STATUS_SIZE] = IUPKEY_STATUS_INIT;
         int x = (int)evt_button->x;
         int y = (int)evt_button->y;
+
+        if (evt_button->button > 3 && evt_button->button != 8 && evt_button->button != 9)
+          break;
 
         if (evt_button->type == GDK_BUTTON_RELEASE)
           press = 0;

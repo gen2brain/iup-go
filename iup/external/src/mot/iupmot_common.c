@@ -535,18 +535,17 @@ IUP_DRV_API void iupmotButtonPressReleaseEvent(Widget w, Ihandle* ih, XEvent* ev
   IFniiiis cb;
 
   XButtonEvent* but_evt = (XButtonEvent*)evt;
-  if (but_evt->button!=Button1 &&
-      but_evt->button!=Button2 &&
-      but_evt->button!=Button3 &&
-      but_evt->button!=Button4 &&
-      but_evt->button!=Button5)
+  int button = (int)but_evt->button;
+  if (button == 8 || button == 9)
+    button -= 4;
+  else if (button != Button1 && button != Button2 && button != Button3)
     return;
 
   cb = (IFniiiis) IupGetCallback(ih,"BUTTON_CB");
   if (cb)
   {
     int ret, doubleclick = 0;
-    int b = IUP_BUTTON1+(but_evt->button-1);
+    int b = IUP_BUTTON1+(button-1);
     char status[IUPKEY_STATUS_SIZE] = IUPKEY_STATUS_INIT;
 
     /* Double/Single Click */
@@ -559,7 +558,7 @@ IUP_DRV_API void iupmotButtonPressReleaseEvent(Widget w, Ihandle* ih, XEvent* ev
         doubleclick = 1;
     }
 
-    iupmotButtonKeySetStatus(but_evt->state, but_evt->button, status, doubleclick);
+    iupmotButtonKeySetStatus(but_evt->state, button, status, doubleclick);
 
     ret = cb(ih, b, (but_evt->type==ButtonPress), but_evt->x, but_evt->y, status);
     if (ret==IUP_CLOSE)
@@ -707,7 +706,9 @@ static void motSendMouseEvent(int type, Window window, int x, int y, unsigned in
 IUP_SDK_API void iupdrvSendMouse(int x, int y, int bt, int status)
 {
   unsigned int button = (bt >= IUP_BUTTON1 && bt <= IUP_BUTTON5) ? (unsigned int)(bt - IUP_BUTTON1 + Button1) : 0;
-  unsigned int mask = button ? (unsigned int)(Button1Mask << (button - Button1)) : 0;
+  unsigned int mask = (button >= Button1 && button <= Button3) ? (unsigned int)(Button1Mask << (button - Button1)) : 0;
+  if (button == Button4 || button == Button5)
+    button += 4;
 
   motWarpPointer(x, y);
 

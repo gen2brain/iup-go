@@ -951,6 +951,8 @@ IUP_DRV_API void iupeflPointerDownEvent(void* data, const Efl_Event* ev)
   if (button == 1) iup_button = IUP_BUTTON1;
   else if (button == 2) iup_button = IUP_BUTTON2;
   else if (button == 3) iup_button = IUP_BUTTON3;
+  else if (button == 8) iup_button = IUP_BUTTON4;
+  else if (button == 9) iup_button = IUP_BUTTON5;
 
   if (efl_input_pointer_double_click_get(pointer))
     iupKEY_SETDOUBLE(status);
@@ -999,6 +1001,8 @@ IUP_DRV_API void iupeflPointerUpEvent(void* data, const Efl_Event* ev)
   if (button == 1) iup_button = IUP_BUTTON1;
   else if (button == 2) iup_button = IUP_BUTTON2;
   else if (button == 3) iup_button = IUP_BUTTON3;
+  else if (button == 8) iup_button = IUP_BUTTON4;
+  else if (button == 9) iup_button = IUP_BUTTON5;
 
   if (efl_input_modifier_enabled_get(pointer, EFL_INPUT_MODIFIER_SHIFT, NULL))
     iupKEY_SETSHIFT(status);

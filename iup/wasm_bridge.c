@@ -212,7 +212,8 @@ static int wasmCbTerminalInput(Ihandle* ih, char* bytes, int len)
   return iupwasmGoDispatch(ih, "INPUT_CB", (int)(intptr_t)bytes, len, 0, 0, 0);
 }
 static int wasmCbMotion(Ihandle* ih, int x, int y, char* st) { return iupwasmGoDispatch(ih, "MOTION_CB", x, y, 0, 0, st); }
-static int wasmCbWheel(Ihandle* ih, float delta, int x, int y, char* st) { return iupwasmGoDispatch(ih, "WHEEL_CB", (int)delta, x, y, 0, st); }
+static int wasmCbWheel(Ihandle* ih, float delta, int x, int y, char* st) { return iupwasmGoDispatch(ih, "WHEEL_CB", (int)(delta * 1000), x, y, 0, st); }
+static int wasmCbHWheel(Ihandle* ih, float delta, int x, int y, char* st) { return iupwasmGoDispatch(ih, "HWHEEL_CB", (int)(delta * 1000), x, y, 0, st); }
 static int wasmCbEnterWindow(Ihandle* ih) { return iupwasmGoDispatch(ih, "ENTERWINDOW_CB", 0, 0, 0, 0, 0); }
 static int wasmCbLeaveWindow(Ihandle* ih) { return iupwasmGoDispatch(ih, "LEAVEWINDOW_CB", 0, 0, 0, 0, 0); }
 static int wasmCbHelp(Ihandle* ih) { return iupwasmGoDispatch(ih, "HELP_CB", 0, 0, 0, 0, 0); }
@@ -287,7 +288,7 @@ static char* wasmCbMatrixFont(Ihandle* ih, int lin, int col) { return iupwasmGoD
 static char* wasmCbMatrixType(Ihandle* ih, int lin, int col) { return iupwasmGoDispatchStr(ih, "TYPE_CB", lin, col); }
 static int wasmCbFlatButton(Ihandle* ih, int but, int pressed, int x, int y, char* status) { return iupwasmGoDispatch(ih, "FLAT_BUTTON_CB", but, pressed, x, y, status); }
 static int wasmCbFlatMotion(Ihandle* ih, int x, int y, char* st) { return iupwasmGoDispatch(ih, "FLAT_MOTION_CB", x, y, 0, 0, st); }
-static int wasmCbFlatWheel(Ihandle* ih, float delta, int x, int y, char* st) { return iupwasmGoDispatch(ih, "FLAT_WHEEL_CB", (int)delta, x, y, 0, st); }
+static int wasmCbFlatWheel(Ihandle* ih, float delta, int x, int y, char* st) { return iupwasmGoDispatch(ih, "FLAT_WHEEL_CB", (int)(delta * 1000), x, y, 0, st); }
 static int wasmCbFlatFocus(Ihandle* ih, int focus) { return iupwasmGoDispatch(ih, "FLAT_FOCUS_CB", focus, 0, 0, 0, 0); }
 static int wasmCbFlatGetFocus(Ihandle* ih) { return iupwasmGoDispatch(ih, "FLAT_GETFOCUS_CB", 0, 0, 0, 0, 0); }
 static int wasmCbFlatKillFocus(Ihandle* ih) { return iupwasmGoDispatch(ih, "FLAT_KILLFOCUS_CB", 0, 0, 0, 0, 0); }
@@ -575,6 +576,8 @@ EMSCRIPTEN_KEEPALIVE void iupwasmGoSetCallback(Ihandle* ih, const char* name)
     IupSetCallback(ih, name, (Icallback)wasmCbHelp);
   else if (strcmp(name, "WHEEL_CB") == 0)
     IupSetCallback(ih, name, (Icallback)wasmCbWheel);
+  else if (strcmp(name, "HWHEEL_CB") == 0)
+    IupSetCallback(ih, name, (Icallback)wasmCbHWheel);
   else if (strcmp(name, "GESTURE_CB") == 0)
     IupSetCallback(ih, name, (Icallback)wasmCbGesture);
   else if (strcmp(name, "TOUCH_CB") == 0)

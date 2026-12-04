@@ -79,13 +79,13 @@ static Boolean motButtonEventDispatchProc(XEvent* evt)
     int y = evt_button->y;
     Window child;
     int doubleclick = 0;
-    int b = IUP_BUTTON1+(evt_button->button-1);
+    int b = IUP_BUTTON1+((evt_button->button == 8 || evt_button->button == 9) ? (int)evt_button->button - 5 : (int)evt_button->button - 1);
 
     if (evt_button->button!=Button1 &&
         evt_button->button!=Button2 &&
         evt_button->button!=Button3 &&
-        evt_button->button!=Button4 &&
-        evt_button->button!=Button5)
+        evt_button->button!=8 &&
+        evt_button->button!=9)
     {
       if (evt->type==ButtonPress)
         return motButtonPressEventDispatchProc_OLD(evt);
