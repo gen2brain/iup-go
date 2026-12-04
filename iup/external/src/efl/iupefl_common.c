@@ -360,6 +360,7 @@ static Eo* efl_main_window = NULL;
 IUP_DRV_API void iupeflSetMainWindow(Eo* win)
 {
   efl_main_window = win;
+  iupeflClipboardWatchUpdate();
 }
 
 IUP_DRV_API Eo* iupeflGetMainWindow(void)

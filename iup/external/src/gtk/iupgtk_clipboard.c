@@ -13,11 +13,13 @@
 #include <gtk/gtk.h>
 
 #include "iup.h"
+#include "iupcbs.h"
 
 #include "iup_object.h"
 #include "iup_attrib.h"
 #include "iup_str.h"
 #include "iup_image.h"
+#include "iup_drv.h"
 
 #include "iupgtk_drv.h"
 
@@ -60,15 +62,50 @@ static void gtkClipboardDataClearFunc(GtkClipboard* clipboard, gtkClipInfo* clip
   (void)clipboard;
 }
 
-static int gtkClipboardSetFormatDataAttrib(Ihandle* ih, const char* value)
+static void gtkClipboardSetData(Ihandle* ih, GtkClipboard* clipboard, GdkAtom target, const void* value, int size)
 {
   gtkClipInfo* clip_info;
   GtkTargetList* list;
   GtkTargetEntry* targets;
   gint n_targets;
+  void* data;
+
+  data = malloc(size);
+  if (!data)
+    return;
+  memcpy(data, value, size);
+
+  list = gtk_target_list_new (NULL, 0);
+  gtk_target_list_add (list, target, 0, 0);
+  targets = gtk_target_table_new_from_list (list, &n_targets);
+
+  clip_info = malloc(sizeof(gtkClipInfo));
+  if (!clip_info)
+  {
+    free(data);
+    gtk_target_table_free(targets, n_targets);
+    gtk_target_list_unref(list);
+    return;
+  }
+  clip_info->data = data;
+  clip_info->size = size;
+  clip_info->target = target;
+
+  gtk_clipboard_set_with_data (clipboard,
+             targets, n_targets,
+             (GtkClipboardGetFunc)gtkClipboardDataGetFunc, (GtkClipboardClearFunc)gtkClipboardDataClearFunc,
+             clip_info);
+  if (!gtkClipboardIsPrimary(ih))
+    gtk_clipboard_store(clipboard);
+
+  gtk_target_table_free (targets, n_targets);
+  gtk_target_list_unref (list);
+}
+
+static int gtkClipboardSetFormatDataAttrib(Ihandle* ih, const char* value)
+{
   int size;
   GdkAtom target;
-  void* data;
   GtkClipboard* clipboard = gtkClipboardGet(ih);
   if (!value)
   {
@@ -84,38 +121,84 @@ static int gtkClipboardSetFormatDataAttrib(Ihandle* ih, const char* value)
   if (size <= 0)
     return 0;
 
-  data = malloc(size);
-  if (!data)
-    return 0;
-  memcpy(data, value, size);
+  gtkClipboardSetData(ih, clipboard, target, value, size);
+  return 0;
+}
 
-  list = gtk_target_list_new (NULL, 0);
-  gtk_target_list_add (list, target, 0, 0);
-  targets = gtk_target_table_new_from_list (list, &n_targets);
-
-  clip_info = malloc(sizeof(gtkClipInfo));
-  if (!clip_info)
+static int gtkClipboardSetFilesAttrib(Ihandle* ih, const char* value)
+{
+  GString* uri_list;
+  GtkClipboard* clipboard = gtkClipboardGet(ih);
+  if (!value)
   {
-    free(data);
-    gtk_target_table_free(targets, n_targets);
-    gtk_target_list_unref(list);
+    gtk_clipboard_clear(clipboard);
     return 0;
   }
-  clip_info->data = data;
-  clip_info->size = size;
-  clip_info->target = target;
 
-  gtk_clipboard_set_with_data (clipboard,
-             targets, n_targets,
-             (GtkClipboardGetFunc)gtkClipboardDataGetFunc, (GtkClipboardClearFunc)gtkClipboardDataClearFunc,
-             clip_info);
-  if (!gtkClipboardIsPrimary(ih))
-    gtk_clipboard_store(clipboard);
+  uri_list = g_string_new(NULL);
+  while (*value)
+  {
+    const char* next = strchr(value, '\n');
+    int len = next? (int)(next - value): (int)strlen(value);
+    if (len > 0)
+    {
+      char* path = g_strndup(value, len);
+      gchar* uri = g_filename_to_uri(iupgtkStrConvertToFilename(path), NULL, NULL);
+      if (uri)
+      {
+        g_string_append(uri_list, uri);
+        g_string_append(uri_list, "\r\n");
+        g_free(uri);
+      }
+      g_free(path);
+    }
+    if (!next)
+      break;
+    value = next + 1;
+  }
 
-  gtk_target_table_free (targets, n_targets);
-  gtk_target_list_unref (list);
+  if (uri_list->len > 0)
+    gtkClipboardSetData(ih, clipboard, gdk_atom_intern_static_string("text/uri-list"), uri_list->str, (int)uri_list->len);
 
+  g_string_free(uri_list, TRUE);
   return 0;
+}
+
+static char* gtkClipboardGetFilesAttrib(Ihandle* ih)
+{
+  GString* files;
+  char* ret = NULL;
+  int i;
+  GtkClipboard* clipboard = gtkClipboardGet(ih);
+  gchar** uris = gtk_clipboard_wait_for_uris(clipboard);
+  if (!uris)
+    return NULL;
+
+  files = g_string_new(NULL);
+  for (i = 0; uris[i]; i++)
+  {
+    gchar* filename = g_filename_from_uri(uris[i], NULL, NULL);
+    if (filename)
+    {
+      if (files->len > 0)
+        g_string_append_c(files, '\n');
+      g_string_append(files, iupgtkStrConvertFromFilename(filename));
+      g_free(filename);
+    }
+  }
+
+  if (files->len > 0)
+    ret = iupStrReturnStr(files->str);
+
+  g_string_free(files, TRUE);
+  g_strfreev(uris);
+  return ret;
+}
+
+static char* gtkClipboardGetFilesAvailableAttrib(Ihandle* ih)
+{
+  GtkClipboard* clipboard = gtkClipboardGet(ih);
+  return iupStrReturnBoolean(gtk_clipboard_wait_is_uris_available(clipboard));
 }
 
 static char* gtkClipboardGetFormatDataAttrib(Ihandle* ih)
@@ -263,6 +346,36 @@ static int gtkClipboardSetAddFormatAttrib(Ihandle* ih, const char* value)
   return 0;
 }
 
+static gulong gtk_clipboard_owner_change_id = 0;
+
+static void gtkClipboardOwnerChange(GtkClipboard* clipboard, GdkEvent* evt, gpointer user_data)
+{
+  IFidle cb = (IFidle)IupGetFunction("CLIPBOARDCHANGED_CB");
+  if (cb && cb() == IUP_CLOSE)
+    IupExitLoop();
+
+  (void)clipboard;
+  (void)evt;
+  (void)user_data;
+}
+
+IUP_SDK_API void iupdrvSetClipboardChangedFunction(Icallback func)
+{
+  GdkDisplay* display = gdk_display_get_default();
+  GtkClipboard* clipboard;
+  if (!display)
+    return;
+
+  clipboard = gtk_clipboard_get_for_display(display, GDK_SELECTION_CLIPBOARD);
+  if (func && !gtk_clipboard_owner_change_id)
+    gtk_clipboard_owner_change_id = g_signal_connect(clipboard, "owner-change", G_CALLBACK(gtkClipboardOwnerChange), NULL);
+  else if (!func && gtk_clipboard_owner_change_id)
+  {
+    g_signal_handler_disconnect(clipboard, gtk_clipboard_owner_change_id);
+    gtk_clipboard_owner_change_id = 0;
+  }
+}
+
 /******************************************************************************/
 
 IUP_API Ihandle* IupClipboard(void)
@@ -289,6 +402,9 @@ Iclass* iupClipboardNewClass(void)
   iupClassRegisterAttribute(ic, "NATIVEIMAGE", gtkClipboardGetNativeImageAttrib, gtkClipboardSetNativeImageAttrib, NULL, NULL, IUPAF_NO_STRING|IUPAF_NOT_MAPPED|IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "IMAGE", NULL, gtkClipboardSetImageAttrib, NULL, NULL, IUPAF_IHANDLENAME|IUPAF_WRITEONLY|IUPAF_NOT_MAPPED|IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "IMAGEAVAILABLE", gtkClipboardGetImageAvailableAttrib, NULL, NULL, NULL, IUPAF_READONLY|IUPAF_NOT_MAPPED|IUPAF_NO_INHERIT);
+
+  iupClassRegisterAttribute(ic, "FILES", gtkClipboardGetFilesAttrib, gtkClipboardSetFilesAttrib, NULL, NULL, IUPAF_NOT_MAPPED|IUPAF_NO_INHERIT);
+  iupClassRegisterAttribute(ic, "FILESAVAILABLE", gtkClipboardGetFilesAvailableAttrib, NULL, NULL, NULL, IUPAF_READONLY|IUPAF_NOT_MAPPED|IUPAF_NO_INHERIT);
 
   iupClassRegisterAttribute(ic, "ADDFORMAT", NULL, gtkClipboardSetAddFormatAttrib, NULL, NULL, IUPAF_WRITEONLY|IUPAF_NOT_MAPPED|IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "FORMAT", NULL, NULL, NULL, NULL, IUPAF_NO_INHERIT);

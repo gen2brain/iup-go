@@ -10,6 +10,7 @@
 #include <unistd.h>
 
 #include "iup.h"
+#include "iupcbs.h"
 
 #include "iup_attrib.h"
 #include "iup_str.h"
@@ -182,6 +183,89 @@ static char* eflClipboardGetTextAvailableAttrib(Ihandle* ih)
     return "YES";
 
   return "NO";
+}
+
+static char* eflClipboardGetUriList(Ihandle* ih)
+{
+  Eo* win;
+  Eina_Future* future;
+  Eina_Iterator* types;
+  char* result = NULL;
+
+  win = iupeflGetMainWindow();
+  if (!win)
+    return NULL;
+
+  types = eina_carray_iterator_new((void*[]){ (void*)"text/uri-list", NULL });
+  future = efl_ui_selection_get(win, eflClipboardBuffer(ih), eflClipboardGetSeatId(win), types);
+  if (future)
+  {
+    Ecore_Timer* timeout;
+    efl_clipboard_timed_out = 0;
+    timeout = ecore_timer_add(2.0, eflClipboardTimeoutCb, NULL);
+    eina_future_then(future, eflClipboardTextResolveCb, &result, NULL);
+    iupeflModalLoopRun(NULL);
+    if (!efl_clipboard_timed_out && timeout)
+      ecore_timer_del(timeout);
+  }
+
+  return result;
+}
+
+static char* eflClipboardGetFilesAttrib(Ihandle* ih)
+{
+  char* uri_list = eflClipboardGetUriList(ih);
+  char* files;
+  char* ret = NULL;
+
+  if (!uri_list)
+    return NULL;
+
+  files = iupStrURIListToFileList(uri_list);
+  if (files)
+  {
+    ret = iupStrReturnStr(files);
+    free(files);
+  }
+
+  free(uri_list);
+  return ret;
+}
+
+static char* eflClipboardGetFilesAvailableAttrib(Ihandle* ih)
+{
+  return iupStrReturnBoolean(eflClipboardGetFilesAttrib(ih) != NULL);
+}
+
+static int eflClipboardSetFilesAttrib(Ihandle* ih, const char* value)
+{
+  Eo* win;
+  char* uri_list;
+
+  win = iupeflGetMainWindow();
+  if (!win)
+    return 0;
+
+  if (!value)
+  {
+    efl_ui_selection_clear(win, eflClipboardBuffer(ih), eflClipboardGetSeatId(win));
+    return 0;
+  }
+
+  uri_list = iupStrFileListToURIList(value);
+  if (uri_list)
+  {
+    Eina_Slice slice;
+    Eina_Content* content;
+    slice.mem = uri_list;
+    slice.len = strlen(uri_list) + 1;
+    content = eina_content_new(slice, "text/uri-list");
+    if (content)
+      efl_ui_selection_set(win, eflClipboardBuffer(ih), content, eflClipboardGetSeatId(win));
+    free(uri_list);
+  }
+
+  return 0;
 }
 
 static const char* eflClipboardGetFormatMimeType(Ihandle* ih)
@@ -608,6 +692,50 @@ static char* eflClipboardGetFormatAvailableAttrib(Ihandle* ih)
   return "NO";
 }
 
+static int efl_clipboard_watch = 0;
+static Eo* efl_clipboard_watch_win = NULL;
+
+static void eflClipboardSelectionChangedCb(void* data, const Efl_Event* ev)
+{
+  Efl_Ui_Wm_Selection_Changed* changed = (Efl_Ui_Wm_Selection_Changed*)ev->info;
+  IFidle cb;
+
+  (void)data;
+
+  if (changed->buffer != EFL_UI_CNP_BUFFER_COPY_AND_PASTE)
+    return;
+
+  cb = (IFidle)IupGetFunction("CLIPBOARDCHANGED_CB");
+  if (cb && cb() == IUP_CLOSE)
+    IupExitLoop();
+}
+
+IUP_DRV_API void iupeflClipboardWatchUpdate(void)
+{
+  Eo* win = efl_clipboard_watch? iupeflGetMainWindow(): NULL;
+  if (win == efl_clipboard_watch_win)
+    return;
+
+  if (efl_clipboard_watch_win)
+  {
+    efl_event_callback_del(efl_clipboard_watch_win, EFL_UI_SELECTION_EVENT_WM_SELECTION_CHANGED, eflClipboardSelectionChangedCb, NULL);
+    efl_wref_del(efl_clipboard_watch_win, &efl_clipboard_watch_win);
+    efl_clipboard_watch_win = NULL;
+  }
+
+  if (win)
+  {
+    efl_event_callback_add(win, EFL_UI_SELECTION_EVENT_WM_SELECTION_CHANGED, eflClipboardSelectionChangedCb, NULL);
+    efl_wref_add(win, &efl_clipboard_watch_win);
+  }
+}
+
+IUP_SDK_API void iupdrvSetClipboardChangedFunction(Icallback func)
+{
+  efl_clipboard_watch = func != NULL;
+  iupeflClipboardWatchUpdate();
+}
+
 static void eflClipboardDestroy(Ihandle* ih)
 {
   free(iupAttribGet(ih, "_IUP_CLIPBOARD_FORMAT_CACHE"));
@@ -634,6 +762,9 @@ Iclass* iupClipboardNewClass(void)
   iupClassRegisterAttribute(ic, "NATIVEIMAGE", eflClipboardGetNativeImageAttrib, eflClipboardSetNativeImageAttrib, NULL, NULL, IUPAF_NO_STRING | IUPAF_NOT_MAPPED | IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "IMAGE", NULL, eflClipboardSetImageAttrib, NULL, NULL, IUPAF_IHANDLENAME | IUPAF_WRITEONLY | IUPAF_NOT_MAPPED | IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "IMAGEAVAILABLE", eflClipboardGetImageAvailableAttrib, NULL, NULL, NULL, IUPAF_READONLY | IUPAF_NOT_MAPPED | IUPAF_NO_INHERIT);
+
+  iupClassRegisterAttribute(ic, "FILES", eflClipboardGetFilesAttrib, eflClipboardSetFilesAttrib, NULL, NULL, IUPAF_NOT_MAPPED | IUPAF_NO_INHERIT);
+  iupClassRegisterAttribute(ic, "FILESAVAILABLE", eflClipboardGetFilesAvailableAttrib, NULL, NULL, NULL, IUPAF_READONLY | IUPAF_NOT_MAPPED | IUPAF_NO_INHERIT);
 
   iupClassRegisterAttribute(ic, "ADDFORMAT", NULL, NULL, NULL, NULL, IUPAF_WRITEONLY | IUPAF_NOT_MAPPED | IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "FORMATDATA", eflClipboardGetFormatDataAttrib, eflClipboardSetFormatDataAttrib, NULL, NULL, IUPAF_NO_STRING | IUPAF_NOT_MAPPED | IUPAF_NO_INHERIT);

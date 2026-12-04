@@ -7,10 +7,12 @@
 #include <string.h>
 
 #include "iup.h"
+#include "iupcbs.h"
 #include "iup_object.h"
 #include "iup_attrib.h"
 #include "iup_str.h"
 #include "iup_image.h"
+#include "iup_drv.h"
 
 #include "iupcocoa_drv.h"
 
@@ -329,6 +331,136 @@ static char* cocoaClipboardGetFormatDataStringAttrib(Ihandle* ih)
   return iupStrReturnStr(data);
 }
 
+static int cocoaClipboardSetFilesAttrib(Ihandle* ih, const char* value)
+{
+  NSPasteboard* paste_board = [NSPasteboard generalPasteboard];
+  NSMutableArray* files;
+  (void)ih;
+
+  if (!value)
+  {
+    [paste_board clearContents];
+    return 0;
+  }
+
+  files = [NSMutableArray array];
+  for (NSString* path in [iupcocoaStrToNSString(value) componentsSeparatedByString:@"\n"])
+  {
+    if ([path isAbsolutePath])
+#ifdef GNUSTEP
+      [files addObject:path];
+#else
+      [files addObject:[NSURL fileURLWithPath:path]];
+#endif
+  }
+
+  if ([files count] == 0)
+    return 0;
+
+  [paste_board clearContents];
+#ifdef GNUSTEP
+  [paste_board declareTypes:@[NSFilenamesPboardType] owner:nil];
+  [paste_board setPropertyList:files forType:NSFilenamesPboardType];
+#else
+  [paste_board writeObjects:files];
+#endif
+  return 0;
+}
+
+static NSArray* cocoaClipboardReadFiles(void)
+{
+  NSPasteboard* paste_board = [NSPasteboard generalPasteboard];
+#ifdef GNUSTEP
+  if (![paste_board availableTypeFromArray:@[NSFilenamesPboardType]])
+    return nil;
+  return [paste_board propertyListForType:NSFilenamesPboardType];
+#else
+  NSMutableArray* files = [NSMutableArray array];
+  NSArray* urls = [paste_board readObjectsForClasses:@[[NSURL class]] options:@{NSPasteboardURLReadingFileURLsOnlyKey: @YES}];
+  for (NSURL* url in urls)
+    [files addObject:[url path]];
+  return files;
+#endif
+}
+
+static char* cocoaClipboardGetFilesAttrib(Ihandle* ih)
+{
+  NSArray* files = cocoaClipboardReadFiles();
+  (void)ih;
+
+  if ([files count] == 0)
+    return NULL;
+
+  return iupStrReturnStr([[files componentsJoinedByString:@"\n"] UTF8String]);
+}
+
+static char* cocoaClipboardGetFilesAvailableAttrib(Ihandle* ih)
+{
+  NSPasteboard* paste_board = [NSPasteboard generalPasteboard];
+  (void)ih;
+#ifdef GNUSTEP
+  return iupStrReturnBoolean([paste_board availableTypeFromArray:@[NSFilenamesPboardType]] != nil);
+#else
+  return iupStrReturnBoolean([paste_board canReadObjectForClasses:@[[NSURL class]] options:@{NSPasteboardURLReadingFileURLsOnlyKey: @YES}]);
+#endif
+}
+
+@interface IupCocoaClipboardWatcher : NSObject
+{
+  NSInteger changeCount;
+}
+- (void)poll:(NSTimer*)timer;
+@end
+
+@implementation IupCocoaClipboardWatcher
+- (instancetype)init
+{
+  self = [super init];
+  if (self)
+    changeCount = [[NSPasteboard generalPasteboard] changeCount];
+  return self;
+}
+
+- (void)poll:(NSTimer*)timer
+{
+  NSInteger count = [[NSPasteboard generalPasteboard] changeCount];
+  IFidle cb;
+  (void)timer;
+
+  if (count == changeCount)
+    return;
+  changeCount = count;
+
+  cb = (IFidle)IupGetFunction("CLIPBOARDCHANGED_CB");
+  if (cb && cb() == IUP_CLOSE)
+    IupExitLoop();
+}
+@end
+
+static IupCocoaClipboardWatcher* cocoa_clipboard_watcher = nil;
+static NSTimer* cocoa_clipboard_timer = nil;
+
+IUP_SDK_API void iupdrvSetClipboardChangedFunction(Icallback func)
+{
+  if (func && !cocoa_clipboard_timer)
+  {
+    cocoa_clipboard_watcher = [[IupCocoaClipboardWatcher alloc] init];
+    cocoa_clipboard_timer = [NSTimer timerWithTimeInterval:0.5 target:cocoa_clipboard_watcher selector:@selector(poll:) userInfo:nil repeats:YES];
+#ifdef GNUSTEP
+    [[NSRunLoop currentRunLoop] addTimer:cocoa_clipboard_timer forMode:NSDefaultRunLoopMode];
+#else
+    [[NSRunLoop currentRunLoop] addTimer:cocoa_clipboard_timer forMode:NSRunLoopCommonModes];
+#endif
+  }
+  else if (!func && cocoa_clipboard_timer)
+  {
+    [cocoa_clipboard_timer invalidate];
+    cocoa_clipboard_timer = nil;
+    [cocoa_clipboard_watcher release];
+    cocoa_clipboard_watcher = nil;
+  }
+}
+
 /******************************************************************************/
 
 IUP_API Ihandle* IupClipboard(void)
@@ -356,6 +488,9 @@ Iclass* iupClipboardNewClass(void)
   iupClassRegisterAttribute(ic, "NATIVEVECTORIMAGE", cocoaClipboardGetNativeVectorImageAttrib, cocoaClipboardSetNativeVectorImageAttrib, NULL, NULL, IUPAF_NO_STRING|IUPAF_NOT_MAPPED|IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "PDFAVAILABLE", cocoaClipboardGetPDFAvailableAttrib, NULL, NULL, NULL, IUPAF_READONLY|IUPAF_NOT_MAPPED|IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "SAVENATIVEVECTORIMAGE", NULL, cocoaClipboardSetSaveNativeVectorImageAttrib, NULL, NULL, IUPAF_WRITEONLY|IUPAF_NOT_MAPPED|IUPAF_NO_INHERIT);
+
+  iupClassRegisterAttribute(ic, "FILES", cocoaClipboardGetFilesAttrib, cocoaClipboardSetFilesAttrib, NULL, NULL, IUPAF_NOT_MAPPED|IUPAF_NO_INHERIT);
+  iupClassRegisterAttribute(ic, "FILESAVAILABLE", cocoaClipboardGetFilesAvailableAttrib, NULL, NULL, NULL, IUPAF_READONLY|IUPAF_NOT_MAPPED|IUPAF_NO_INHERIT);
 
   iupClassRegisterAttribute(ic, "ADDFORMAT", NULL, cocoaClipboardSetAddFormatAttrib, NULL, NULL, IUPAF_WRITEONLY|IUPAF_NOT_MAPPED|IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "FORMAT", NULL, NULL, NULL, NULL, IUPAF_NOT_MAPPED|IUPAF_NO_INHERIT);

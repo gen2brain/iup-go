@@ -37,6 +37,10 @@ IUP_SDK_API void iupdrvSetIdleFunction(Icallback func);
  * \ingroup drv */
 IUP_SDK_API void iupdrvSetEntryFunction(Icallback func);
 
+/** Starts or stops watching the system clipboard for changes. Called from IupSetFunction.
+ * \ingroup drv */
+IUP_SDK_API void iupdrvSetClipboardChangedFunction(Icallback func);
+
 /** Opens a native scope around one call into the driver. Called from the class dispatch.
  * \ingroup drv */
 IUP_SDK_API void* iupdrvNativeScopeBegin(void);

@@ -11,11 +11,13 @@
 #include <jni.h>
 
 #include "iup.h"
+#include "iupcbs.h"
 
 #include "iup_object.h"
 #include "iup_str.h"
 #include "iup_attrib.h"
 #include "iup_image.h"
+#include "iup_drv.h"
 
 #include "iupandroid_drv.h"
 #include "iupandroid_jnimacros.h"
@@ -202,6 +204,35 @@ static char* androidClipboardGetFormatDataStringAttrib(Ihandle* ih)
   return value;
 }
 
+static int android_clipboard_watch = 0;
+
+JNIEXPORT void JNICALL Java_io_github_gen2brain_iupgo_IupClipboardHelper_dispatchClipboardChanged(JNIEnv* jni_env, jclass cls)
+{
+  IFidle cb = (IFidle)IupGetFunction("CLIPBOARDCHANGED_CB");
+  (void)jni_env; (void)cls;
+  if (cb && cb() == IUP_CLOSE)
+    IupExitLoop();
+}
+
+IUP_SDK_API void iupdrvSetClipboardChangedFunction(Icallback func)
+{
+  JNIEnv* jni_env;
+  jclass java_class;
+  jmethodID method_id;
+  int enable = func != NULL;
+
+  if (enable == android_clipboard_watch)
+    return;
+  android_clipboard_watch = enable;
+
+  jni_env = iupAndroid_GetEnvThreadSafe();
+  java_class = IUPJNI_FindClass(IupClipboardHelper, jni_env, "io/github/gen2brain/iupgo/IupClipboardHelper");
+  method_id = (*jni_env)->GetStaticMethodID(jni_env, java_class, "setWatch", "(Z)V");
+  (*jni_env)->CallStaticVoidMethod(jni_env, java_class, method_id, (jboolean)(enable ? JNI_TRUE : JNI_FALSE));
+  iupAndroid_CheckException(jni_env, "IupClipboardHelper.setWatch");
+  (*jni_env)->DeleteLocalRef(jni_env, java_class);
+}
+
 Ihandle* IupClipboard(void)
 {
   return IupCreate("clipboard");
@@ -226,6 +257,8 @@ Iclass* iupClipboardNewClass(void)
   iupClassRegisterAttribute(ic, "NATIVEIMAGE", androidClipboardGetNativeImageAttrib, androidClipboardSetNativeImageAttrib, NULL, NULL, IUPAF_NO_STRING|IUPAF_NOT_MAPPED|IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "IMAGE", NULL, androidClipboardSetImageAttrib, NULL, NULL, IUPAF_IHANDLENAME|IUPAF_WRITEONLY|IUPAF_NOT_MAPPED|IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "IMAGEAVAILABLE", androidClipboardGetImageAvailableAttrib, NULL, NULL, NULL, IUPAF_READONLY|IUPAF_NOT_MAPPED|IUPAF_NO_INHERIT);
+  iupClassRegisterAttribute(ic, "FILES", NULL, NULL, NULL, NULL, IUPAF_NOT_SUPPORTED|IUPAF_NO_INHERIT);
+  iupClassRegisterAttribute(ic, "FILESAVAILABLE", NULL, NULL, NULL, NULL, IUPAF_NOT_SUPPORTED|IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "ADDFORMAT", NULL, androidClipboardSetAddFormatAttrib, NULL, NULL, IUPAF_WRITEONLY|IUPAF_NOT_MAPPED|IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "FORMAT", NULL, NULL, NULL, NULL, IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "FORMATAVAILABLE", androidClipboardGetFormatAvailableAttrib, NULL, NULL, NULL, IUPAF_READONLY|IUPAF_NOT_MAPPED|IUPAF_NO_INHERIT);

@@ -16,10 +16,12 @@
 
 extern "C" {
 #include "iup.h"
+#include "iupcbs.h"
 #include "iup_object.h"
 #include "iup_attrib.h"
 #include "iup_str.h"
 #include "iup_image.h"
+#include "iup_drv.h"
 }
 
 
@@ -224,6 +226,34 @@ static char* fltkClipboardGetImageAvailableAttrib(Ihandle* ih)
   return iupStrReturnBoolean(Fl::clipboard_contains(Fl::clipboard_image));
 }
 
+static int fltk_clipboard_notify = 0;
+
+static void fltkClipboardNotify(int source, void* data)
+{
+  (void)data;
+
+  if (source != 1)
+    return;
+
+  IFidle cb = (IFidle)IupGetFunction("CLIPBOARDCHANGED_CB");
+  if (cb && cb() == IUP_CLOSE)
+    IupExitLoop();
+}
+
+extern "C" IUP_SDK_API void iupdrvSetClipboardChangedFunction(Icallback func)
+{
+  if (func && !fltk_clipboard_notify)
+  {
+    Fl::add_clipboard_notify(fltkClipboardNotify);
+    fltk_clipboard_notify = 1;
+  }
+  else if (!func && fltk_clipboard_notify)
+  {
+    Fl::remove_clipboard_notify(fltkClipboardNotify);
+    fltk_clipboard_notify = 0;
+  }
+}
+
 /****************************************************************************
  * Class
  ****************************************************************************/
@@ -251,6 +281,9 @@ extern "C" Iclass* iupClipboardNewClass(void)
   iupClassRegisterAttribute(ic, "NATIVEIMAGE", fltkClipboardGetNativeImageAttrib, fltkClipboardSetNativeImageAttrib, nullptr, nullptr, IUPAF_NO_STRING | IUPAF_NOT_MAPPED | IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "IMAGE", nullptr, fltkClipboardSetImageAttrib, nullptr, nullptr, IUPAF_IHANDLENAME | IUPAF_WRITEONLY | IUPAF_NOT_MAPPED | IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "IMAGEAVAILABLE", fltkClipboardGetImageAvailableAttrib, nullptr, nullptr, nullptr, IUPAF_READONLY | IUPAF_NOT_MAPPED | IUPAF_NO_INHERIT);
+
+  iupClassRegisterAttribute(ic, "FILES", nullptr, nullptr, nullptr, nullptr, IUPAF_NOT_SUPPORTED | IUPAF_NO_INHERIT);
+  iupClassRegisterAttribute(ic, "FILESAVAILABLE", nullptr, nullptr, nullptr, nullptr, IUPAF_NOT_SUPPORTED | IUPAF_NO_INHERIT);
 
   iupClassRegisterAttribute(ic, "ADDFORMAT", nullptr, nullptr, nullptr, nullptr, IUPAF_NOT_SUPPORTED | IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "FORMAT", nullptr, nullptr, nullptr, nullptr, IUPAF_NOT_SUPPORTED | IUPAF_NO_INHERIT);

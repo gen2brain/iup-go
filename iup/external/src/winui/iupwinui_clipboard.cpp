@@ -18,6 +18,7 @@ extern "C" {
 }
 
 #include "iupwinui_drv.h"
+#include "../win/iupwin_clipboardfiles.h"
 
 #include <winrt/Windows.ApplicationModel.DataTransfer.h>
 #include <winrt/Windows.Storage.Streams.h>
@@ -356,6 +357,44 @@ static int winuiClipboardSetSaveWMFAttrib(Ihandle* ih, const char* value)
 
 /************************** Custom Format **************************/
 
+static int winuiClipboardSetFilesAttrib(Ihandle* ih, const char* value)
+{
+  (void)ih;
+
+  if (!value)
+  {
+    if (OpenClipboard(nullptr))
+    {
+      EmptyClipboard();
+      CloseClipboard();
+    }
+    return 0;
+  }
+
+  iupwinClipboardSetFiles(iupwinuiStringToHString(value).c_str());
+  return 0;
+}
+
+static char* winuiClipboardGetFilesAttrib(Ihandle* ih)
+{
+  WCHAR* files = iupwinClipboardGetFiles();
+  char* ret;
+  (void)ih;
+
+  if (!files)
+    return nullptr;
+
+  ret = iupwinuiHStringToString(winrt::hstring(files));
+  free(files);
+  return ret;
+}
+
+static char* winuiClipboardGetFilesAvailableAttrib(Ihandle* ih)
+{
+  (void)ih;
+  return iupStrReturnBoolean(iupwinClipboardFilesAvailable());
+}
+
 static int winuiClipboardSetAddFormatAttrib(Ihandle* ih, const char* value)
 {
   if (value)
@@ -535,6 +574,9 @@ extern "C" Iclass* iupClipboardNewClass(void)
   iupClassRegisterAttribute(ic, "EMFAVAILABLE", winuiClipboardGetEMFAvailableAttrib, nullptr, nullptr, nullptr, IUPAF_READONLY|IUPAF_NOT_MAPPED|IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "SAVEEMF", nullptr, winuiClipboardSetSaveEMFAttrib, nullptr, nullptr, IUPAF_WRITEONLY|IUPAF_NOT_MAPPED|IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "SAVEWMF", nullptr, winuiClipboardSetSaveWMFAttrib, nullptr, nullptr, IUPAF_WRITEONLY|IUPAF_NOT_MAPPED|IUPAF_NO_INHERIT);
+
+  iupClassRegisterAttribute(ic, "FILES", winuiClipboardGetFilesAttrib, winuiClipboardSetFilesAttrib, nullptr, nullptr, IUPAF_NOT_MAPPED|IUPAF_NO_INHERIT);
+  iupClassRegisterAttribute(ic, "FILESAVAILABLE", winuiClipboardGetFilesAvailableAttrib, nullptr, nullptr, nullptr, IUPAF_READONLY|IUPAF_NOT_MAPPED|IUPAF_NO_INHERIT);
 
   iupClassRegisterAttribute(ic, "ADDFORMAT", nullptr, winuiClipboardSetAddFormatAttrib, nullptr, nullptr, IUPAF_WRITEONLY|IUPAF_NOT_MAPPED|IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "FORMAT", nullptr, nullptr, nullptr, nullptr, IUPAF_NO_INHERIT);

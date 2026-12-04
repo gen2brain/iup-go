@@ -80,6 +80,12 @@ type GlobalEnterModalFunc func(level int) int
 // Called when a modal dialog is closed, with the modal level.
 type GlobalLeaveModalFunc func(level int) int
 
+// ClipboardChangedFunc for CLIPBOARDCHANGED_CB callback.
+// Called when the contents of the system clipboard change.
+//
+// https://gen2brain.github.io/iup-go/call/iup_clipboardchanged_cb.html
+type ClipboardChangedFunc func() int
+
 // MapFunc for MAP_CB callback.
 // Called right after an element is mapped and its attributes updated in Map.
 // When the element is a dialog, it is called after the layout is updated. For all other elements is called before the layout is updated.

@@ -111,6 +111,7 @@ IUP_API void IupClose(void)
   iup_opened = 0;
 
   iupdrvSetIdleFunction(NULL);  /* stop any idle */
+  iupdrvSetClipboardChangedFunction(NULL);
   IupSetGlobal("KEEPAWAKE", "NO");
   iupdrvSingleInstanceClose();
 

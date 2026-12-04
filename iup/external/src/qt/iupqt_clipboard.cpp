@@ -11,15 +11,19 @@
 #include <QString>
 #include <QByteArray>
 #include <QFile>
+#include <QUrl>
+#include <QDir>
 
 #include <cstring>
 
 extern "C" {
 #include "iup.h"
+#include "iupcbs.h"
 #include "iup_object.h"
 #include "iup_attrib.h"
 #include "iup_str.h"
 #include "iup_image.h"
+#include "iup_drv.h"
 }
 
 
@@ -420,11 +424,103 @@ static char* qtClipboardGetFormatAvailableAttrib(Ihandle* ih)
   return iupStrReturnBoolean(mimeData->hasFormat(QString::fromUtf8(mime_type)));
 }
 
+static int qtClipboardSetFilesAttrib(Ihandle* ih, const char* value)
+{
+  QClipboard* clipboard = QGuiApplication::clipboard();
+  QClipboard::Mode mode = qtClipboardMode(ih);
+
+  if (!clipboard)
+    return 0;
+
+  if (!value)
+  {
+    clipboard->clear(mode);
+    return 0;
+  }
+
+  QList<QUrl> urls;
+  const QStringList paths = QString::fromUtf8(value).split(QLatin1Char('\n'), Qt::SkipEmptyParts);
+  for (const QString& path : paths)
+  {
+    if (QDir::isAbsolutePath(path))
+      urls.append(QUrl::fromLocalFile(path));
+  }
+
+  if (urls.isEmpty())
+    return 0;
+
+  QMimeData* mimeData = new QMimeData();
+  mimeData->setUrls(urls);
+  clipboard->setMimeData(mimeData, mode);
+  return 0;
+}
+
+static char* qtClipboardGetFilesAttrib(Ihandle* ih)
+{
+  QClipboard* clipboard = QGuiApplication::clipboard();
+  QClipboard::Mode mode = qtClipboardMode(ih);
+
+  if (!clipboard)
+    return nullptr;
+
+  const QMimeData* mimeData = clipboard->mimeData(mode);
+  if (!mimeData || !mimeData->hasUrls())
+    return nullptr;
+
+  QStringList files;
+  const QList<QUrl> urls = mimeData->urls();
+  for (const QUrl& url : urls)
+  {
+    if (url.isLocalFile())
+      files.append(url.toLocalFile());
+  }
+
+  if (files.isEmpty())
+    return nullptr;
+
+  return iupStrReturnStr(files.join(QLatin1Char('\n')).toUtf8().constData());
+}
+
+static char* qtClipboardGetFilesAvailableAttrib(Ihandle* ih)
+{
+  QClipboard* clipboard = QGuiApplication::clipboard();
+  QClipboard::Mode mode = qtClipboardMode(ih);
+
+  if (!clipboard)
+    return nullptr;
+
+  const QMimeData* mimeData = clipboard->mimeData(mode);
+  return iupStrReturnBoolean(mimeData && mimeData->hasUrls());
+}
+
 static int qtClipboardSetAddFormatAttrib(Ihandle* ih, const char* value)
 {
   (void)ih;
   (void)value;
   return 0;
+}
+
+static QMetaObject::Connection qt_clipboard_changed;
+
+extern "C" IUP_SDK_API void iupdrvSetClipboardChangedFunction(Icallback func)
+{
+  QClipboard* clipboard = QGuiApplication::clipboard();
+  if (!clipboard)
+    return;
+
+  if (func && !qt_clipboard_changed)
+  {
+    qt_clipboard_changed = QObject::connect(clipboard, &QClipboard::dataChanged, clipboard, []() {
+      IFidle cb = (IFidle)IupGetFunction("CLIPBOARDCHANGED_CB");
+      if (cb && cb() == IUP_CLOSE)
+        IupExitLoop();
+    });
+  }
+  else if (!func && qt_clipboard_changed)
+  {
+    QObject::disconnect(qt_clipboard_changed);
+    qt_clipboard_changed = QMetaObject::Connection();
+  }
 }
 
 /****************************************************************************
@@ -461,6 +557,9 @@ extern "C" Iclass* iupClipboardNewClass(void)
 
   iupClassRegisterAttribute(ic, "HTML", qtClipboardGetHTMLAttrib, qtClipboardSetHTMLAttrib, nullptr, nullptr, IUPAF_NOT_MAPPED|IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "HTMLAVAILABLE", qtClipboardGetHTMLAvailableAttrib, nullptr, nullptr, nullptr, IUPAF_READONLY|IUPAF_NOT_MAPPED|IUPAF_NO_INHERIT);
+
+  iupClassRegisterAttribute(ic, "FILES", qtClipboardGetFilesAttrib, qtClipboardSetFilesAttrib, nullptr, nullptr, IUPAF_NOT_MAPPED|IUPAF_NO_INHERIT);
+  iupClassRegisterAttribute(ic, "FILESAVAILABLE", qtClipboardGetFilesAvailableAttrib, nullptr, nullptr, nullptr, IUPAF_READONLY|IUPAF_NOT_MAPPED|IUPAF_NO_INHERIT);
 
   iupClassRegisterAttribute(ic, "ADDFORMAT", nullptr, qtClipboardSetAddFormatAttrib, nullptr, nullptr, IUPAF_WRITEONLY|IUPAF_NOT_MAPPED|IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "FORMAT", nullptr, nullptr, nullptr, nullptr, IUPAF_NO_INHERIT);

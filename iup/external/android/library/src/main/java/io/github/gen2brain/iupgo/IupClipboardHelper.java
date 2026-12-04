@@ -21,6 +21,28 @@ public final class IupClipboardHelper
 {
     private IupClipboardHelper() {}
 
+    private static native void dispatchClipboardChanged();
+
+    private static final ClipboardManager.OnPrimaryClipChangedListener sChangedListener = new ClipboardManager.OnPrimaryClipChangedListener()
+    {
+        @Override
+        public void onPrimaryClipChanged()
+        {
+            dispatchClipboardChanged();
+        }
+    };
+
+    @Keep
+    public static void setWatch(boolean enable)
+    {
+        ClipboardManager cm = getClipboard();
+        if (cm == null) return;
+        if (enable)
+            cm.addPrimaryClipChangedListener(sChangedListener);
+        else
+            cm.removePrimaryClipChangedListener(sChangedListener);
+    }
+
     private static ClipboardManager getClipboard()
     {
         Context ctx = IupApplication.getIupApplication();

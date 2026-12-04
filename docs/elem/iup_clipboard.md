@@ -20,6 +20,16 @@ In Android, only the string path is available (ADDFORMAT, FORMAT, FORMATAVAILABL
 
 **EMFAVAILABLE** [Windows Only] (read-only): informs if there is a Windows Enhanced Metafile available at the clipboard.
 
+**FILES**: copy or paste a list of files to or from the clipboard.
+The value is a list of absolute file names separated by '\n'; when copying, names that are not absolute are ignored.
+When pasting, only local files are returned.
+If set to NULL clears the clipboard data.
+In Windows, it is the format used by the Explorer (CF_HDROP).
+In GNUstep, the list is exchanged in full only with other GNUstep applications; other applications receive only the last file and the list is not read from them.
+Not supported in FLTK, Android, iOS and WebAssembly.
+
+**FILESAVAILABLE** (read-only): informs if there is a list of files available at the clipboard.
+
 **FORMAT**: set the current format to be used by the FORMATAVAILABLE and FORMATDATA attributes.
 This is a custom format string. The application copy and paste functions must know what it is copying and pasting in FORMATDATA based on that string.
 
@@ -100,6 +110,8 @@ In FLTK, it affects only TEXT and TEXTAVAILABLE, and only in X11.
 In Windows, when "TEXT" format data is copied to the clipboard, the system will automatically store other text formats too if those formats are not already stored.
 This means that when copying "TEXT" Windows will also store "Unicode Text" and "OEM Text", but only if those formats were not copied before.
 To make sure the system will copy all the other text formats, clear the clipboard before copying the data (set TEXT=NULL before setting the actual value).
+
+To be notified when the clipboard contents change, set the global callback [CLIPBOARDCHANGED_CB](../call/iup_clipboardchanged_cb.md) with **IupSetFunction**.
 
 ### Examples
 

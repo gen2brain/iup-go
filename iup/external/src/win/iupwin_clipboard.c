@@ -17,6 +17,7 @@
 #include "iup_image.h"
 
 #include "iupwin_str.h"
+#include "iupwin_clipboardfiles.h"
 
 
 /* ATTENTION:
@@ -499,6 +500,44 @@ static char* winClipboardGetFormatAvailableAttrib(Ihandle* ih)
   return iupStrReturnBoolean (winClipboardIsAvailable(format_id));
 }
 
+static int winClipboardSetFilesAttrib(Ihandle* ih, const char* value)
+{
+  (void)ih;
+
+  if (!value)
+  {
+    if (OpenClipboard(NULL))
+    {
+      EmptyClipboard();
+      CloseClipboard();
+    }
+    return 0;
+  }
+
+  iupwinClipboardSetFiles(iupwinStrToSystemFilename(value));
+  return 0;
+}
+
+static char* winClipboardGetFilesAttrib(Ihandle* ih)
+{
+  WCHAR* files = iupwinClipboardGetFiles();
+  char* ret;
+  (void)ih;
+
+  if (!files)
+    return NULL;
+
+  ret = iupStrReturnStr(iupwinStrFromSystemFilename(files));
+  free(files);
+  return ret;
+}
+
+static char* winClipboardGetFilesAvailableAttrib(Ihandle* ih)
+{
+  (void)ih;
+  return iupStrReturnBoolean(iupwinClipboardFilesAvailable());
+}
+
 static int winClipboardSetAddFormatAttrib(Ihandle* ih, const char* value)
 {
   if (value)
@@ -539,6 +578,9 @@ Iclass* iupClipboardNewClass(void)
   iupClassRegisterAttribute(ic, "EMFAVAILABLE", winClipboardGetEMFAvailableAttrib, NULL, NULL, NULL, IUPAF_READONLY|IUPAF_NOT_MAPPED|IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "SAVEEMF", NULL, winClipboardSetSaveEMFAttrib, NULL, NULL, IUPAF_WRITEONLY|IUPAF_NOT_MAPPED|IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "SAVEWMF", NULL, winClipboardSetSaveWMFAttrib, NULL, NULL, IUPAF_WRITEONLY|IUPAF_NOT_MAPPED|IUPAF_NO_INHERIT);
+
+  iupClassRegisterAttribute(ic, "FILES", winClipboardGetFilesAttrib, winClipboardSetFilesAttrib, NULL, NULL, IUPAF_NOT_MAPPED|IUPAF_NO_INHERIT);
+  iupClassRegisterAttribute(ic, "FILESAVAILABLE", winClipboardGetFilesAvailableAttrib, NULL, NULL, NULL, IUPAF_READONLY|IUPAF_NOT_MAPPED|IUPAF_NO_INHERIT);
 
   iupClassRegisterAttribute(ic, "ADDFORMAT", NULL, winClipboardSetAddFormatAttrib, NULL, NULL, IUPAF_WRITEONLY|IUPAF_NOT_MAPPED|IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "FORMAT", NULL, NULL, NULL, NULL, IUPAF_NO_INHERIT);

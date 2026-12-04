@@ -613,6 +613,8 @@ var (
 	globalWheel      GlobalWheelFunc
 	globalEnterModal GlobalEnterModalFunc
 	globalLeaveModal GlobalLeaveModalFunc
+
+	clipboardChanged ClipboardChangedFunc
 )
 
 var idleCB = purego.NewCallback(func() int {
@@ -681,6 +683,15 @@ var globalEnterModalCB = sync.OnceValue(func() uintptr {
 	})
 })
 
+var clipboardChangedCB = sync.OnceValue(func() uintptr {
+	return purego.NewCallback(func() int {
+		if clipboardChanged != nil {
+			return clipboardChanged()
+		}
+		return 0
+	})
+})
+
 var globalLeaveModalCB = sync.OnceValue(func() uintptr {
 	return purego.NewCallback(func(level int32) int {
 		if globalLeaveModal != nil {
@@ -715,6 +726,8 @@ func SetFunction(name string, fn interface{}) {
 			globalEnterModal = nil
 		case "GLOBALLEAVEMODAL_CB":
 			globalLeaveModal = nil
+		case "CLIPBOARDCHANGED_CB":
+			clipboardChanged = nil
 		}
 		iupSetFunction(name, 0)
 		return
@@ -748,6 +761,9 @@ func SetFunction(name string, fn interface{}) {
 	case "GLOBALLEAVEMODAL_CB":
 		globalLeaveModal = fn.(GlobalLeaveModalFunc)
 		iupSetFunction("GLOBALLEAVEMODAL_CB", globalLeaveModalCB())
+	case "CLIPBOARDCHANGED_CB":
+		clipboardChanged = fn.(ClipboardChangedFunc)
+		iupSetFunction("CLIPBOARDCHANGED_CB", clipboardChangedCB())
 	}
 }
 

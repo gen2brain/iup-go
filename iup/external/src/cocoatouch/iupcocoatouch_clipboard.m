@@ -9,11 +9,13 @@
 #include <string.h>
 
 #include "iup.h"
+#include "iupcbs.h"
 
 #include "iup_object.h"
 #include "iup_attrib.h"
 #include "iup_str.h"
 #include "iup_image.h"
+#include "iup_drv.h"
 
 #include "iupcocoatouch_drv.h"
 
@@ -291,6 +293,57 @@ static char* cocoaTouchClipboardGetFormatDataStringAttrib(Ihandle* ih)
 	return iupStrReturnStr(data);
 }
 
+static id s_clipboardChangedObserver = nil;
+static id s_clipboardActiveObserver = nil;
+static NSInteger s_clipboardChangeCount = 0;
+
+static void cocoaTouchClipboardCheckChanged(void)
+{
+	NSInteger count = [cocoaTouchClipboardPB() changeCount];
+	IFidle cb;
+
+	if (count == s_clipboardChangeCount)
+		return;
+	s_clipboardChangeCount = count;
+
+	cb = (IFidle)IupGetFunction("CLIPBOARDCHANGED_CB");
+	if (cb && cb() == IUP_CLOSE)
+		IupExitLoop();
+}
+
+IUP_SDK_API void iupdrvSetClipboardChangedFunction(Icallback func)
+{
+	NSNotificationCenter* center = [NSNotificationCenter defaultCenter];
+
+	if (func && !s_clipboardChangedObserver)
+	{
+		s_clipboardChangeCount = [cocoaTouchClipboardPB() changeCount];
+		s_clipboardChangedObserver = [[center addObserverForName:UIPasteboardChangedNotification
+		                                                  object:nil
+		                                                   queue:[NSOperationQueue mainQueue]
+		                                              usingBlock:^(NSNotification* note) {
+			(void)note;
+			cocoaTouchClipboardCheckChanged();
+		}] retain];
+		s_clipboardActiveObserver = [[center addObserverForName:UIApplicationDidBecomeActiveNotification
+		                                                 object:nil
+		                                                  queue:[NSOperationQueue mainQueue]
+		                                             usingBlock:^(NSNotification* note) {
+			(void)note;
+			cocoaTouchClipboardCheckChanged();
+		}] retain];
+	}
+	else if (!func && s_clipboardChangedObserver)
+	{
+		[center removeObserver:s_clipboardChangedObserver];
+		[s_clipboardChangedObserver release];
+		s_clipboardChangedObserver = nil;
+		[center removeObserver:s_clipboardActiveObserver];
+		[s_clipboardActiveObserver release];
+		s_clipboardActiveObserver = nil;
+	}
+}
+
 IUP_API Ihandle* IupClipboard(void)
 {
 	return IupCreate("clipboard");
@@ -316,6 +369,9 @@ Iclass* iupClipboardNewClass(void)
 	iupClassRegisterAttribute(ic, "NATIVEVECTORIMAGE", cocoaTouchClipboardGetNativeVectorImageAttrib, cocoaTouchClipboardSetNativeVectorImageAttrib, NULL, NULL, IUPAF_NO_STRING|IUPAF_NOT_MAPPED|IUPAF_NO_INHERIT);
 	iupClassRegisterAttribute(ic, "PDFAVAILABLE", cocoaTouchClipboardGetPDFAvailableAttrib, NULL, NULL, NULL, IUPAF_READONLY|IUPAF_NOT_MAPPED|IUPAF_NO_INHERIT);
 	iupClassRegisterAttribute(ic, "SAVENATIVEVECTORIMAGE", NULL, cocoaTouchClipboardSetSaveNativeVectorImageAttrib,NULL, NULL, IUPAF_WRITEONLY|IUPAF_NOT_MAPPED|IUPAF_NO_INHERIT);
+
+	iupClassRegisterAttribute(ic, "FILES", NULL, NULL, NULL, NULL, IUPAF_NOT_SUPPORTED|IUPAF_NO_INHERIT);
+	iupClassRegisterAttribute(ic, "FILESAVAILABLE", NULL, NULL, NULL, NULL, IUPAF_NOT_SUPPORTED|IUPAF_NO_INHERIT);
 
 	iupClassRegisterAttribute(ic, "ADDFORMAT", NULL, cocoaTouchClipboardSetAddFormatAttrib, NULL, NULL, IUPAF_WRITEONLY|IUPAF_NOT_MAPPED|IUPAF_NO_INHERIT);
 	iupClassRegisterAttribute(ic, "FORMAT", NULL, NULL, NULL, NULL, IUPAF_NOT_MAPPED|IUPAF_NO_INHERIT);

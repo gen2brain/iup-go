@@ -16,6 +16,7 @@
 #include "iup_class.h"
 #include "iup_image.h"
 #include "iup_stdcontrols.h"
+#include "iup_drv.h"
 
 
 /* local cache backs Get/HasText; the OS write goes to main (no navigator.clipboard on a Worker) */
@@ -96,6 +97,11 @@ static char* wasmClipboardGetImageAvailableAttrib(Ihandle* ih)
   return iupStrReturnBoolean(iupwasmJsClipboardHasImage());
 }
 
+IUP_SDK_API void iupdrvSetClipboardChangedFunction(Icallback func)
+{
+  (void)func;
+}
+
 Iclass* iupClipboardNewClass(void)
 {
   Iclass* ic = iupClassNew(NULL);
@@ -114,6 +120,8 @@ Iclass* iupClipboardNewClass(void)
   iupClassRegisterAttribute(ic, "IMAGEAVAILABLE", wasmClipboardGetImageAvailableAttrib, NULL, NULL, NULL, IUPAF_READONLY | IUPAF_NOT_MAPPED | IUPAF_NO_INHERIT);
 
   iupClassRegisterAttribute(ic, "NATIVEIMAGE", NULL, NULL, NULL, NULL, IUPAF_NOT_SUPPORTED | IUPAF_NO_STRING | IUPAF_NOT_MAPPED | IUPAF_NO_INHERIT);
+  iupClassRegisterAttribute(ic, "FILES", NULL, NULL, NULL, NULL, IUPAF_NOT_SUPPORTED | IUPAF_NO_INHERIT);
+  iupClassRegisterAttribute(ic, "FILESAVAILABLE", NULL, NULL, NULL, NULL, IUPAF_NOT_SUPPORTED | IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "ADDFORMAT", NULL, NULL, NULL, NULL, IUPAF_NOT_SUPPORTED | IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "FORMAT", NULL, NULL, NULL, NULL, IUPAF_NOT_SUPPORTED | IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "FORMATAVAILABLE", NULL, NULL, NULL, NULL, IUPAF_NOT_SUPPORTED | IUPAF_NO_INHERIT);

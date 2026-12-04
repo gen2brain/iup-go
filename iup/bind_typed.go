@@ -303,3 +303,10 @@ func SetGlobalEnterModalFunc(fn GlobalEnterModalFunc) {
 func SetGlobalLeaveModalFunc(fn GlobalLeaveModalFunc) {
 	setTypedFunction("GLOBALLEAVEMODAL_CB", fn, fn == nil)
 }
+
+// SetClipboardChangedFunc sets the CLIPBOARDCHANGED_CB global callback. A nil fn removes it.
+//
+// https://gen2brain.github.io/iup-go/call/iup_clipboardchanged_cb.html
+func SetClipboardChangedFunc(fn ClipboardChangedFunc) {
+	setTypedFunction("CLIPBOARDCHANGED_CB", fn, fn == nil)
+}

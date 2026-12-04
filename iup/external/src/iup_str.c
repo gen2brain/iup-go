@@ -2029,6 +2029,126 @@ IUP_SDK_API char* iupStrFileMakeURL(const char* filename)
   return url;
 }
 
+IUP_SDK_API char* iupStrFileListToURIList(const char* file_list)
+{
+  static const char hex[] = "0123456789ABCDEF";
+  const char* p;
+  char* uri_list;
+  int size = 10, len = 0;
+
+  for (p = file_list; *p; p++)
+    size += (*p == '\n') ? 9 : 3;
+
+  uri_list = malloc(size);
+  if (!uri_list)
+    return NULL;
+
+  while (*file_list)
+  {
+    const char* next = strchr(file_list, '\n');
+    const char* end = next ? next : file_list + strlen(file_list);
+
+    if (*file_list == '/')
+    {
+      memcpy(uri_list + len, "file://", 7);
+      len += 7;
+
+      for (p = file_list; p < end; p++)
+      {
+        unsigned char c = (unsigned char)*p;
+        if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || strchr("/-_.~", c))
+          uri_list[len++] = (char)c;
+        else
+        {
+          uri_list[len++] = '%';
+          uri_list[len++] = hex[c >> 4];
+          uri_list[len++] = hex[c & 15];
+        }
+      }
+
+      uri_list[len++] = '\r';
+      uri_list[len++] = '\n';
+    }
+
+    if (!next)
+      break;
+    file_list = next + 1;
+  }
+
+  if (len == 0)
+  {
+    free(uri_list);
+    return NULL;
+  }
+
+  uri_list[len] = 0;
+  return uri_list;
+}
+
+static int iStrHexDigit(char c)
+{
+  if (c >= '0' && c <= '9') return c - '0';
+  if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+  if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+  return -1;
+}
+
+IUP_SDK_API char* iupStrURIListToFileList(const char* uri_list)
+{
+  char* file_list = malloc(strlen(uri_list) + 1);
+  int len = 0;
+
+  if (!file_list)
+    return NULL;
+
+  while (*uri_list)
+  {
+    const char* end = uri_list + strcspn(uri_list, "\r\n");
+    const char* p = uri_list;
+
+    if (strncmp(p, "file:", 5) == 0)
+    {
+      p += 5;
+      if (p[0] == '/' && p[1] == '/')
+      {
+        p += 2;
+        while (p < end && *p != '/')
+          p++;
+      }
+    }
+
+    if (p < end && *p == '/')
+    {
+      if (len > 0)
+        file_list[len++] = '\n';
+
+      while (p < end)
+      {
+        if (p[0] == '%' && p + 2 < end && iStrHexDigit(p[1]) >= 0 && iStrHexDigit(p[2]) >= 0)
+        {
+          file_list[len++] = (char)((iStrHexDigit(p[1]) << 4) | iStrHexDigit(p[2]));
+          p += 3;
+        }
+        else
+          file_list[len++] = *p++;
+      }
+    }
+
+    uri_list = end;
+    while (*uri_list == '\r' || *uri_list == '\n')
+      uri_list++;
+  }
+
+  if (len == 0)
+  {
+    free(file_list);
+    return NULL;
+  }
+
+  file_list[len] = 0;
+  return file_list;
+}
+
 IUP_SDK_API int iupStrUtf8CharToByte(const char* str, int char_pos)
 {
   const unsigned char* s = (const unsigned char*)str;

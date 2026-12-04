@@ -635,6 +635,8 @@ func SetFunction(name string, fn interface{}) {
 			clearGlobalHandle(&globalEnterModalHandle)
 		case "GLOBALLEAVEMODAL_CB":
 			clearGlobalHandle(&globalLeaveModalHandle)
+		case "CLIPBOARDCHANGED_CB":
+			clearGlobalHandle(&clipboardChangedHandle)
 		}
 
 		C.IupSetFunction(cName, nil)
@@ -660,6 +662,8 @@ func SetFunction(name string, fn interface{}) {
 		setGlobalEnterModalFunc(fn.(GlobalEnterModalFunc))
 	case "GLOBALLEAVEMODAL_CB":
 		setGlobalLeaveModalFunc(fn.(GlobalLeaveModalFunc))
+	case "CLIPBOARDCHANGED_CB":
+		setClipboardChangedFunc(fn.(ClipboardChangedFunc))
 	}
 }
 

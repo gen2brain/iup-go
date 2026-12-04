@@ -240,10 +240,18 @@ IUP_DRV_API void iupeflModalLoopRun(Eo* modal_win)
   efl_modal_loop_level--;
 }
 
+static void eflModalLoopWakeup(void* data)
+{
+  (void)data;
+}
+
 IUP_DRV_API void iupeflModalLoopQuit(void)
 {
   if (efl_modal_loop_level > 0)
+  {
     efl_modal_loop_exit_flag[efl_modal_loop_level - 1] = 1;
+    ecore_job_add(eflModalLoopWakeup, NULL);
+  }
 }
 
 /****************************************************************************

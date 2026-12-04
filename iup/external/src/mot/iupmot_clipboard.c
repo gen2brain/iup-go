@@ -8,17 +8,20 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <dlfcn.h>
 
 #include <X11/Xatom.h>
 #include <Xm/Xm.h>
 #include <Xm/CutPaste.h>
 
 #include "iup.h"
+#include "iupcbs.h"
 
 #include "iup_object.h"
 #include "iup_attrib.h"
 #include "iup_str.h"
 #include "iup_image.h"
+#include "iup_drv.h"
 
 #include "iupmot_drv.h"
 
@@ -293,7 +296,7 @@ static int motClipboardSetTextAttrib(Ihandle* ih, const char* value)
 
   clip_label = XmStringCreateLocalized ("IupClipboard");
 
-  if (XmClipboardStartCopy(iupmot_display, window, clip_label, CurrentTime, NULL, NULL, &item_id)!=ClipboardSuccess)
+  if (XmClipboardStartCopy(iupmot_display, window, clip_label, XtLastTimestampProcessed(iupmot_display), NULL, NULL, &item_id)!=ClipboardSuccess)
   {
     XmStringFree(clip_label);
     return 0;
@@ -357,7 +360,7 @@ static int motClipboardSetImageAttrib(Ihandle* ih, const char* value)
 
   clip_label = XmStringCreateLocalized ("IupClipboard");
 
-  if (XmClipboardStartCopy(iupmot_display, window, clip_label, CurrentTime, NULL, NULL, &item_id)!=ClipboardSuccess)
+  if (XmClipboardStartCopy(iupmot_display, window, clip_label, XtLastTimestampProcessed(iupmot_display), NULL, NULL, &item_id)!=ClipboardSuccess)
   {
     XmStringFree(clip_label);
     return 0;
@@ -400,7 +403,7 @@ static int motClipboardSetNativeImageAttrib(Ihandle* ih, const char* value)
 
   clip_label = XmStringCreateLocalized ("IupClipboard");
 
-  if (XmClipboardStartCopy(iupmot_display, window, clip_label, CurrentTime, NULL, NULL, &item_id)!=ClipboardSuccess)
+  if (XmClipboardStartCopy(iupmot_display, window, clip_label, XtLastTimestampProcessed(iupmot_display), NULL, NULL, &item_id)!=ClipboardSuccess)
   {
     XmStringFree(clip_label);
     return 0;
@@ -449,20 +452,82 @@ static char* motClipboardGetNativeImageAttrib(Ihandle* ih)
   return (char*)pixmap;
 }
 
-static int motClipboardSetFormatDataAttrib(Ihandle* ih, const char* value)
+static void motClipboardCopyFormat(Ihandle* ih, const char* format, const char* data, unsigned long size)
 {
-  int size;
   long item_id = 0;
   Window window;
   XmString clip_label;
+
+  if (motClipboardIsPrimary(ih))
+  {
+    Atom target = XInternAtom(iupmot_display, format, False);
+    motPrimaryOwn(target, target, 8, 0, data, size);
+    return;
+  }
+
+  window = motClipboardGetWindow();
+  clip_label = XmStringCreateLocalized ("IupClipboard");
+
+  if (XmClipboardStartCopy(iupmot_display, window, clip_label, XtLastTimestampProcessed(iupmot_display), NULL, NULL, &item_id)!=ClipboardSuccess)
+  {
+    XmStringFree(clip_label);
+    return;
+  }
+
+  XmClipboardCopy(iupmot_display, window, item_id, (char*)format, (char*)data, (long)size, 0, NULL);
+  XmClipboardEndCopy(iupmot_display, window, item_id);
+
+  XmStringFree(clip_label);
+}
+
+static char* motClipboardRetrieveFormat(Ihandle* ih, const char* format, unsigned long* size)
+{
+  char* data;
+  Window window;
+
+  if (motClipboardIsPrimary(ih))
+  {
+    motPrimaryRequest request;
+
+    if (!motPrimaryRequestTarget(XInternAtom(iupmot_display, format, False), &request))
+      return NULL;
+
+    *size = request.size * motPrimaryUnitSize(request.format);
+    data = iupStrGetMemory((int)*size + 1);
+    memcpy(data, request.data, *size);
+    free(request.data);
+    return data;
+  }
+
+  window = motClipboardGetWindow();
+
+  if (XmClipboardInquireLength(iupmot_display, window, (char*)format, size)!=ClipboardSuccess)
+    return NULL;
+
+  data = iupStrGetMemory((int)*size + 1);
+
+  if (XmClipboardRetrieve(iupmot_display, window, (char*)format, data, *size, NULL, NULL)!=ClipboardSuccess)
+    return NULL;
+
+  return data;
+}
+
+static void motClipboardClear(Ihandle* ih)
+{
+  if (motClipboardIsPrimary(ih))
+    motPrimaryDisown();
+  else
+    XmClipboardUndoCopy(iupmot_display, motClipboardGetWindow());
+}
+
+static int motClipboardSetFormatDataAttrib(Ihandle* ih, const char* value)
+{
+  int size;
   char* format;
 
   if (!value)
   {
-    if (motClipboardIsPrimary(ih))
-      motPrimaryDisown();
-    else
-      XmClipboardUndoCopy(iupmot_display, motClipboardGetWindow());
+    motClipboardClear(ih);
     return 0;
   }
 
@@ -474,69 +539,64 @@ static int motClipboardSetFormatDataAttrib(Ihandle* ih, const char* value)
   if (!format)
     return 0;
 
-  if (motClipboardIsPrimary(ih))
-  {
-    Atom target = XInternAtom(iupmot_display, format, False);
-    motPrimaryOwn(target, target, 8, 0, value, (unsigned long)size);
-    return 0;
-  }
-
-  window = motClipboardGetWindow();
-  clip_label = XmStringCreateLocalized ("IupClipboard");
-
-  if (XmClipboardStartCopy(iupmot_display, window, clip_label, CurrentTime, NULL, NULL, &item_id)!=ClipboardSuccess)
-  {
-    XmStringFree(clip_label);
-    return 0;
-  }
-
-  XmClipboardCopy(iupmot_display, window, item_id, format, (char*)value, (long)size, 0, NULL);
-  XmClipboardEndCopy(iupmot_display, window, item_id);
-
-  XmStringFree(clip_label);
+  motClipboardCopyFormat(ih, format, value, (unsigned long)size);
   return 0;
 }
 
 static char* motClipboardGetFormatDataAttrib(Ihandle* ih)
 {
   unsigned long size;
-  void* data;
-  Window window;
+  char* data;
 
   char* format = iupAttribGetStr(ih, "FORMAT");
   if (!format)
-    return 0;
+    return NULL;
 
-  if (motClipboardIsPrimary(ih))
+  data = motClipboardRetrieveFormat(ih, format, &size);
+  if (!data)
+    return NULL;
+
+  iupAttribSetInt(ih, "FORMATDATASIZE", (int)size);
+  return data;
+}
+
+static int motClipboardSetFilesAttrib(Ihandle* ih, const char* value)
+{
+  char* uri_list;
+
+  if (!value)
   {
-    motPrimaryRequest request;
-    unsigned long bytes;
-
-    if (!motPrimaryRequestTarget(XInternAtom(iupmot_display, format, False), &request))
-      return NULL;
-
-    bytes = request.size * motPrimaryUnitSize(request.format);
-    data = iupStrGetMemory((int)bytes + 1);
-    memcpy(data, request.data, bytes);
-    free(request.data);
-
-    iupAttribSetInt(ih, "FORMATDATASIZE", (int)bytes);
-    return data;
+    motClipboardClear(ih);
+    return 0;
   }
 
-  window = motClipboardGetWindow();
+  uri_list = iupStrFileListToURIList(value);
+  if (!uri_list)
+    return 0;
 
-  /*  number of bytes of data */
-  if (XmClipboardInquireLength(iupmot_display, window, format, &size)!=ClipboardSuccess)
+  XmClipboardRegisterFormat(iupmot_display, "text/uri-list", 8);
+  motClipboardCopyFormat(ih, "text/uri-list", uri_list, (unsigned long)strlen(uri_list));
+  free(uri_list);
+  return 0;
+}
+
+static char* motClipboardGetFilesAttrib(Ihandle* ih)
+{
+  unsigned long size;
+  char* files;
+  char* ret = NULL;
+  char* data = motClipboardRetrieveFormat(ih, "text/uri-list", &size);
+  if (!data)
     return NULL;
 
-  data = iupStrGetMemory(size);
-
-  if (XmClipboardRetrieve(iupmot_display, window, format, data, size, NULL, NULL)!=ClipboardSuccess)
-    return NULL;
-
-  iupAttribSetInt(ih, "FORMATDATASIZE", size);
-  return data;
+  data[size] = 0;
+  files = iupStrURIListToFileList(data);
+  if (files)
+  {
+    ret = iupStrReturnStr(files);
+    free(files);
+  }
+  return ret;
 }
 
 static int motClipboardIsTextFormat(const char* format_name)
@@ -599,6 +659,14 @@ static char* motClipboardGetFormatAvailableAttrib(Ihandle* ih)
   return iupStrReturnBoolean (motClipboardIsAvailable(format, 0));
 }
 
+static char* motClipboardGetFilesAvailableAttrib(Ihandle* ih)
+{
+  if (motClipboardIsPrimary(ih))
+    return iupStrReturnBoolean (motPrimaryHasTarget(XInternAtom(iupmot_display, "text/uri-list", False), 0));
+
+  return iupStrReturnBoolean (motClipboardIsAvailable("text/uri-list", 0));
+}
+
 static char* motClipboardGetFormatDataStringAttrib(Ihandle* ih)
 {
   char* data = motClipboardGetFormatDataAttrib(ih);
@@ -633,6 +701,69 @@ static int motClipboardSetAddFormatAttrib(Ihandle* ih, const char* value)
   return 0;
 }
 
+#define MOT_XFIXES_SELECTION_NOTIFY 0
+#define MOT_XFIXES_SELECTION_MASK ((1L << 0) | (1L << 1) | (1L << 2))
+
+static int mot_xfixes_event_base = -1;
+static void (*mot_XFixesSelectSelectionInput)(Display*, Window, Atom, unsigned long) = NULL;
+static XtEventDispatchProc mot_xfixes_dispatch_old = NULL;
+static int mot_clipboard_watch = 0;
+
+static int motClipboardLoadXfixes(void)
+{
+  static int loaded = 0;
+  if (!loaded)
+  {
+    void* handle = dlopen("libXfixes.so.3", RTLD_LAZY | RTLD_LOCAL);
+    if (!handle)
+      handle = dlopen("libXfixes.so", RTLD_LAZY | RTLD_LOCAL);
+    loaded = 1;
+    if (handle)
+    {
+      Bool (*query_extension)(Display*, int*, int*) = (Bool (*)(Display*, int*, int*))dlsym(handle, "XFixesQueryExtension");
+      int event_base, error_base;
+      mot_XFixesSelectSelectionInput = (void (*)(Display*, Window, Atom, unsigned long))dlsym(handle, "XFixesSelectSelectionInput");
+      if (query_extension && mot_XFixesSelectSelectionInput && query_extension(iupmot_display, &event_base, &error_base))
+        mot_xfixes_event_base = event_base;
+    }
+  }
+  return mot_xfixes_event_base >= 0;
+}
+
+static Boolean motClipboardXfixesDispatch(XEvent* evt)
+{
+  IFidle cb = (IFidle)IupGetFunction("CLIPBOARDCHANGED_CB");
+  if (cb && cb() == IUP_CLOSE)
+    IupExitLoop();
+
+  (void)evt;
+  return True;
+}
+
+IUP_SDK_API void iupdrvSetClipboardChangedFunction(Icallback func)
+{
+  Atom clipboard;
+  if (!iupmot_display)
+    return;
+
+  clipboard = XInternAtom(iupmot_display, "CLIPBOARD", False);
+  if (func && !mot_clipboard_watch)
+  {
+    if (!motClipboardLoadXfixes())
+      return;
+
+    mot_xfixes_dispatch_old = XtSetEventDispatcher(iupmot_display, mot_xfixes_event_base + MOT_XFIXES_SELECTION_NOTIFY, motClipboardXfixesDispatch);
+    mot_XFixesSelectSelectionInput(iupmot_display, DefaultRootWindow(iupmot_display), clipboard, MOT_XFIXES_SELECTION_MASK);
+    mot_clipboard_watch = 1;
+  }
+  else if (!func && mot_clipboard_watch)
+  {
+    mot_XFixesSelectSelectionInput(iupmot_display, DefaultRootWindow(iupmot_display), clipboard, 0);
+    XtSetEventDispatcher(iupmot_display, mot_xfixes_event_base + MOT_XFIXES_SELECTION_NOTIFY, mot_xfixes_dispatch_old);
+    mot_clipboard_watch = 0;
+  }
+}
+
 /******************************************************************************/
 
 IUP_API Ihandle* IupClipboard(void)
@@ -659,6 +790,9 @@ Iclass* iupClipboardNewClass(void)
   iupClassRegisterAttribute(ic, "NATIVEIMAGE", motClipboardGetNativeImageAttrib, motClipboardSetNativeImageAttrib, NULL, NULL, IUPAF_NO_STRING|IUPAF_NOT_MAPPED|IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "IMAGE", NULL, motClipboardSetImageAttrib, NULL, NULL, IUPAF_IHANDLENAME|IUPAF_WRITEONLY|IUPAF_NOT_MAPPED|IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "IMAGEAVAILABLE", motClipboardGetImageAvailableAttrib, NULL, NULL, NULL, IUPAF_READONLY|IUPAF_NOT_MAPPED|IUPAF_NO_INHERIT);
+
+  iupClassRegisterAttribute(ic, "FILES", motClipboardGetFilesAttrib, motClipboardSetFilesAttrib, NULL, NULL, IUPAF_NOT_MAPPED|IUPAF_NO_INHERIT);
+  iupClassRegisterAttribute(ic, "FILESAVAILABLE", motClipboardGetFilesAvailableAttrib, NULL, NULL, NULL, IUPAF_READONLY|IUPAF_NOT_MAPPED|IUPAF_NO_INHERIT);
 
   iupClassRegisterAttribute(ic, "ADDFORMAT", NULL, motClipboardSetAddFormatAttrib, NULL, NULL, IUPAF_WRITEONLY|IUPAF_NOT_MAPPED|IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "FORMAT", NULL, NULL, NULL, NULL, IUPAF_NO_INHERIT);

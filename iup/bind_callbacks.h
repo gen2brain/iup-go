@@ -67,6 +67,11 @@ static void goIupSetGlobalLeaveModalFunc() {
 	IupSetFunction("GLOBALLEAVEMODAL_CB", (Icallback) goIupGlobalLeaveModalCB);
 }
 
+CGO_EXPORT extern int goIupClipboardChangedCB();
+static void goIupSetClipboardChangedFunc() {
+	IupSetFunction("CLIPBOARDCHANGED_CB", (Icallback) goIupClipboardChangedCB);
+}
+
 CGO_EXPORT extern int goIupMapCB(void *);
 static void goIupSetMapFunc(Ihandle *ih) {
 	IupSetCallback(ih, "MAP_CB", (Icallback) goIupMapCB);

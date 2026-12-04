@@ -316,6 +316,17 @@ IUP_SDK_API char* iupStrFileMakeFileName(const char* path, const char* title);
  * \ingroup str */
 IUP_SDK_API char* iupStrFileMakeURL(const char* filename);
 
+/** Converts a list of absolute file names separated by '\n' into a text/uri-list of "file://" URIs.
+ * Returns NULL if there are no absolute file names. Must free the returned string.
+ * \ingroup str */
+IUP_SDK_API char* iupStrFileListToURIList(const char* file_list);
+
+/** Converts a text/uri-list into a list of local file names separated by '\n'.
+ * Lines that are not "file:" URIs or absolute file names are skipped.
+ * Returns NULL if there are no file names. Must free the returned string.
+ * \ingroup str */
+IUP_SDK_API char* iupStrURIListToFileList(const char* uri_list);
+
 /** Split the filename in path and title using pre-allocated strings.
  * \ingroup str */
 IUP_SDK_API void iupStrFileNameSplit(const char* filename, char* path, int path_size, char* title, int title_size);

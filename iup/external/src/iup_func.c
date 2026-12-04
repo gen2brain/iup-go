@@ -61,6 +61,8 @@ IUP_API Icallback IupSetFunction(const char* name, Icallback func)
     iupdrvSetIdleFunction(func);
   else if (iupStrEqual(name, "ENTRY_POINT"))
     iupdrvSetEntryFunction(func);
+  else if (iupStrEqual(name, "CLIPBOARDCHANGED_CB"))
+    iupdrvSetClipboardChangedFunction(func);
 
   return old_func;
 }
@@ -71,7 +73,8 @@ static const char* known_functions[] = {
   "GLOBALKEYPRESS_CB",
   "GLOBALBUTTON_CB",
   "GLOBALMOTION_CB",
-  "GLOBALWHEEL_CB"
+  "GLOBALWHEEL_CB",
+  "CLIPBOARDCHANGED_CB"
 };
 #define KNOWN_FUNCTIONS_COUNT ((int)(sizeof(known_functions)/sizeof(known_functions[0])))
 

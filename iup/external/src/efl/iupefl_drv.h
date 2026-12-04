@@ -208,6 +208,7 @@ IUP_DRV_API const char* iupeflGetNativeWindowHandleName(void);
 IUP_DRV_API Eo* iupeflGetParentWidget(Ihandle* ih);
 IUP_DRV_API Eo* iupeflGetMainWindow(void);
 IUP_DRV_API void iupeflSetMainWindow(Eo* win);
+IUP_DRV_API void iupeflClipboardWatchUpdate(void);
 IUP_DRV_API unsigned int iupeflGetDefaultSeat(Eo* widget);
 
 /****************************************************************************

@@ -27,6 +27,8 @@ var (
 	globalWheelHandle      goHandle
 	globalEnterModalHandle goHandle
 	globalLeaveModalHandle goHandle
+
+	clipboardChangedHandle goHandle
 )
 
 type goHandle uintptr
@@ -256,6 +258,19 @@ func goIupGlobalLeaveModalCB(level C.int) C.int {
 func setGlobalLeaveModalFunc(f GlobalLeaveModalFunc) {
 	setGlobalHandle(&globalLeaveModalHandle, f)
 	C.goIupSetGlobalLeaveModalFunc()
+}
+
+//--------------------
+
+//export goIupClipboardChangedCB
+func goIupClipboardChangedCB() C.int {
+	f := clipboardChangedHandle.Value().(ClipboardChangedFunc)
+	return C.int(f())
+}
+
+func setClipboardChangedFunc(f ClipboardChangedFunc) {
+	setGlobalHandle(&clipboardChangedHandle, f)
+	C.goIupSetClipboardChangedFunc()
 }
 
 //--------------------
