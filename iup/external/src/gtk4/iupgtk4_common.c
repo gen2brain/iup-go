@@ -725,8 +725,8 @@ static GdkCursor* gtk4GetCursor(const char* name)
     const char* iupname;
     const char* sysname;
   } table[] = {
-    { "NONE",      NULL},
-    { "NULL",      NULL},
+    { "NONE",      "none"},
+    { "NULL",      "none"},
     { "ARROW",     "default"},
     { "BUSY",      "wait"},
     { "CROSS",     "crosshair"},
@@ -757,12 +757,7 @@ static GdkCursor* gtk4GetCursor(const char* name)
   for (i = 0; i < count; i++)
   {
     if (iupStrEqualNoCase(name, table[i].iupname))
-    {
-      if (table[i].sysname)
-        return gdk_cursor_new_from_name(table[i].sysname, NULL);
-
-      return NULL;  /* GTK4 has no blank cursor, use NULL */
-    }
+      return gdk_cursor_new_from_name(table[i].sysname, NULL);
   }
 
   cur = iupImageGetCursor(name);
