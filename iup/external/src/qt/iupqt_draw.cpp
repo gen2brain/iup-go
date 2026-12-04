@@ -15,7 +15,6 @@
 #include <QStringList>
 #include <QPixmap>
 #include <QImage>
-#include <QSysInfo>
 #include <QPainterPath>
 #include <QVector>
 #include <QTextLayout>
@@ -980,12 +979,20 @@ extern "C" IUP_SDK_API void iupdrvDrawText(IdrawCanvas* dc, const char* text, in
 
 extern "C" IUP_SDK_API int iupdrvDrawBitmap(IdrawCanvas* dc, const unsigned char* data, int width, int height, int stride, int x, int y, int w, int h, int quality)
 {
-  if (!dc || !dc->painter || QSysInfo::ByteOrder != QSysInfo::LittleEndian)
+  if (!dc || !dc->painter)
     return 0;
 
-  QImage image(data, width, height, stride, QImage::Format_RGB32);
+  QImage image(width, height, QImage::Format_RGB32);
   if (image.isNull())
     return 0;
+
+  for (int yy = 0; yy < height; yy++)
+  {
+    const unsigned char* sp = data + static_cast<size_t>(yy) * stride;
+    auto* dp = reinterpret_cast<quint32*>(image.scanLine(yy));
+    for (int xx = 0; xx < width; xx++, sp += 4)
+      dp[xx] = 0xFF000000u | (static_cast<quint32>(sp[2]) << 16) | (static_cast<quint32>(sp[1]) << 8) | sp[0];
+  }
 
   dc->painter->save();
   dc->painter->setRenderHint(QPainter::SmoothPixmapTransform, quality != IUP_DRAW_IMAGE_NEAREST);
