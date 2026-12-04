@@ -2856,6 +2856,14 @@ static void itermComputeNaturalSizeMethod(Ihandle* ih, int* w, int* h, int* chil
 
   *w = cols * ch_w + 2 * ih->data->pad_x;
   *h = rows * ch_h + 2 * ih->data->pad_y;
+
+  {
+    int sb = iupBaseGetScrollbar(ih);
+    if (sb & IUP_SB_VERT)
+      *w += iupdrvGetScrollbarSize();
+    if (sb & IUP_SB_HORIZ)
+      *h += iupdrvGetScrollbarSize();
+  }
   (void)children_expand;
 }
 
