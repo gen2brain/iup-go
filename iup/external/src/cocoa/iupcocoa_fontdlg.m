@@ -73,45 +73,15 @@ static int cocoaFontDlgPopup(Ihandle* ih, int x, int y)
   iupAttribSetInt(ih, "_IUPDLG_Y", y);
 
   char* value = iupAttribGet(ih, "VALUE");
-  if (!value)
-  {
-    value = IupGetGlobal("DEFAULTFONT");
-  }
+  IupCocoaFont* iup_font = iupcocoaFindFont(value ? value : IupGetGlobal("DEFAULTFONT"));
+  if (!iup_font)
+    iup_font = iupcocoaFindFont(IupGetGlobal("DEFAULTFONT"));
 
-  char typeface[100] = "";
-  int size = 12;
-  int is_bold = 0, is_italic = 0, is_underline = 0, is_strikeout = 0;
-  if (!iupGetFontInfo(value, typeface, sizeof(typeface), &size, &is_bold, &is_italic, &is_underline, &is_strikeout))
-  {
-    iupGetFontInfo(IupGetGlobal("DEFAULTFONT"), typeface, sizeof(typeface), &size, &is_bold, &is_italic, &is_underline, &is_strikeout);
-  }
-
-  NSFont* font = nil;
-
-  /* system font names starting with '.' are internal and fontWithName: rejects them */
-  if (typeface[0] == '.' || strcmp(typeface, "System") == 0 || strlen(typeface) == 0)
-  {
-    font = [NSFont systemFontOfSize:(CGFloat)size];
-  }
-  else
-  {
-    NSString* ns_typeface = iupcocoaStrToNSString(typeface);
-    font = [NSFont fontWithName:ns_typeface size:(CGFloat)size];
-  }
-
+  NSFont* font = iup_font ? [iup_font nativeFont] : nil;
   if (!font)
-  {
-    font = [NSFont systemFontOfSize:(CGFloat)size];
-  }
+    font = [NSFont systemFontOfSize:[NSFont systemFontSize]];
 
   NSFontManager* fontManager = [NSFontManager sharedFontManager];
-  NSFontTraitMask trait_mask = 0;
-  if (is_bold) trait_mask |= NSBoldFontMask;
-  if (is_italic) trait_mask |= NSItalicFontMask;
-  if (trait_mask)
-  {
-    font = [fontManager convertFont:font toHaveTrait:trait_mask];
-  }
 
   IupCocoaFontDialogDelegate* delegate = [[IupCocoaFontDialogDelegate alloc] init];
   delegate.ih = ih;
@@ -182,16 +152,16 @@ static int cocoaFontDlgPopup(Ihandle* ih, int x, int y)
     NSDictionary* finalAttributes = [fontManager convertAttributes:@{}];
 
     NSFontTraitMask traits = [fontManager traitsOfFont:finalFont];
-    is_bold = (traits & NSBoldFontMask) != 0;
-    is_italic = (traits & NSItalicFontMask) != 0;
+    int is_bold = (traits & NSBoldFontMask) != 0;
+    int is_italic = (traits & NSItalicFontMask) != 0;
 
-    is_underline = [finalAttributes objectForKey:NSUnderlineStyleAttributeName] != nil;
-    is_strikeout = [finalAttributes objectForKey:NSStrikethroughStyleAttributeName] != nil;
+    int is_underline = [finalAttributes objectForKey:NSUnderlineStyleAttributeName] != nil;
+    int is_strikeout = [finalAttributes objectForKey:NSStrikethroughStyleAttributeName] != nil;
 
-    size = (int)[finalFont pointSize];
+    int size = (int)[finalFont pointSize];
     const char* faceName = [[finalFont familyName] UTF8String];
 
-    iupAttribSetStrf(ih, "VALUE", "%s, %s%s%s%s %d", faceName,
+    iupAttribSetStrf(ih, "VALUE", "%s, %s%s%s%s%d", faceName,
                       is_bold ? "Bold " : "",
                       is_italic ? "Italic " : "",
                       is_underline ? "Underline " : "",
