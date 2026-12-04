@@ -2659,6 +2659,8 @@ static void gtkTreeRowActived(GtkTreeView* tree_view, GtkTreePath* path, GtkTree
 static int gtkTreeConvertXYToPos(Ihandle* ih, int x, int y)
 {
   GtkTreePath* path;
+  if (x < 0 || y < 0)
+    return -1;
   if (gtk_tree_view_get_dest_row_at_pos(GTK_TREE_VIEW(ih->handle), x, y, &path, NULL))
   {
     GtkTreeIter iterItem;

@@ -14,7 +14,6 @@
 #include "iup_attrib.h"
 #include "iup_image.h"
 #include "iup_drv.h"
-#include "iup_drvinfo.h"
 
 #include "iupgtk4_drv.h"
 
@@ -33,13 +32,7 @@ static gboolean gtk4QueryTooltip(GtkWidget* widget, gint _x, gint _y, gboolean k
 
   IFnii cb = (IFnii)IupGetCallback(ih, "TIPS_CB");
   if (cb)
-  {
-    int x, y;
-    iupdrvGetCursorPos(&x, &y);
-    iupdrvAddScreenOffset(&x, &y, 1);
-    iupdrvScreenToClient(ih, &x, &y);
-    cb(ih, x, y);
-  }
+    cb(ih, _x, _y);
 
   value = iupAttribGet(ih, "TIPRECT");
   if (value && !keyboard_mode)
@@ -109,8 +102,6 @@ static gboolean gtk4QueryTooltip(GtkWidget* widget, gint _x, gint _y, gboolean k
 
       gtk_tooltip_set_custom(tooltip, label);
 
-      (void)_y;
-      (void)_x;
       (void)widget;
       return TRUE;
     }
@@ -128,8 +119,6 @@ static gboolean gtk4QueryTooltip(GtkWidget* widget, gint _x, gint _y, gboolean k
     }
   }
 
-  (void)_y;
-  (void)_x;
   (void)widget;
   return FALSE;
 }

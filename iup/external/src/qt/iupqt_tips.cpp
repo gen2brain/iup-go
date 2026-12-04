@@ -23,7 +23,6 @@ extern "C" {
 #include "iup_str.h"
 #include "iup_attrib.h"
 #include "iup_drv.h"
-#include "iup_drvinfo.h"
 }
 
 #include "iupqt_drv.h"
@@ -110,11 +109,8 @@ public:
           auto cb = reinterpret_cast<IFnii>(IupGetCallback(ih, "TIPS_CB"));
           if (cb)
           {
-            int x, y;
-            iupdrvGetCursorPos(&x, &y);
-            iupdrvAddScreenOffset(&x, &y, 1);
-            iupdrvScreenToClient(ih, &x, &y);
-            cb(ih, x, y);
+            QPoint local_pos = widget->mapFromGlobal(helpEvent->globalPos());
+            cb(ih, local_pos.x(), local_pos.y());
           }
 
           const char* tip = iupAttribGet(ih, "TIP");

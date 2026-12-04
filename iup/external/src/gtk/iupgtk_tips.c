@@ -16,7 +16,6 @@
 #include "iup_attrib.h"
 #include "iup_image.h"
 #include "iup_drv.h"
-#include "iup_drvinfo.h"
 
 #include "iupgtk_drv.h"
 
@@ -35,13 +34,7 @@ static gboolean gtkQueryTooltip(GtkWidget* widget, gint _x, gint _y, gboolean ke
 
   IFnii cb = (IFnii)IupGetCallback(ih, "TIPS_CB");
   if (cb)
-  {
-    int x, y;
-    iupdrvGetCursorPos(&x, &y);
-    iupdrvAddScreenOffset(&x, &y, 1);
-    iupdrvScreenToClient(ih, &x, &y);
-    cb(ih, x, y);
-  }
+    cb(ih, _x, _y);
 
   value = iupAttribGet(ih, "TIPRECT");
   if (value && !keyboard_mode)
@@ -112,8 +105,6 @@ static gboolean gtkQueryTooltip(GtkWidget* widget, gint _x, gint _y, gboolean ke
       gtk_widget_show(label);
       gtk_tooltip_set_custom(tooltip, label);
 
-      (void)_y;
-      (void)_x;
       (void)widget;
       return TRUE;
     }
@@ -124,8 +115,6 @@ static gboolean gtkQueryTooltip(GtkWidget* widget, gint _x, gint _y, gboolean ke
     }
   }
 
-  (void)_y;
-  (void)_x;
   (void)widget;
   return FALSE;
 }
@@ -181,11 +170,17 @@ static GtkWidget* gtkTipDefaultWindow(void)
 
 static int gtkTipPointerInside(Ihandle* ih)
 {
-  int x, y;
+  GtkWidget* widget = gtkTipGetWidget(ih);
+  GtkAllocation allocation;
+  int x = -1, y = -1;
 
-  iupdrvGetCursorPos(&x, &y);
-  iupdrvAddScreenOffset(&x, &y, 1);
-  iupdrvScreenToClient(ih, &x, &y);
+  iupgtkWindowGetPointer(gtk_widget_get_window(widget), &x, &y, NULL);
+  if (!gtk_widget_get_has_window(widget))
+  {
+    gtk_widget_get_allocation(widget, &allocation);
+    x -= allocation.x;
+    y -= allocation.y;
+  }
 
   return x >= 0 && y >= 0 && x < ih->currentwidth && y < ih->currentheight;
 }

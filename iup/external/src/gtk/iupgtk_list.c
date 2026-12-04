@@ -633,7 +633,7 @@ IUP_SDK_API void iupdrvListAddBorders(Ihandle* ih, int* w, int* h)
 
 static int gtkListConvertXYToPos(Ihandle* ih, int x, int y)
 {
-  if (!ih->data->is_dropdown)
+  if (!ih->data->is_dropdown && x >= 0 && y >= 0)
   {
     GtkTreePath* path;
     if (gtk_tree_view_get_dest_row_at_pos((GtkTreeView*)ih->handle, x, y, &path, NULL))
