@@ -163,6 +163,13 @@ IUP_SDK_API void iupGlobalNotifyThemeChanged(void)
   }
 }
 
+static int iglobal_quitting = 0;
+
+IUP_SDK_API void iupGlobalSetQuitting(int quitting)
+{
+  iglobal_quitting = quitting;
+}
+
 IUP_SDK_API void iupGlobalUpdateThemeColors(void)
 {
   Ihandle* dialog = iupDlgListFirst();
@@ -526,6 +533,8 @@ IUP_API char* IupGetGlobal(const char* name)
   }
   if (iupStrEqual(name, "KEYSCANCODE"))
     return iupStrReturnInt(iupKeyGetScanCode());
+  if (iupStrEqual(name, "QUITTING"))
+    return iupStrReturnBoolean(iglobal_quitting);
   if (iupStrEqual(name, "FONTLIST") || iupStrEqual(name, "MONOSPACEFONTLIST"))
   {
     int filter = iupStrEqual(name, "MONOSPACEFONTLIST") ? IUP_FONTFAMILY_MONOSPACE : 0;

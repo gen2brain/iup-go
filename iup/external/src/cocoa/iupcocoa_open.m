@@ -36,7 +36,8 @@
   (void)sender;
   (void)filenames;
 }
-#else
+#endif
+
 - (NSApplicationTerminateReply)applicationShouldTerminate:(NSApplication*)sender
 {
   Ihandle** dialogs;
@@ -61,6 +62,7 @@
       dialogs[count++] = ih;
   }
 
+  iupGlobalSetQuitting(1);
   for (i = 0; i < count; i++)
   {
     Icallback cb;
@@ -71,6 +73,7 @@
     cb = IupGetCallback(ih, "CLOSE_CB");
     if (cb && cb(ih) == IUP_IGNORE)
     {
+      iupGlobalSetQuitting(0);
       free(dialogs);
       return NSTerminateCancel;
     }
@@ -78,12 +81,12 @@
     if (iupObjectCheck(ih))
       IupHide(ih);
   }
+  iupGlobalSetQuitting(0);
 
   free(dialogs);
   IupExitLoop();
   return NSTerminateCancel;
 }
-#endif
 @end
 
 static IupCocoaApplicationDelegate* cocoa_app_delegate = nil;

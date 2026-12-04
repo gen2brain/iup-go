@@ -277,6 +277,12 @@ In the format of 3 characters: "CNS". When off, the respective letter is replace
 In macOS and iOS, only Caps Lock is reported. In GNUstep, it is always "   ". In Qt and QML, it is always "   " in Wayland and macOS.
 In FLTK and iOS, it is the state at the last key event. In Android, it is the state at the last key event of an IupCanvas.
 
+### QUITTING [macOS and GNUstep Only] (read-only)
+
+Returns "YES" while the system asks the application to quit, for example with the Quit item of the application menu
+or Cmd+Q, and IUP calls the [CLOSE_CB](../call/iup_close_cb.md) callback of each visible dialog. Returns "NO" otherwise,
+also when a dialog is closed by its close button.
+
 ### KEYPRESS (write-only)
 
 Sends a key press message to the element with the focus. The value is a key code.

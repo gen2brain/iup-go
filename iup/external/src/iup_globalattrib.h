@@ -43,6 +43,9 @@ IUP_SDK_API int iupGlobalIsAppearanceNative(void);
 /* Re-applies the global palette to every mapped element that did not set its own color. */
 IUP_SDK_API void iupGlobalUpdateThemeColors(void);
 
+/* Sets the QUITTING global, "YES" while a system quit request calls the CLOSE_CB of the dialogs. */
+IUP_SDK_API void iupGlobalSetQuitting(int quitting);
+
 /* Calls APPEARANCECHANGED_CB on every dialog, unless the palette and the dark mode are unchanged. */
 IUP_SDK_API void iupGlobalNotifyThemeChanged(void);
 

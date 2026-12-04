@@ -127,6 +127,7 @@ static const iGlobalRegEntry registry[] = {
   { "QTDEVVERSION",           R,    Q|QM },
   { "QTSTYLE",                0,    Q|QM },
   { "QTVERSION",              R,    Q|QM },
+  { "QUITTING",               R,    C },
   { "RESOURCEDIR",            R,    ALL },
   { "SANDBOX",                R,    M|G|Q|QM|G4|E|F },
   { "SB_BGCOLOR",             0,    M|G|G4 },
