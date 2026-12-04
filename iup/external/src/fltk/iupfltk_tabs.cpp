@@ -110,6 +110,15 @@ public:
 
   void redrawTabsArea() { redraw_tabs(); }
 
+  void draw_tab(int x1, int x2, int W, int H, Fl_Widget* o, int flags, int sel) override
+  {
+    Fl_Color saved = labelcolor();
+    if (sel)
+      labelcolor(o->labelcolor());
+    Fl_Tabs::draw_tab(x1, x2, W, H, o, flags, sel);
+    labelcolor(saved);
+  }
+
   bool inTabStrip(int ey)
   {
     int H = tab_height();
@@ -731,6 +740,22 @@ static int fltkTabsSetBgColorAttrib(Ihandle* ih, const char* value)
   return 1;
 }
 
+static void fltkTabsUpdatePageLabelColor(Ihandle* ih, Ihandle* child)
+{
+  auto* tabs = reinterpret_cast<IupFltkTabs*>(ih->handle);
+  auto* page = reinterpret_cast<Fl_Group*>(iupAttribGet(child, "_IUPTAB_PAGE"));
+  unsigned char r, g, b;
+
+  if (!tabs || !page)
+    return;
+
+  if (iupStrToRGB(iupAttribGet(child, "TABFORECOLOR"), &r, &g, &b))
+    page->labelcolor(fl_rgb_color(r, g, b));
+  else
+    page->labelcolor(tabs->labelcolor());
+  tabs->redrawTabsArea();
+}
+
 static int fltkTabsSetFgColorAttrib(Ihandle* ih, const char* value)
 {
   unsigned char r, g, b;
@@ -741,6 +766,8 @@ static int fltkTabsSetFgColorAttrib(Ihandle* ih, const char* value)
   if (tabs)
   {
     tabs->labelcolor(fl_rgb_color(r, g, b));
+    for (Ihandle* child = ih->firstchild; child; child = child->brother)
+      fltkTabsUpdatePageLabelColor(ih, child);
     tabs->redraw();
   }
   return 1;
@@ -884,6 +911,9 @@ static void fltkTabsChildAddedMethod(Ihandle* ih, Ihandle* child)
 
     iupAttribSet(child, "_IUPTAB_CONTAINER", reinterpret_cast<char*>(page));
     iupAttribSet(child, "_IUPTAB_PAGE", reinterpret_cast<char*>(page));
+
+    iupTabsGetTabForeColor(ih, child, pos);
+    fltkTabsUpdatePageLabelColor(ih, child);
 
     if (current)
     {
@@ -1038,6 +1068,14 @@ static void fltkTabsUnMapMethod(Ihandle* ih)
 /****************************************************************************
  * Class Registration
  ****************************************************************************/
+
+extern "C" IUP_SDK_API void iupdrvTabsSetTabForeColor(Ihandle* ih, int pos, const char* color)
+{
+  Ihandle* child = IupGetChild(ih, pos);
+  (void)color;
+  if (child)
+    fltkTabsUpdatePageLabelColor(ih, child);
+}
 
 extern "C" IUP_SDK_API void iupdrvTabsInitClass(Iclass* ic)
 {

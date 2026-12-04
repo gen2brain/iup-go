@@ -214,6 +214,9 @@ static void motTabsSetTabFgColor(Ihandle* child, Pixel color)
   Widget tab_label = (Widget)iupAttribGet(child, "_IUPMOT_TABLABEL");
   Widget tab_button = (Widget)iupAttribGet(child, "_IUPMOT_TABBUTTON");
   Widget tab_close = (Widget)iupAttribGet(child, "_IUPMOT_TABCLOSE");
+  Pixel tab_color = iupmotColorGetPixelStr(iupAttribGet(child, "TABFORECOLOR"));
+  if (tab_color != (Pixel)-1)
+    color = tab_color;
 
   if (tab_label)
     XtVaSetValues(tab_label, XmNforeground, color, NULL);
@@ -865,6 +868,7 @@ static void motTabsChildAddedMethod(Ihandle* ih, Ihandle* child)
     if (color != (Pixel)-1)
       motTabsSetTabBgColor(child, color);
 
+    iupTabsGetTabForeColor(ih, child, pos);
     color = iupmotColorGetPixelStr(IupGetAttribute(ih, "FGCOLOR"));
     if (color != (Pixel)-1)
       motTabsSetTabFgColor(child, color);
@@ -1037,6 +1041,15 @@ static int motTabsSetShowCloseAttrib(Ihandle* ih, int pos, const char* value)
 
     return 0;
   }
+}
+
+IUP_SDK_API void iupdrvTabsSetTabForeColor(Ihandle* ih, int pos, const char* color)
+{
+  Ihandle* child = IupGetChild(ih, pos);
+  Pixel fgcolor = iupmotColorGetPixelStr(IupGetAttribute(ih, "FGCOLOR"));
+  (void)color;
+  if (child && fgcolor != (Pixel)-1)
+    motTabsSetTabFgColor(child, fgcolor);
 }
 
 IUP_SDK_API void iupdrvTabsInitClass(Iclass* ic)

@@ -1742,7 +1742,16 @@
         var tw = els[c.id];
         if (tw) {
           tw.__iupTabFg = c.css;
-          for (var i = 0; i < tw.__iupTabs.length; i++) tw.__iupTabs[i].__iupLbl.style.color = c.css;
+          for (var i = 0; i < tw.__iupTabs.length; i++)
+            if (!tw.__iupTabs[i].__iupFg) tw.__iupTabs[i].__iupLbl.style.color = c.css;
+        }
+      } break;
+      case 'tabstabfgcolor': {
+        var tw = els[c.id];
+        if (tw && tw.__iupTabs[c.pos]) {
+          var ttab = tw.__iupTabs[c.pos];
+          ttab.__iupFg = c.css || null;
+          ttab.__iupLbl.style.color = c.css || tw.__iupTabFg || '';
         }
       } break;
       case 'tabsbgcolor': {

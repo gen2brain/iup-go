@@ -149,6 +149,7 @@ typedef NS_ENUM(NSUInteger, IupCocoaTabTextOrientation) {
   BOOL isActived;
   BOOL isDraggingTab;
   NSImage* image;
+  NSColor* titleColor;
   BOOL hasCloseButton;
   BOOL isHovered;
   BOOL isPressed;
@@ -159,6 +160,7 @@ typedef NS_ENUM(NSUInteger, IupCocoaTabTextOrientation) {
 @property(nonatomic, assign) BOOL canDrawCloseButton;
 @property(nonatomic, copy) NSString* title;
 @property(nonatomic, retain) NSImage* image;
+@property(nonatomic, retain) NSColor* titleColor;
 @property(nonatomic, retain) NSMutableAttributedString* titleAttributedString;
 @property(readonly) NSBezierPath* path;
 @property(nonatomic, assign) NSRect frame;

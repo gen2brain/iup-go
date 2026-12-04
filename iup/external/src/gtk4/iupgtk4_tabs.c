@@ -181,6 +181,12 @@ static void gtk4TabsUpdatePageBgColor(Ihandle* ih, unsigned char r, unsigned cha
   }
 }
 
+static void gtk4TabsSetLabelFgColor(Ihandle* child, GtkWidget* tab_label, unsigned char r, unsigned char g, unsigned char b)
+{
+  iupStrToRGB(iupAttribGet(child, "TABFORECOLOR"), &r, &g, &b);
+  iupgtk4SetFgColor(tab_label, r, g, b);
+}
+
 static void gtk4TabsUpdatePageFgColor(Ihandle* ih, unsigned char r, unsigned char g, unsigned char b)
 {
   Ihandle* child;
@@ -189,7 +195,7 @@ static void gtk4TabsUpdatePageFgColor(Ihandle* ih, unsigned char r, unsigned cha
   {
     GtkWidget* tab_label = (GtkWidget*)iupAttribGet(child, "_IUPGTK4_TABLABEL");
     if (tab_label)
-      iupgtk4SetFgColor(tab_label, r, g, b);
+      gtk4TabsSetLabelFgColor(child, tab_label, r, g, b);
   }
 }
 
@@ -276,7 +282,7 @@ static int gtk4TabsSetTabTitleAttrib(Ihandle* ih, int pos, const char* value)
 
         iupgtk4UpdateWidgetFont(ih, tab_label);
         iupStrToRGB(IupGetAttribute(ih, "FGCOLOR"), &r, &g, &b);
-        iupgtk4SetFgColor(tab_label, r, g, b);
+        gtk4TabsSetLabelFgColor(child, tab_label, r, g, b);
         iupgtk4SetMargin(tab_label, ih->data->horiz_padding, ih->data->vert_padding);
         iupAttribSet(child, "_IUPGTK4_TABLABEL", (char*)tab_label);
       }
@@ -818,8 +824,9 @@ static void gtk4TabsChildAddedMethod(Ihandle* ih, Ihandle* child)
     {
       iupgtk4UpdateWidgetFont(ih, tab_label);
 
+      iupTabsGetTabForeColor(ih, child, pos);
       iupStrToRGB(IupGetAttribute(ih, "FGCOLOR"), &r, &g, &b);
-      iupgtk4SetFgColor(tab_label, r, g, b);
+      gtk4TabsSetLabelFgColor(child, tab_label, r, g, b);
 
       gtk_widget_set_visible(tab_label, TRUE);
       gtk_widget_realize(tab_label);
@@ -930,6 +937,18 @@ static int gtk4TabsMapMethod(Ihandle* ih)
   }
 
   return IUP_NOERROR;
+}
+
+IUP_SDK_API void iupdrvTabsSetTabForeColor(Ihandle* ih, int pos, const char* color)
+{
+  Ihandle* child = IupGetChild(ih, pos);
+  GtkWidget* tab_label = child ? (GtkWidget*)iupAttribGet(child, "_IUPGTK4_TABLABEL") : NULL;
+  unsigned char r, g, b;
+  if (!tab_label)
+    return;
+  if (!iupStrToRGB(color, &r, &g, &b))
+    iupStrToRGB(IupGetAttribute(ih, "FGCOLOR"), &r, &g, &b);
+  iupgtk4SetFgColor(tab_label, r, g, b);
 }
 
 IUP_SDK_API void iupdrvTabsInitClass(Iclass* ic)

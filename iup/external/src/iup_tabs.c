@@ -501,6 +501,39 @@ char* iupTabsGetTitleAttrib(Ihandle* ih, int pos)
     return NULL;
 }
 
+IUP_SDK_API char* iupTabsGetTabForeColor(Ihandle* ih, Ihandle* child, int pos)
+{
+  char* color = iupAttribGet(child, "TABFORECOLOR");
+  if (!color)
+  {
+    color = iupAttribGetId(ih, "TABFORECOLOR", pos);
+    if (color)
+      iupAttribSetStr(child, "TABFORECOLOR", color);
+  }
+  return color;
+}
+
+static char* iTabsGetTabForeColorAttrib(Ihandle* ih, int pos)
+{
+  Ihandle* child = IupGetChild(ih, pos);
+  if (child)
+    return iupAttribGet(child, "TABFORECOLOR");
+  else
+    return NULL;
+}
+
+static int iTabsSetTabForeColorAttrib(Ihandle* ih, int pos, const char* value)
+{
+  Ihandle* child = IupGetChild(ih, pos);
+  if (!child)
+    return 1;
+
+  iupAttribSetStr(child, "TABFORECOLOR", value);
+  if (ih->handle && child->handle)
+    iupdrvTabsSetTabForeColor(ih, pos, value);
+  return 0;
+}
+
 static char* iTabsGetShowCloseAttrib(Ihandle* ih)
 {
   return iupStrReturnBoolean (ih->data->show_close);
@@ -784,6 +817,7 @@ Iclass* iupTabsNewClass(void)
   iupClassRegisterAttribute(ic, "SHOWCLOSE", iTabsGetShowCloseAttrib, iTabsSetShowCloseAttrib, NULL, NULL, IUPAF_NOT_MAPPED|IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "CHILDSIZEALL", NULL, NULL, IUPAF_SAMEASSYSTEM, "Yes", IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "TABIMAGESIZE", NULL, NULL, NULL, NULL, IUPAF_NOT_MAPPED|IUPAF_NO_INHERIT);
+  iupClassRegisterAttributeId(ic, "TABFORECOLOR", iTabsGetTabForeColorAttrib, iTabsSetTabForeColorAttrib, IUPAF_NOT_MAPPED|IUPAF_NO_INHERIT);
 
   /* Base Container */
   iupClassRegisterAttribute(ic, "CLIENTSIZE", iTabsGetClientSizeAttrib, NULL, NULL, NULL, IUPAF_READONLY|IUPAF_NOT_MAPPED|IUPAF_NO_INHERIT);

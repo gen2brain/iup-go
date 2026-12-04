@@ -427,6 +427,19 @@ static void eflTabsUpdateItemMargin(Ihandle* ih, Ihandle* child)
   efl_gfx_hint_margin_set(row, ih->data->horiz_padding, right, ih->data->vert_padding, ih->data->vert_padding);
 }
 
+static void eflTabsApplyLabelColor(Ihandle* ih, Ihandle* child)
+{
+  Eo* label = (Eo*)iupAttribGet(child, "_IUPEFL_TAB_LABEL");
+  unsigned char r, g, b;
+
+  if (!label)
+    return;
+
+  iupeflApplyTextStyle(ih, label);
+  if (iupAttribGetBoolean(ih, "ACTIVE") && iupStrToRGB(iupAttribGet(child, "TABFORECOLOR"), &r, &g, &b))
+    efl_text_color_set(label, r, g, b, 255);
+}
+
 static void eflTabsSetItemTitle(Ihandle* ih, Ihandle* child, Eo* item, const char* title, int pos)
 {
   Eo* row = eflTabsGetItemRow(child, item);
@@ -457,7 +470,8 @@ static void eflTabsSetItemTitle(Ihandle* ih, Ihandle* child, Eo* item, const cha
   if (str && str != title)
     free(str);
 
-  iupeflApplyTextStyle(ih, label);
+  iupTabsGetTabForeColor(ih, child, pos);
+  eflTabsApplyLabelColor(ih, child);
 }
 
 static void eflTabsSetItemIcon(Ihandle* ih, Ihandle* child, Eo* item, const char* tabimage)
@@ -1273,6 +1287,14 @@ static int eflTabsSetShowCloseAttrib(Ihandle* ih, int pos, const char* value)
 
     return 0;
   }
+}
+
+IUP_SDK_API void iupdrvTabsSetTabForeColor(Ihandle* ih, int pos, const char* color)
+{
+  Ihandle* child = IupGetChild(ih, pos);
+  (void)color;
+  if (child)
+    eflTabsApplyLabelColor(ih, child);
 }
 
 IUP_SDK_API void iupdrvTabsInitClass(Iclass* ic)

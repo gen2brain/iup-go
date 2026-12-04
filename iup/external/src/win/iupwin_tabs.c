@@ -634,9 +634,20 @@ static void winTabsPlacePageWindows(Ihandle* ih, RECT* rect)
   }
 }
 
+static int winTabsHasTabForeColor(Ihandle* ih)
+{
+  Ihandle* child;
+  for (child = ih->firstchild; child; child = child->brother)
+  {
+    if (iupAttribGet(child, "TABFORECOLOR"))
+      return 1;
+  }
+  return 0;
+}
+
 static int winTabsUsingXPStyles(Ihandle* ih)
 {
-  return iupwin_comctl32ver6 && ih->data->type == ITABS_TOP && !(ih->data->show_close) && !iupwinDarkModeEnabled();
+  return iupwin_comctl32ver6 && ih->data->type == ITABS_TOP && !(ih->data->show_close) && !iupwinDarkModeEnabled() && !winTabsHasTabForeColor(ih);
 }
 
 static void winTabsDrawPageBackground(Ihandle* ih, HDC hDC, RECT* rect)
@@ -1709,7 +1720,11 @@ static void winTabsDrawItem(Ihandle* ih, DRAWITEMSTRUCT* drawitem)
     fgcolor = GetSysColor(COLOR_GRAYTEXT);
   else
   {
-    if (!iupwinGetColorRef(ih, "FGCOLOR", &fgcolor))
+    Ihandle* child = IupGetChild(ih, winTabsPosFixFromWin(ih, p));
+    unsigned char r, g, b;
+    if (child && iupStrToRGB(iupAttribGet(child, "TABFORECOLOR"), &r, &g, &b))
+      fgcolor = RGB(r, g, b);
+    else if (!iupwinGetColorRef(ih, "FGCOLOR", &fgcolor))
       fgcolor = GetSysColor(COLOR_WINDOWTEXT);
   }
 
@@ -1748,21 +1763,46 @@ static int winTabsSetShowCloseAttrib(Ihandle* ih, const char* value)
     }
     else
     {
-      dwStyle &= ~TCS_OWNERDRAWFIXED;
-      SetWindowLong(ih->handle, GWL_STYLE, dwStyle);
-
       SendMessage(ih->handle, TCM_SETPADDING, 0, MAKELPARAM(ih->data->horiz_padding, ih->data->vert_padding));
 
       iupAttribSet(ih, "_IUPTABS_CLOSEHIGH", NULL);
       iupAttribSet(ih, "_IUPTABS_CLOSEPRESS", NULL);
 
-      IupSetCallback(ih, "_IUPWIN_DRAWITEM_CB", NULL);
+      if (!iupwinDarkModeEnabled() && !winTabsHasTabForeColor(ih))
+      {
+        dwStyle &= ~TCS_OWNERDRAWFIXED;
+        SetWindowLong(ih->handle, GWL_STYLE, dwStyle);
+        IupSetCallback(ih, "_IUPWIN_DRAWITEM_CB", NULL);
+      }
     }
 
     InvalidateRect(ih->handle, NULL, TRUE);
   }
 
   return 1;
+}
+
+static void winTabsUpdateOwnerDraw(Ihandle* ih)
+{
+  DWORD dwStyle = (DWORD)GetWindowLong(ih->handle, GWL_STYLE);
+
+  if (!(dwStyle & TCS_OWNERDRAWFIXED) && winTabsHasTabForeColor(ih))
+  {
+    SetWindowLong(ih->handle, GWL_STYLE, dwStyle | TCS_OWNERDRAWFIXED);
+    IupSetCallback(ih, "_IUPWIN_DRAWITEM_CB", (Icallback)winTabsDrawItem);
+
+    if (iupwin_comctl32ver6 && ih->data->type == ITABS_TOP)
+      iupwinDrawRemoveTheme(ih->handle);
+  }
+
+  InvalidateRect(ih->handle, NULL, TRUE);
+}
+
+IUP_SDK_API void iupdrvTabsSetTabForeColor(Ihandle* ih, int pos, const char* color)
+{
+  (void)pos;
+  (void)color;
+  winTabsUpdateOwnerDraw(ih);
 }
 
 /* ------------------------------------------------------------------------- */
@@ -1790,6 +1830,9 @@ static void winTabsChildAddedMethod(Ihandle* ih, Ihandle* child)
     winTabsInsertVisibleArrayItem(ih, pos);
 
     winTabsInsertItem(ih, child, pos, tab_container);
+
+    if (iupTabsGetTabForeColor(ih, child, pos))
+      winTabsUpdateOwnerDraw(ih);
   }
 }
 

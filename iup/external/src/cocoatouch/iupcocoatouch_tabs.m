@@ -1010,6 +1010,13 @@ static void cocoaTouchTabsLayoutUpdateMethod(Ihandle* ih)
 	cocoaTouchTabsScrollToSelected(root);
 }
 
+IUP_SDK_API void iupdrvTabsSetTabForeColor(Ihandle* ih, int pos, const char* color)
+{
+	(void)ih;
+	(void)pos;
+	(void)color;
+}
+
 IUP_SDK_API void iupdrvTabsInitClass(Iclass* ic)
 {
 	ic->Map = cocoaTouchTabsMapMethod;
@@ -1038,4 +1045,5 @@ IUP_SDK_API void iupdrvTabsInitClass(Iclass* ic)
 	iupClassRegisterAttributeId(ic, "SHOWCLOSE", NULL, cocoaTouchTabsSetShowCloseAttrib, IUPAF_NOT_MAPPED|IUPAF_NO_INHERIT);
 	iupClassRegisterAttribute(ic, "SHOWCLOSEONHOVER", NULL, NULL, IUPAF_SAMEASSYSTEM, "NO", IUPAF_NOT_SUPPORTED|IUPAF_NOT_MAPPED|IUPAF_NO_INHERIT);
 	iupClassRegisterAttribute(ic, "TABLIST", NULL, NULL, IUPAF_SAMEASSYSTEM, "NO", IUPAF_NOT_SUPPORTED|IUPAF_NOT_MAPPED|IUPAF_NO_INHERIT);
+	iupClassRegisterAttributeId(ic, "TABFORECOLOR", NULL, NULL, IUPAF_NOT_SUPPORTED|IUPAF_NO_INHERIT);
 }

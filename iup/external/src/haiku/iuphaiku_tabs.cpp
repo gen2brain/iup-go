@@ -691,6 +691,14 @@ static void haikuTabsUpdateStripHeight(Ihandle* ih)
     tabs->SetTabHeight(wanted);
 }
 
+static void haikuTabsApplyFgColor(Ihandle* child, IupHaikuTab* tab, const char* fgcolor)
+{
+  unsigned char r, g, b;
+  bool has = iupStrToRGB(iupAttribGet(child, "TABFORECOLOR"), &r, &g, &b) || iupStrToRGB(fgcolor, &r, &g, &b);
+  rgb_color color = { has ? r : static_cast<uint8>(0), has ? g : static_cast<uint8>(0), has ? b : static_cast<uint8>(0), 255 };
+  tab->SetFgColor(has, color);
+}
+
 static void haikuTabsChildAddedMethod(Ihandle* ih, Ihandle* child)
 {
   if (iupAttribGet(ih, "_IUPTABS_REORDERING")) return;
@@ -728,13 +736,8 @@ static void haikuTabsChildAddedMethod(Ihandle* ih, Ihandle* child)
   if (ih->data->show_close) tab->SetShowClose(true);
   tab->SetPadding(ih->data->horiz_padding);
 
-  unsigned char fr, fg, fb;
-  char* fgcolor = iupAttribGet(ih, "FGCOLOR");
-  if (fgcolor && iupStrToRGB(fgcolor, &fr, &fg, &fb))
-  {
-    rgb_color c = { fr, fg, fb, 255 };
-    tab->SetFgColor(true, c);
-  }
+  iupTabsGetTabForeColor(ih, child, pos);
+  haikuTabsApplyFgColor(child, tab, iupAttribGet(ih, "FGCOLOR"));
 
   tabs->InsertBTab(tab, haikuTabsBTabIndex(ih, pos));
   haikuTabsUpdateStripHeight(ih);
@@ -1002,18 +1005,26 @@ static int haikuTabsSetBgColorAttrib(Ihandle* ih, const char* value)
 
 static int haikuTabsSetFgColorAttrib(Ihandle* ih, const char* value)
 {
-  unsigned char r, g, b;
-  bool has = value && iupStrToRGB(value, &r, &g, &b);
-  rgb_color color = { has ? r : static_cast<uint8>(0), has ? g : static_cast<uint8>(0), has ? b : static_cast<uint8>(0), 255 };
-
   auto* tabs = reinterpret_cast<IupHaikuTabView*>(ih->handle);
   if (!tabs) return 1;
   LooperLockGuard guard(tabs->Looper());
   for (Ihandle* c = ih->firstchild; c; c = c->brother)
     if (auto* t = dynamic_cast<IupHaikuTab*>(haikuTabsChildTab(ih, c)))
-      t->SetFgColor(has, color);
+      haikuTabsApplyFgColor(c, t, value);
   tabs->Invalidate();
   return 1;
+}
+
+extern "C" IUP_SDK_API void iupdrvTabsSetTabForeColor(Ihandle* ih, int pos, const char* color)
+{
+  auto* tabs = reinterpret_cast<IupHaikuTabView*>(ih->handle);
+  Ihandle* child = IupGetChild(ih, pos);
+  (void)color;
+  if (!tabs || !child) return;
+  LooperLockGuard guard(tabs->Looper());
+  if (auto* t = dynamic_cast<IupHaikuTab*>(haikuTabsChildTab(ih, child)))
+    haikuTabsApplyFgColor(child, t, iupAttribGet(ih, "FGCOLOR"));
+  tabs->Invalidate();
 }
 
 static int haikuTabsSetActiveAttrib(Ihandle* ih, const char* value)

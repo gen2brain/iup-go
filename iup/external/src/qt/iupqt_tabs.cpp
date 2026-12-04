@@ -731,17 +731,36 @@ static void qtTabsUpdatePageBgColor(Ihandle* ih, const char* value)
   }
 }
 
+static void qtTabsUpdateTabTextColor(Ihandle* ih, Ihandle* child)
+{
+  auto* tabs = reinterpret_cast<QTabWidget*>(ih->handle);
+  auto* page = reinterpret_cast<QWidget*>(iupAttribGet(child, "_IUPTAB_PAGE"));
+  int index = (tabs && page) ? tabs->indexOf(page) : -1;
+  unsigned char r, g, b;
+
+  if (index < 0)
+    return;
+
+  if (iupStrToRGB(iupAttribGet(child, "TABFORECOLOR"), &r, &g, &b) ||
+      iupStrToRGB(iupAttribGet(ih, "_IUPQT_TABFGCOLOR"), &r, &g, &b))
+    tabs->tabBar()->setTabTextColor(index, QColor(r, g, b));
+  else
+    tabs->tabBar()->setTabTextColor(index, QColor());
+}
+
+static void qtTabsUpdateTabTextColors(Ihandle* ih)
+{
+  for (Ihandle* child = ih->firstchild; child; child = child->brother)
+    qtTabsUpdateTabTextColor(ih, child);
+}
+
 static void qtTabsUpdateStyleSheet(Ihandle* ih)
 {
   auto* tabs = reinterpret_cast<QTabWidget*>(ih->handle);
-  unsigned char r, g, b;
   QString style;
 
   if (ih->data->horiz_padding != 0 || ih->data->vert_padding != 0)
     style += QString("padding: %1px %2px;").arg(ih->data->vert_padding).arg(ih->data->horiz_padding);
-
-  if (iupStrToRGB(iupAttribGet(ih, "_IUPQT_TABFGCOLOR"), &r, &g, &b))
-    style += QString(" color: rgb(%1, %2, %3);").arg(r).arg(g).arg(b);
 
   if (style.isEmpty())
     tabs->tabBar()->setStyleSheet(QString());
@@ -971,6 +990,7 @@ static int qtTabsSetTabVisibleAttrib(Ihandle* ih, int pos, const char* value)
           }
 
           tabs->insertTab(qtTabsInsertIndex(ih, pos), tab_page, icon, title);
+          qtTabsUpdateTabTextColor(ih, child);
         }
       }
       else
@@ -1082,7 +1102,7 @@ static int qtTabsSetFgColorAttrib(Ihandle* ih, const char* value)
   iupAttribSetStr(ih, "_IUPQT_TABFGCOLOR", iupClassObjectIsGlobalDefaultColor(ih, "FGCOLOR", value)? nullptr: value);
 
   if (ih->handle)
-    qtTabsUpdateStyleSheet(ih);
+    qtTabsUpdateTabTextColors(ih);
 
   return 1;
 }
@@ -1215,6 +1235,9 @@ static void qtTabsChildAddedMethod(Ihandle* ih, Ihandle* child)
     else
       tabs->insertTab(index, tab_page, title);
 
+    iupTabsGetTabForeColor(ih, child, pos);
+    qtTabsUpdateTabTextColor(ih, child);
+
     qtTabsSetWindowColor(ih, tab_container, IupGetAttribute(ih, "BGCOLOR"));
 
     iupAttribSet(ih, "_IUPQT_IGNORE_CHANGE", nullptr);
@@ -1336,6 +1359,14 @@ static int qtTabsMapMethod(Ihandle* ih)
 /****************************************************************************
  * Class Initialization
  ****************************************************************************/
+
+extern "C" IUP_SDK_API void iupdrvTabsSetTabForeColor(Ihandle* ih, int pos, const char* color)
+{
+  Ihandle* child = IupGetChild(ih, pos);
+  (void)color;
+  if (child)
+    qtTabsUpdateTabTextColor(ih, child);
+}
 
 extern "C" IUP_SDK_API void iupdrvTabsInitClass(Iclass* ic)
 {

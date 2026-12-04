@@ -108,6 +108,10 @@ EM_JS(void, iupwasmJsTabsSetFgColor, (int tabsId, const char* css), {
   globalThis.__iupApply({ op: 'tabsfgcolor', id: tabsId, css: UTF8ToString(css) });
 })
 
+EM_JS(void, iupwasmJsTabsSetTabFgColor, (int tabsId, int pos, const char* css), {
+  globalThis.__iupApply({ op: 'tabstabfgcolor', id: tabsId, pos: pos, css: UTF8ToString(css) });
+})
+
 EM_JS(void, iupwasmJsTabsSetBgColor, (int tabsId, const char* css), {
   globalThis.__iupApply({ op: 'tabsbgcolor', id: tabsId, css: UTF8ToString(css) });
 })
@@ -251,6 +255,9 @@ static void wasmTabsChildAddedMethod(Ihandle* ih, Ihandle* child)
   if (!tip) tip = iupAttribGet(child, "TABTIP");
   if (tip)
     iupwasmJsTabsSetTip(tabsId, pos, tip);
+
+  if (iupTabsGetTabForeColor(ih, child, pos))
+    iupdrvTabsSetTabForeColor(ih, pos, iupAttribGet(child, "TABFORECOLOR"));
 }
 
 static void wasmTabsChildRemovedMethod(Ihandle* ih, Ihandle* child, int pos)
@@ -388,6 +395,15 @@ static void wasmTabsColorCss(const char* value, int is_bg, char* css, int csslen
     iupStrCopyN(css, csslen, var);
   else
     snprintf(css, csslen, "rgb(%d,%d,%d)", r, g, b);
+}
+
+IUP_SDK_API void iupdrvTabsSetTabForeColor(Ihandle* ih, int pos, const char* color)
+{
+  int id = iupwasmIdOf(ih);
+  char css[64];
+  wasmTabsColorCss(color, 0, css, sizeof(css));
+  if (id)
+    iupwasmJsTabsSetTabFgColor(id, pos, css);
 }
 
 static int wasmTabsSetFgColorAttrib(Ihandle* ih, const char* value)

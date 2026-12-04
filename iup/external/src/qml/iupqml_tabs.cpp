@@ -13,6 +13,7 @@
 #include <QUrl>
 #include <QColor>
 #include <QMouseEvent>
+#include <QMetaProperty>
 
 #include <cmath>
 
@@ -608,6 +609,26 @@ static int qmlTabsSetTabTypeAttrib(Ihandle* ih, const char* value)
   return 0;
 }
 
+static void qmlTabsUpdateButtonTextColor(Ihandle* child)
+{
+  auto* button = reinterpret_cast<QQuickItem*>(iupAttribGet(child, "_IUPQML_TABBUTTON"));
+  QObject* palette = button ? qvariant_cast<QObject*>(button->property("palette")) : nullptr;
+  unsigned char r, g, b;
+
+  if (!palette)
+    return;
+
+  if (iupStrToRGB(iupAttribGet(child, "TABFORECOLOR"), &r, &g, &b))
+    palette->setProperty("buttonText", QColor(r, g, b));
+  else
+  {
+    const QMetaObject* mo = palette->metaObject();
+    int index = mo->indexOfProperty("buttonText");
+    if (index >= 0)
+      mo->property(index).reset(palette);
+  }
+}
+
 static void qmlTabsUpdateButton(Ihandle* ih, Ihandle* child)
 {
   auto* button = reinterpret_cast<QQuickItem*>(iupAttribGet(child, "_IUPQML_TABBUTTON"));
@@ -1032,6 +1053,8 @@ static void qmlTabsChildAddedMethod(Ihandle* ih, Ihandle* child)
     iupqmlUnsetArrowCursors(button);
     qmlTabsApplyButtonPadding(ih, child, button);
     qmlTabsUpdateButton(ih, child);
+    iupTabsGetTabForeColor(ih, child, pos);
+    qmlTabsUpdateButtonTextColor(child);
 
     {
       char* tip = iupAttribGetId(ih, "TABTIP", pos);
@@ -1212,6 +1235,14 @@ static void qmlTabsUnMapMethod(Ihandle* ih)
   iupAttribSet(ih, "_IUPQML_TABFRAME", nullptr);
   iupAttribSet(ih, "_IUPQML_PREV_CHILD", nullptr);
   iupdrvBaseUnMapMethod(ih);
+}
+
+extern "C" IUP_SDK_API void iupdrvTabsSetTabForeColor(Ihandle* ih, int pos, const char* color)
+{
+  Ihandle* child = IupGetChild(ih, pos);
+  (void)color;
+  if (child)
+    qmlTabsUpdateButtonTextColor(child);
 }
 
 extern "C" IUP_SDK_API void iupdrvTabsInitClass(Iclass* ic)

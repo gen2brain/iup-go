@@ -141,7 +141,22 @@ static int androidTabsAppendChild(Ihandle* ih, Ihandle* child, int pos)
   jobject page_global = (*jni_env)->NewGlobalRef(jni_env, page);
   (*jni_env)->DeleteLocalRef(jni_env, page);
   iupAttribSet(child, "_IUPTAB_CONTAINER", (char*)page_global);
+
+  if (iupTabsGetTabForeColor(ih, child, pos))
+    iupdrvTabsSetTabForeColor(ih, pos, iupAttribGet(child, "TABFORECOLOR"));
   return IUP_NOERROR;
+}
+
+IUP_SDK_API void iupdrvTabsSetTabForeColor(Ihandle* ih, int pos, const char* color)
+{
+  unsigned char r = 0, g = 0, b = 0;
+  jboolean set = iupStrToRGB(color, &r, &g, &b) ? JNI_TRUE : JNI_FALSE;
+  JNIEnv* jni_env = iupAndroid_GetEnvThreadSafe();
+  jclass cls = androidTabsFindHelper(jni_env);
+  jmethodID m = (*jni_env)->GetStaticMethodID(jni_env, cls, "setTabFgColor", "(Landroid/view/View;IZI)V");
+  (*jni_env)->CallStaticVoidMethod(jni_env, cls, m, (jobject)ih->handle, (jint)pos, set, (jint)(0xFF000000u | (r << 16) | (g << 8) | b));
+  iupAndroid_CheckException(jni_env, "IupTabsHelper.setTabFgColor");
+  (*jni_env)->DeleteLocalRef(jni_env, cls);
 }
 
 static void androidTabsChildAddedMethod(Ihandle* ih, Ihandle* child)

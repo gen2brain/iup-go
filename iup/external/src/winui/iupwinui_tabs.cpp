@@ -138,6 +138,33 @@ static TextBlock winuiTabsGetTabLabel(Ihandle* child)
   return obj.try_as<TextBlock>();
 }
 
+static void winuiTabsUpdateLabelColor(Ihandle* ih, Ihandle* child, const char* fgcolor)
+{
+  TextBlock tabLabel = winuiTabsGetTabLabel(child);
+  const char* value = iupAttribGet(child, "TABFORECOLOR");
+  unsigned char r, g, b;
+
+  if (!tabLabel)
+    return;
+
+  if (!iupStrToRGB(value, &r, &g, &b))
+  {
+    value = fgcolor;
+    if (!iupStrToRGB(value, &r, &g, &b) || iupClassObjectIsGlobalDefaultColor(ih, "FGCOLOR", value))
+    {
+      tabLabel.ClearValue(TextBlock::ForegroundProperty());
+      return;
+    }
+  }
+
+  Windows::UI::Color color;
+  color.A = 255;
+  color.R = r;
+  color.G = g;
+  color.B = b;
+  tabLabel.Foreground(SolidColorBrush(color));
+}
+
 static void winuiTabsSetItemIcon(Ihandle* child, const char* tabimage, Ihandle* ih)
 {
   Controls::Image img = winuiTabsGetTabImage(child);
@@ -288,6 +315,9 @@ static void winuiTabsChildAddedMethod(Ihandle* ih, Ihandle* child)
   void* lblPtr = nullptr;
   winrt::copy_to_abi(tabLabel, lblPtr);
   iupAttribSet(child, IUPWINUI_TABLABEL_NATIVE, static_cast<char*>(lblPtr));
+
+  iupTabsGetTabForeColor(ih, child, pos);
+  winuiTabsUpdateLabelColor(ih, child, iupAttribGet(ih, "FGCOLOR"));
 
   char* tabimage = iupAttribGetId(ih, "TABIMAGE", pos);
   if (!tabimage) tabimage = iupAttribGet(child, "TABIMAGE");
@@ -775,25 +805,8 @@ static int winuiTabsSetFgColorAttrib(Ihandle* ih, const char* value)
   if (!iupStrToRGB(value, &r, &g, &b))
     return 0;
 
-  Windows::UI::Color color;
-  color.A = 255;
-  color.R = r;
-  color.G = g;
-  color.B = b;
-  SolidColorBrush brush(color);
-  int is_default = iupClassObjectIsGlobalDefaultColor(ih, "FGCOLOR", value);
-
-  Ihandle* child;
-  for (child = ih->firstchild; child; child = child->brother)
-  {
-    TextBlock tabLabel = winuiTabsGetTabLabel(child);
-    if (!tabLabel)
-      continue;
-    if (is_default)
-      tabLabel.ClearValue(TextBlock::ForegroundProperty());
-    else
-      tabLabel.Foreground(brush);
-  }
+  for (Ihandle* child = ih->firstchild; child; child = child->brother)
+    winuiTabsUpdateLabelColor(ih, child, value);
 
   return 1;
 }
@@ -804,6 +817,14 @@ static int winuiTabsSetAllowReorderAttrib(Ihandle* ih, const char* value)
   if (tabView)
     tabView.CanReorderTabs(iupStrBoolean(value) ? true : false);
   return 1;
+}
+
+extern "C" IUP_SDK_API void iupdrvTabsSetTabForeColor(Ihandle* ih, int pos, const char* color)
+{
+  Ihandle* child = IupGetChild(ih, pos);
+  (void)color;
+  if (child)
+    winuiTabsUpdateLabelColor(ih, child, iupAttribGet(ih, "FGCOLOR"));
 }
 
 extern "C" IUP_SDK_API void iupdrvTabsInitClass(Iclass* ic)

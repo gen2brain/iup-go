@@ -1436,11 +1436,13 @@ static NSAttributedString* cocoaTabTruncatedTitle(NSAttributedString* title, CGF
 @synthesize hasDisplayOrigin;
 @synthesize image;
 @synthesize hasCloseButton;
+@synthesize titleColor;
 
 - (void)dealloc
 {
   [path release];
   [title release];
+  [titleColor release];
   [titleAttributedString release];
   [image release];
   [super dealloc];
@@ -1625,6 +1627,8 @@ static NSAttributedString* cocoaTabTruncatedTitle(NSAttributedString* title, CGF
   NSColor* fontColor;
   if (accentActive)
     fontColor = [NSColor alternateSelectedControlTextColor];
+  else if ([self titleColor])
+    fontColor = [self titleColor];
   else if ([self isActived] || [[self tabBarView] usesMaterialBackground])
     fontColor = [[self tabBarView] tabActivedTitleColor];
   else

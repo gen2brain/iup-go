@@ -102,6 +102,13 @@ When set after map it will update the TABTITLE attribute on the respective child
 
 **TABTIPid** (non-inheritable): tooltip text shown when the cursor hovers over the respective tab. id starts at 0.
 
+**TABFORECOLORid** (non-inheritable): text color of the respective tab title, in the format "r g b". id starts at 0.
+When NULL, the title uses FGCOLOR. Default: NULL.
+When set after map it will update the TABFORECOLOR attribute on the respective child.
+In macOS, the current tab keeps the system accent colors.
+In Win32, setting it makes the tabs owner-drawn, as with SHOWCLOSE=YES.
+Not supported in iOS.
+
 #### Current Tab
 
 **VALUE** (non-inheritable): Changes the current tab by its name.
@@ -131,6 +138,9 @@ Default: "NO".
 Works only if set before the child is added to the tabs.
 
 **TABIMAGE** (non-inheritable) **(at children only)**: Same as **TABIMAGEid** but set in each child.
+Works only if set before the child is added to the tabs.
+
+**TABFORECOLOR** (non-inheritable) **(at children only)**: Same as **TABFORECOLORid** but set in each child.
 Works only if set before the child is added to the tabs.
 
 ### Callbacks

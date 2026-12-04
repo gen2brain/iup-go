@@ -766,6 +766,14 @@ IUP_SDK_API int iupdrvTabsIsTabVisible(Ihandle* child, int pos)
  ===============================================================================
  */
 
+static NSColor* cocoaTabsTitleColor(const char* value)
+{
+  unsigned char r, g, b;
+  if (!iupStrToRGB(value, &r, &g, &b))
+    return nil;
+  return [NSColor colorWithSRGBRed:r/255.0 green:g/255.0 blue:b/255.0 alpha:1.0];
+}
+
 static int cocoaTabsCreateAndInsertItem(Ihandle* ih, Ihandle* child, int iup_pos)
 {
   IupCocoaTabBarView* tab_bar_view = cocoaGetTabBarView(ih);
@@ -794,6 +802,7 @@ static int cocoaTabsCreateAndInsertItem(Ihandle* ih, Ihandle* child, int iup_pos
   IupCocoaTabCell* tab_cell = [IupCocoaTabCell tabCellWithTabBarView:tab_bar_view title:ns_title image:ns_image];
 
   [tab_cell setHasCloseButton:do_show_close];
+  [tab_cell setTitleColor:cocoaTabsTitleColor(iupTabsGetTabForeColor(ih, child, iup_pos))];
 
   id<IupCocoaTabBarViewDelegate> delegate = [tab_bar_view delegate];
 
@@ -1370,6 +1379,18 @@ static void cocoaTabsLayoutUpdateMethod(Ihandle* ih)
       [child_container setFrame:content_rect];
     }
   }
+}
+
+IUP_SDK_API void iupdrvTabsSetTabForeColor(Ihandle* ih, int pos, const char* color)
+{
+  IupCocoaTabBarView* tab_bar_view = cocoaGetTabBarView(ih);
+  int native_pos = cocoaTabsPosFixToNative(ih, pos);
+
+  if (!tab_bar_view || native_pos < 0 || (NSUInteger)native_pos >= [[tab_bar_view tabs] count])
+    return;
+
+  [[[tab_bar_view tabs] objectAtIndex:native_pos] setTitleColor:cocoaTabsTitleColor(color)];
+  [tab_bar_view redraw];
 }
 
 IUP_SDK_API void iupdrvTabsInitClass(Iclass* ic)

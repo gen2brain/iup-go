@@ -83,6 +83,12 @@ static void gtkTabsUpdatePageBgColor(Ihandle* ih, unsigned char r, unsigned char
   }
 }
 
+static void gtkTabsSetLabelFgColor(Ihandle* child, GtkWidget* tab_label, unsigned char r, unsigned char g, unsigned char b)
+{
+  iupStrToRGB(iupAttribGet(child, "TABFORECOLOR"), &r, &g, &b);
+  iupgtkSetFgColor(tab_label, r, g, b);
+}
+
 static void gtkTabsUpdatePageFgColor(Ihandle* ih, unsigned char r, unsigned char g, unsigned char b)
 {
   Ihandle* child;
@@ -91,7 +97,7 @@ static void gtkTabsUpdatePageFgColor(Ihandle* ih, unsigned char r, unsigned char
   {
     GtkWidget* tab_label = (GtkWidget*)iupAttribGet(child, "_IUPGTK_TABLABEL");
     if (tab_label)
-      iupgtkSetFgColor(tab_label, r, g, b);
+      gtkTabsSetLabelFgColor(child, tab_label, r, g, b);
   }
 }
 
@@ -224,7 +230,7 @@ static int gtkTabsSetTabTitleAttrib(Ihandle* ih, int pos, const char* value)
 
         iupgtkUpdateWidgetFont(ih, tab_label);
         iupStrToRGB(IupGetAttribute(ih, "FGCOLOR"), &r, &g, &b);
-        iupgtkSetFgColor(tab_label, r, g, b);
+        gtkTabsSetLabelFgColor(child, tab_label, r, g, b);
         gtkTabsApplyLabelPadding(ih, tab_label);
         gtk_widget_show(tab_label);
         iupAttribSet(child, "_IUPGTK_TABLABEL", (char*)tab_label);
@@ -665,8 +671,9 @@ static void gtkTabsChildAddedMethod(Ihandle* ih, Ihandle* child)
     {
       iupgtkUpdateWidgetFont(ih, tab_label);
 
+      iupTabsGetTabForeColor(ih, child, pos);
       iupStrToRGB(IupGetAttribute(ih, "FGCOLOR"), &r, &g, &b);
-      iupgtkSetFgColor(tab_label, r, g, b);
+      gtkTabsSetLabelFgColor(child, tab_label, r, g, b);
 
       gtk_widget_show(tab_label);
       gtk_widget_realize(tab_label);
@@ -934,6 +941,18 @@ IUP_SDK_API void iupdrvTabsGetTabSize(Ihandle* ih, const char* tab_title, const 
     if (tab_height) *tab_height = height;
   }
 
+}
+
+IUP_SDK_API void iupdrvTabsSetTabForeColor(Ihandle* ih, int pos, const char* color)
+{
+  Ihandle* child = IupGetChild(ih, pos);
+  GtkWidget* tab_label = child ? (GtkWidget*)iupAttribGet(child, "_IUPGTK_TABLABEL") : NULL;
+  unsigned char r, g, b;
+  if (!tab_label)
+    return;
+  if (!iupStrToRGB(color, &r, &g, &b))
+    iupStrToRGB(IupGetAttribute(ih, "FGCOLOR"), &r, &g, &b);
+  iupgtkSetFgColor(tab_label, r, g, b);
 }
 
 static void gtkTabsLayoutUpdateMethod(Ihandle* ih)

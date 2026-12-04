@@ -19,6 +19,7 @@ char* iupTabsGetTabTypeAttrib(Ihandle* ih);
 char* iupTabsGetTabPaddingAttrib(Ihandle* ih);
 char* iupTabsGetTabVisibleAttrib(Ihandle* ih, int pos);
 char* iupTabsGetTitleAttrib(Ihandle* ih, int pos);
+IUP_SDK_API char* iupTabsGetTabForeColor(Ihandle* ih, Ihandle* child, int pos);
 
 void iupTabsCheckCurrentTab(Ihandle* ih, int pos, int removed);
 void iupTabsSelectNearestTab(Ihandle* ih, int pos);
@@ -36,6 +37,10 @@ IUP_SDK_API void iupdrvTabsSetCurrentTab(Ihandle* ih, int pos);
 IUP_SDK_API int iupdrvTabsGetCurrentTab(Ihandle* ih);
 IUP_SDK_API void iupdrvTabsInitClass(Iclass* ic);
 IUP_SDK_API void iupdrvTabsGetTabSize(Ihandle* ih, const char* tab_title, const char* tab_image, int* tab_width, int* tab_height);
+
+/** Sets the title color of a mapped tab, or restores FGCOLOR when color is NULL.
+ * \ingroup drv */
+IUP_SDK_API void iupdrvTabsSetTabForeColor(Ihandle* ih, int pos, const char* color);
 /** @} */
 
 typedef enum

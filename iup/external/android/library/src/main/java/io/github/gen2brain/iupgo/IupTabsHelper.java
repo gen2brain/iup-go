@@ -63,7 +63,9 @@ public final class IupTabsHelper
         {
             TabContent tc = contentOf(tabs.tabLayout.getTabAt(i));
             if (tc == null) continue;
-            if (tabs.fgColor != null)
+            if (tc.titleColor != null)
+                tc.title.setTextColor(tc.titleColor);
+            else if (tabs.fgColor != null)
                 tc.title.setTextColor(tabs.fgColor);
             else
                 tc.title.setTextColor(textCsl);
@@ -196,6 +198,7 @@ public final class IupTabsHelper
         final TextView title;
         final TextView closeBtn;
         String titleText;
+        Integer titleColor;
 
         TabContent(Context ctx)
         {
@@ -448,6 +451,16 @@ public final class IupTabsHelper
     {
         if (!(tabs instanceof IupAndroidTabs)) return 0;
         return ((IupAndroidTabs) tabs).tabLayout.getSelectedTabPosition();
+    }
+
+    @Keep
+    public static void setTabFgColor(View tabs, int pos, boolean set, int color)
+    {
+        if (!(tabs instanceof IupAndroidTabs t)) return;
+        TabContent tc = contentOf(t.tabLayout.getTabAt(pos));
+        if (tc == null) return;
+        tc.titleColor = set ? color : null;
+        applyTabsPalette(t);
     }
 
     @Keep
