@@ -39,6 +39,34 @@ extern "C" {
 
 #include "iupqml_drv.h"
 
+#if QT_VERSION >= QT_VERSION_CHECK(6, 2, 0) && !defined(Q_OS_WIN) && !defined(Q_OS_MACOS) && !defined(Q_OS_HAIKU)
+  #include <QtGui/qguiapplication_platform.h>
+  #define IUP_QML_HAS_X11_APP 1
+#ifdef IUPX11_USE_DLOPEN
+extern "C" {
+#include "iupunix_x11.h"
+}
+#else
+#include <X11/Xlib.h>
+#endif
+
+static void qmlCanvasX11Sync(void)
+{
+  if (QGuiApplication::platformName() != QLatin1String("xcb"))
+    return;
+
+  auto* x11_app = qGuiApp->nativeInterface<QNativeInterface::QX11Application>();
+  Display* xdisplay = x11_app ? x11_app->display() : nullptr;
+
+#ifdef IUPX11_USE_DLOPEN
+  if (!xdisplay || !iupX11Open() || !XSync)
+    return;
+#endif
+  if (xdisplay)
+    XSync(xdisplay, 0);
+}
+#endif
+
 static qreal qmlCanvasPixelRatio(QQuickItem* item)
 {
   QQuickWindow* window = item ? item->window() : nullptr;
@@ -1069,6 +1097,18 @@ static int qmlCanvasMapMethod(Ihandle* ih)
 
 static void qmlCanvasUnMapMethod(Ihandle* ih)
 {
+  if (iupAttribGet(ih, "_IUPCANVAS_GRAB_ACTIVE"))
+  {
+    QQuickItem* item = reinterpret_cast<QQuickItem*>(ih->handle);
+    QQuickWindow* window = item ? item->window() : nullptr;
+    if (window)
+      window->setKeyboardGrabEnabled(false);
+#ifdef IUP_QML_HAS_X11_APP
+    qmlCanvasX11Sync();
+#endif
+    iupAttribSet(ih, "_IUPCANVAS_GRAB_ACTIVE", nullptr);
+  }
+
   auto* buffer = reinterpret_cast<QPixmap*>(iupAttribGet(ih, "_IUPQML_CANVAS_BUFFER"));
   if (buffer)
   {
@@ -1107,6 +1147,48 @@ static void qmlCanvasLayoutUpdateMethod(Ihandle* ih)
 /****************************************************************************
  * Canvas Driver Initialization
  ****************************************************************************/
+
+extern "C" IUP_SDK_API void iupdrvCanvasKeyboardGrab(Ihandle* ih, int grab)
+{
+  QQuickItem* item = reinterpret_cast<QQuickItem*>(ih->handle);
+  QQuickWindow* window = item ? item->window() : nullptr;
+
+  if (!grab)
+  {
+    if (window && iupAttribGet(ih, "_IUPCANVAS_GRAB_ACTIVE"))
+    {
+      window->setKeyboardGrabEnabled(false);
+#ifdef IUP_QML_HAS_X11_APP
+      qmlCanvasX11Sync();
+#endif
+      iupCanvasKeyboardGrabChanged(ih, 0);
+    }
+    return;
+  }
+
+  bool granted = window && window->setKeyboardGrabEnabled(true);
+  if (!granted && window && !window->isActive())
+  {
+    if (iupAttribGet(ih, "_IUPQML_GRAB_WAIT"))
+      return;
+    iupAttribSet(ih, "_IUPQML_GRAB_WAIT", "1");
+    QMetaObject::Connection* connection = new QMetaObject::Connection();
+    *connection = QObject::connect(window, &QWindow::activeChanged, window, [ih, window, connection]() {
+      if (!window->isActive())
+        return;
+      QObject::disconnect(*connection);
+      delete connection;
+      if (!iupObjectCheck(ih))
+        return;
+      iupAttribSet(ih, "_IUPQML_GRAB_WAIT", nullptr);
+      if (iupAttribGet(ih, "_IUPCANVAS_GRAB_REQUEST") && ih == IupGetFocus())
+        iupCanvasKeyboardGrabChanged(ih, window->setKeyboardGrabEnabled(true) ? 1 : 0);
+    });
+    return;
+  }
+
+  iupCanvasKeyboardGrabChanged(ih, granted ? 1 : 0);
+}
 
 extern "C" IUP_SDK_API void iupdrvCanvasInitClass(Iclass* ic)
 {

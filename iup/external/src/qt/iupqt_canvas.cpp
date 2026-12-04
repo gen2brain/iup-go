@@ -5,6 +5,7 @@
  */
 
 #include <QWidget>
+#include <QWindow>
 #include <QPainter>
 #include <QScrollBar>
 #include <QTimer>
@@ -1145,6 +1146,45 @@ static void* qtCanvasGetInnerNativeContainerHandleMethod(Ihandle* ih, Ihandle* c
 /****************************************************************************
  * Canvas Driver Initialization
  ****************************************************************************/
+
+extern "C" IUP_SDK_API void iupdrvCanvasKeyboardGrab(Ihandle* ih, int grab)
+{
+  QWidget* widget = reinterpret_cast<QWidget*>(ih->handle);
+  QWindow* window = widget ? widget->window()->windowHandle() : nullptr;
+
+  if (!grab)
+  {
+    if (window && iupAttribGet(ih, "_IUPCANVAS_GRAB_ACTIVE"))
+    {
+      window->setKeyboardGrabEnabled(false);
+      iupCanvasKeyboardGrabChanged(ih, 0);
+    }
+    return;
+  }
+
+  bool granted = window && window->setKeyboardGrabEnabled(true);
+  if (!granted && window && !window->isActive())
+  {
+    if (iupAttribGet(ih, "_IUPQT_GRAB_WAIT"))
+      return;
+    iupAttribSet(ih, "_IUPQT_GRAB_WAIT", "1");
+    QMetaObject::Connection* connection = new QMetaObject::Connection();
+    *connection = QObject::connect(window, &QWindow::activeChanged, window, [ih, window, connection]() {
+      if (!window->isActive())
+        return;
+      QObject::disconnect(*connection);
+      delete connection;
+      if (!iupObjectCheck(ih))
+        return;
+      iupAttribSet(ih, "_IUPQT_GRAB_WAIT", nullptr);
+      if (iupAttribGet(ih, "_IUPCANVAS_GRAB_REQUEST") && ih == IupGetFocus())
+        iupCanvasKeyboardGrabChanged(ih, window->setKeyboardGrabEnabled(true) ? 1 : 0);
+    });
+    return;
+  }
+
+  iupCanvasKeyboardGrabChanged(ih, granted ? 1 : 0);
+}
 
 extern "C" IUP_SDK_API void iupdrvCanvasInitClass(Iclass* ic)
 {

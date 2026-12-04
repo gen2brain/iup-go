@@ -1447,8 +1447,74 @@ static int cocoaCanvasMapMethod(Ihandle* ih)
   return IUP_NOERROR;
 }
 
+#ifndef GNUSTEP
+static NSApplicationPresentationOptions cocoa_grab_saved_options = 0;
+static Ihandle* cocoa_grab_ih = NULL;
+
+static void cocoaCanvasKeyboardUngrab(Ihandle* ih)
+{
+  if (ih != cocoa_grab_ih)
+    return;
+
+  cocoa_grab_ih = NULL;
+  @try
+  {
+    [NSApp setPresentationOptions:cocoa_grab_saved_options];
+  }
+  @catch (NSException* exception)
+  {
+    (void)exception;
+  }
+}
+#endif
+
+IUP_SDK_API void iupdrvCanvasKeyboardGrab(Ihandle* ih, int grab)
+{
+#ifndef GNUSTEP
+  if (!grab)
+  {
+    if (iupAttribGet(ih, "_IUPCANVAS_GRAB_ACTIVE"))
+    {
+      cocoaCanvasKeyboardUngrab(ih);
+      iupCanvasKeyboardGrabChanged(ih, 0);
+    }
+    return;
+  }
+
+  if (!cocoa_grab_ih)
+    cocoa_grab_saved_options = [NSApp presentationOptions];
+
+  @try
+  {
+    NSApplicationPresentationOptions options = cocoa_grab_saved_options | NSApplicationPresentationDisableProcessSwitching |
+                                               NSApplicationPresentationDisableHideApplication;
+    if (!(options & NSApplicationPresentationHideDock))
+      options |= NSApplicationPresentationAutoHideDock;
+    [NSApp setPresentationOptions:options];
+    cocoa_grab_ih = ih;
+    iupCanvasKeyboardGrabChanged(ih, 1);
+  }
+  @catch (NSException* exception)
+  {
+    (void)exception;
+    iupCanvasKeyboardGrabChanged(ih, 0);
+  }
+#else
+  if (grab)
+    iupCanvasKeyboardGrabChanged(ih, 0);
+#endif
+}
+
 static void cocoaCanvasUnMapMethod(Ihandle* ih)
 {
+#ifndef GNUSTEP
+  if (iupAttribGet(ih, "_IUPCANVAS_GRAB_ACTIVE"))
+  {
+    cocoaCanvasKeyboardUngrab(ih);
+    iupAttribSet(ih, "_IUPCANVAS_GRAB_ACTIVE", NULL);
+  }
+#endif
+
   IupCocoaCanvasView* canvas_view = cocoaCanvasGetCanvasView(ih);
 
   if (canvas_view)

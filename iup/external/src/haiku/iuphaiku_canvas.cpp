@@ -798,6 +798,12 @@ static int haikuCanvasSetUpdateRectAttrib(Ihandle* ih, const char* value)
   return 0;
 }
 
+extern "C" IUP_SDK_API void iupdrvCanvasKeyboardGrab(Ihandle* ih, int grab)
+{
+  if (grab)
+    iupCanvasKeyboardGrabChanged(ih, 0);
+}
+
 extern "C" IUP_SDK_API void iupdrvCanvasInitClass(Iclass* ic)
 {
   ic->Map = haikuCanvasMapMethod;

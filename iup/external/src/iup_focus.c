@@ -16,6 +16,7 @@
 #include "iup_attrib.h"
 #include "iup_drv.h"
 #include "iup_childtree.h"
+#include "iup_canvas.h"
 
 
 IUP_SDK_API Ihandle* iupFocusNextInteractive(Ihandle* ih)
@@ -298,6 +299,9 @@ IUP_SDK_API void iupCallGetFocusCb(Ihandle* ih)
 
   iupSetCurrentFocus(ih);
 
+  if (ih->iclass->nativetype == IUP_TYPECANVAS && iupAttribGet(ih, "_IUPCANVAS_GRAB_REQUEST"))
+    iupdrvCanvasKeyboardGrab(ih, 1);
+
   if (iupAttribGetBoolean(ih, "PROPAGATEFOCUS"))
   {
     Ihandle* parent = iupChildTreeGetNativeParent(ih);
@@ -321,6 +325,9 @@ IUP_SDK_API void iupCallKillFocusCb(Ihandle* ih)
 
   if (ih != IupGetFocus())  /* avoid duplicate messages */
     return;
+
+  if (ih->iclass->nativetype == IUP_TYPECANVAS && iupAttribGet(ih, "_IUPCANVAS_GRAB_ACTIVE"))
+    iupdrvCanvasKeyboardGrab(ih, 0);
 
   cb = IupGetCallback(ih, "KILLFOCUS_CB");
   if (cb) cb(ih);

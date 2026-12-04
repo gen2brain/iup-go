@@ -22,6 +22,7 @@ extern "C" {
 }
 
 #include "iupwinui_drv.h"
+#include "../win/iupwin_keyboardgrab.h"
 
 #include <d2d1_1.h>
 
@@ -1241,6 +1242,9 @@ static int winuiCanvasMapMethod(Ihandle* ih)
 
 static void winuiCanvasUnMapMethod(Ihandle* ih)
 {
+  iupwinKeyboardGrabStop(ih);
+  iupAttribSet(ih, "_IUPCANVAS_GRAB_ACTIVE", nullptr);
+
   if (winuiCanvasIsGLCanvas(ih))
   {
     winuiGLCanvasUnMapMethod(ih);
@@ -1388,6 +1392,21 @@ static int winuiCanvasSetUpdateRectAttrib(Ihandle* ih, const char* value)
   else
     iupdrvPostRedraw(ih);
   return 0;
+}
+
+extern "C" IUP_SDK_API void iupdrvCanvasKeyboardGrab(Ihandle* ih, int grab)
+{
+  if (!grab)
+  {
+    if (iupAttribGet(ih, "_IUPCANVAS_GRAB_ACTIVE"))
+    {
+      iupwinKeyboardGrabStop(ih);
+      iupCanvasKeyboardGrabChanged(ih, 0);
+    }
+    return;
+  }
+
+  iupCanvasKeyboardGrabChanged(ih, iupwinKeyboardGrabStart(ih, (HWND)IupGetAttribute(IupGetDialog(ih), "HWND"), iupwinuiKeyDecode));
 }
 
 extern "C" IUP_SDK_API void iupdrvCanvasInitClass(Iclass* ic)

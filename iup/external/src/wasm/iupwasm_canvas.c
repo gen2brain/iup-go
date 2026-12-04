@@ -385,6 +385,12 @@ static int wasmCanvasSetPosYAttrib(Ihandle* ih, const char* value)
   return 1;
 }
 
+IUP_SDK_API void iupdrvCanvasKeyboardGrab(Ihandle* ih, int grab)
+{
+  if (grab)
+    iupCanvasKeyboardGrabChanged(ih, 0);
+}
+
 IUP_SDK_API void iupdrvCanvasInitClass(Iclass* ic)
 {
   ic->Map = wasmCanvasMapMethod;

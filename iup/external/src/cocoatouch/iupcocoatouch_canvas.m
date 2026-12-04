@@ -971,6 +971,12 @@ static void cocoaTouchCanvasUnMapMethod(Ihandle* ih)
 	iupdrvBaseUnMapMethod(ih);
 }
 
+IUP_SDK_API void iupdrvCanvasKeyboardGrab(Ihandle* ih, int grab)
+{
+	if (grab)
+		iupCanvasKeyboardGrabChanged(ih, 0);
+}
+
 IUP_SDK_API void iupdrvCanvasInitClass(Iclass* ic)
 {
 	ic->Map   = cocoaTouchCanvasMapMethod;

@@ -15,7 +15,15 @@ extern "C" {
 /** \addtogroup drv
  * @{ */
 IUP_SDK_API void iupdrvCanvasInitClass(Iclass* ic);
+
+/** Starts (grab=1) or stops (grab=0) the keyboard grab of a focused canvas.
+ * The driver reports the result with iupCanvasKeyboardGrabChanged.
+ * \ingroup drv */
+IUP_SDK_API void iupdrvCanvasKeyboardGrab(Ihandle* ih, int grab);
 /** @} */
+
+/** Called by the driver when the keyboard grab of the canvas is granted (1), refused or taken away (0). */
+IUP_SDK_API void iupCanvasKeyboardGrabChanged(Ihandle* ih, int granted);
 
 void iupCanvasCalcScrollIntPos(double min, double max, double page, double pos, int imin, int imax, int* ipage, int* ipos);
 void iupCanvasCalcScrollRealPos(double min, double max, double* pos, int imin, int imax, int ipage, int* ipos);

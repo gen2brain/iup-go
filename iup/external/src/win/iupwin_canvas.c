@@ -23,6 +23,7 @@
 #include "iup_key.h"
 
 #include "iupwin_drv.h"
+#include "iupwin_keyboardgrab.h"
 #include "iupwin_draw.h"
 #include "iupwin_handle.h"
 #include "iupwin_brush.h"
@@ -743,6 +744,9 @@ static int winCanvasMapMethod(Ihandle* ih)
 
 static void winCanvasUnMapMethod(Ihandle* ih)
 {
+  iupwinKeyboardGrabStop(ih);
+  iupAttribSet(ih, "_IUPCANVAS_GRAB_ACTIVE", NULL);
+
   iupwinDrawReleaseCanvas(ih);
   iupwinTipsDestroy(ih);
   iupwinDestroyDragDrop(ih);
@@ -791,6 +795,21 @@ static int winCanvasSetUpdateRectAttrib(Ihandle* ih, const char* value)
   else
     iupdrvPostRedraw(ih);
   return 0;
+}
+
+IUP_SDK_API void iupdrvCanvasKeyboardGrab(Ihandle* ih, int grab)
+{
+  if (!grab)
+  {
+    if (iupAttribGet(ih, "_IUPCANVAS_GRAB_ACTIVE"))
+    {
+      iupwinKeyboardGrabStop(ih);
+      iupCanvasKeyboardGrabChanged(ih, 0);
+    }
+    return;
+  }
+
+  iupCanvasKeyboardGrabChanged(ih, iupwinKeyboardGrabStart(ih, GetAncestor((HWND)ih->handle, GA_ROOT), iupwinKeyDecode));
 }
 
 IUP_SDK_API void iupdrvCanvasInitClass(Iclass* ic)

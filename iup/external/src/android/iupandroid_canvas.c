@@ -253,6 +253,12 @@ IUP_SDK_API int iupAndroid_CanvasWheel(Ihandle* ih, float vertical, float horizo
   return handled;
 }
 
+IUP_SDK_API void iupdrvCanvasKeyboardGrab(Ihandle* ih, int grab)
+{
+  if (grab)
+    iupCanvasKeyboardGrabChanged(ih, 0);
+}
+
 IUP_SDK_API void iupdrvCanvasInitClass(Iclass* ic)
 {
   ic->Map = androidCanvasMapMethod;

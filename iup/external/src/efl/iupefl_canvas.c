@@ -724,6 +724,12 @@ static int eflCanvasMapMethod(Ihandle* ih)
   return IUP_NOERROR;
 }
 
+IUP_SDK_API void iupdrvCanvasKeyboardGrab(Ihandle* ih, int grab)
+{
+  if (grab)
+    iupCanvasKeyboardGrabChanged(ih, 0);
+}
+
 static void eflCanvasUnMapMethod(Ihandle* ih)
 {
   Eo* vg = iupeflGetWidget(ih);

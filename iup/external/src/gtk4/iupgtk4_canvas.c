@@ -1224,8 +1224,71 @@ static int gtk4CanvasMapMethod(Ihandle* ih)
   return IUP_NOERROR;
 }
 
+static int gtk4CanvasGetShortcutsInhibited(GObject* object)
+{
+  gboolean inhibited = FALSE;
+  g_object_get(object, "shortcuts-inhibited", &inhibited, NULL);
+  return inhibited ? 1 : 0;
+}
+
+static void gtk4CanvasShortcutsInhibited(GObject* object, GParamSpec* pspec, Ihandle* ih)
+{
+  int inhibited = gtk4CanvasGetShortcutsInhibited(object);
+  if (inhibited != (iupAttribGet(ih, "_IUPCANVAS_GRAB_ACTIVE") != NULL))
+    iupCanvasKeyboardGrabChanged(ih, inhibited);
+  (void)pspec;
+}
+
+static int gtk4CanvasKeyboardUngrab(Ihandle* ih)
+{
+  GdkSurface* surface = (GdkSurface*)iupAttribGet(ih, "_IUPGTK4_GRAB_SURFACE");
+  gulong id = (gulong)iupAttribGetInt(ih, "_IUPGTK4_GRAB_NOTIFY_ID");
+
+  if (!surface)
+    return 0;
+
+  if (id)
+    g_signal_handler_disconnect(surface, id);
+  iupAttribSet(ih, "_IUPGTK4_GRAB_NOTIFY_ID", NULL);
+  iupAttribSet(ih, "_IUPGTK4_GRAB_SURFACE", NULL);
+
+  gdk_toplevel_restore_system_shortcuts(GDK_TOPLEVEL(surface));
+  return 1;
+}
+
+IUP_SDK_API void iupdrvCanvasKeyboardGrab(Ihandle* ih, int grab)
+{
+  GtkNative* native;
+  GdkSurface* surface;
+
+  if (!grab)
+  {
+    if (gtk4CanvasKeyboardUngrab(ih) && iupAttribGet(ih, "_IUPCANVAS_GRAB_ACTIVE"))
+      iupCanvasKeyboardGrabChanged(ih, 0);
+    return;
+  }
+
+  native = gtk_widget_get_native(ih->handle);
+  surface = native ? gtk_native_get_surface(native) : NULL;
+  if (!surface || !GDK_IS_TOPLEVEL(surface))
+  {
+    iupCanvasKeyboardGrabChanged(ih, 0);
+    return;
+  }
+
+  iupAttribSet(ih, "_IUPGTK4_GRAB_SURFACE", (char*)surface);
+  iupAttribSetInt(ih, "_IUPGTK4_GRAB_NOTIFY_ID", (int)g_signal_connect(surface, "notify::shortcuts-inhibited", G_CALLBACK(gtk4CanvasShortcutsInhibited), ih));
+  gdk_toplevel_inhibit_system_shortcuts(GDK_TOPLEVEL(surface), NULL);
+
+  if (gtk4CanvasGetShortcutsInhibited(G_OBJECT(surface)) && !iupAttribGet(ih, "_IUPCANVAS_GRAB_ACTIVE"))
+    iupCanvasKeyboardGrabChanged(ih, 1);
+}
+
 static void gtk4CanvasUnMapMethod(Ihandle* ih)
 {
+  if (gtk4CanvasKeyboardUngrab(ih))
+    iupAttribSet(ih, "_IUPCANVAS_GRAB_ACTIVE", NULL);
+
   int sb_layout_id = iupAttribGetInt(ih, "_IUPGTK4_SB_LAYOUT_ID");
   if (sb_layout_id)
   {

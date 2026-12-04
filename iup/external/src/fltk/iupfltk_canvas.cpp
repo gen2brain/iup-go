@@ -763,6 +763,12 @@ static int fltkCanvasMapMethod(Ihandle* ih)
  * Unmap Method
  ****************************************************************************/
 
+extern "C" IUP_SDK_API void iupdrvCanvasKeyboardGrab(Ihandle* ih, int grab)
+{
+  if (grab)
+    iupCanvasKeyboardGrabChanged(ih, 0);
+}
+
 static void fltkCanvasUnMapMethod(Ihandle* ih)
 {
   auto* canvas = reinterpret_cast<IupFltkCanvas*>(ih->handle);

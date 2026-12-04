@@ -34,6 +34,9 @@ IUP_DRV_API void iupmotFocusChangeEvent(Widget w, Ihandle* ih, XEvent* evt, Bool
   (void)w;
   (void)cont;
 
+  if (evt->xfocus.mode == NotifyGrab || evt->xfocus.mode == NotifyUngrab)
+    return;
+
   if (evt->type == FocusIn)
     iupCallGetFocusCb(ih);
   else if (evt->type == FocusOut)

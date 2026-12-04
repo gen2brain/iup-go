@@ -870,8 +870,31 @@ static int motCanvasMapMethod(Ihandle* ih)
   return IUP_NOERROR;
 }
 
+IUP_SDK_API void iupdrvCanvasKeyboardGrab(Ihandle* ih, int grab)
+{
+  Widget widget = (Widget)ih->handle;
+
+  if (!grab)
+  {
+    if (iupAttribGet(ih, "_IUPCANVAS_GRAB_ACTIVE"))
+    {
+      XtUngrabKeyboard(widget, XtLastTimestampProcessed(iupmot_display));
+      iupCanvasKeyboardGrabChanged(ih, 0);
+    }
+    return;
+  }
+
+  iupCanvasKeyboardGrabChanged(ih, XtGrabKeyboard(widget, True, GrabModeAsync, GrabModeAsync, XtLastTimestampProcessed(iupmot_display)) == GrabSuccess ? 1 : 0);
+}
+
 static void motCanvasUnMapMethod(Ihandle* ih)
 {
+  if (iupAttribGet(ih, "_IUPCANVAS_GRAB_ACTIVE"))
+  {
+    XtUngrabKeyboard((Widget)ih->handle, XtLastTimestampProcessed(iupmot_display));
+    iupAttribSet(ih, "_IUPCANVAS_GRAB_ACTIVE", NULL);
+  }
+
   Pixmap pixmap = (Pixmap)(size_t)iupAttribGet(ih, "_IUPMOT_CANVAS_PIXMAP");
   if (pixmap)
   {

@@ -148,6 +148,7 @@ var (
 	FlatToggleActionCB            = newCallback[FlatToggleActionFunc]("FLAT_ACTION")
 	FlatWheelCB                   = newCallback[WheelFunc]("FLAT_WHEEL_CB")
 	FocusCB                       = newCallback[FocusFunc]("FOCUS_CB")
+	KeyboardGrabCB                = newCallback[KeyboardGrabFunc]("KEYBOARDGRAB_CB")
 	FrameCB                       = newCallback[FrameFunc]("FRAME_CB")
 	GestureCB                     = newCallback[GestureFunc]("GESTURE_CB")
 	GetFocusCB                    = newCallback[GetFocusFunc]("GETFOCUS_CB")

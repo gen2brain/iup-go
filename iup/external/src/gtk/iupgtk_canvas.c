@@ -1305,8 +1305,79 @@ static int gtkCanvasMapMethod(Ihandle* ih)
   return IUP_NOERROR;
 }
 
+static gboolean gtkCanvasGrabBroken(GtkWidget* widget, GdkEventGrabBroken* evt, Ihandle* ih)
+{
+  if (iupAttribGet(ih, "_IUPCANVAS_GRAB_ACTIVE") && evt->keyboard)
+    iupdrvCanvasKeyboardGrab(ih, 0);
+  (void)widget;
+  return FALSE;
+}
+
+static int gtkCanvasKeyboardUngrab(Ihandle* ih)
+{
+  GtkWidget* toplevel = (GtkWidget*)iupAttribGet(ih, "_IUPGTK_GRAB_TOPLEVEL");
+  gulong id = (gulong)iupAttribGetInt(ih, "_IUPGTK_GRAB_BROKEN_ID");
+
+  if (!toplevel)
+    return 0;
+
+  if (id)
+    g_signal_handler_disconnect(toplevel, id);
+  iupAttribSet(ih, "_IUPGTK_GRAB_BROKEN_ID", NULL);
+  iupAttribSet(ih, "_IUPGTK_GRAB_TOPLEVEL", NULL);
+
+#if GTK_CHECK_VERSION(3, 20, 0)
+  gdk_seat_ungrab(gdk_display_get_default_seat(gtk_widget_get_display(toplevel)));
+#else
+  gdk_keyboard_ungrab(GDK_CURRENT_TIME);
+#endif
+  return 1;
+}
+
+IUP_SDK_API void iupdrvCanvasKeyboardGrab(Ihandle* ih, int grab)
+{
+  GtkWidget* toplevel;
+  GdkWindow* window;
+  GdkGrabStatus status;
+
+  if (!grab)
+  {
+    if (gtkCanvasKeyboardUngrab(ih))
+      iupCanvasKeyboardGrabChanged(ih, 0);
+    return;
+  }
+
+  toplevel = gtk_widget_get_toplevel(ih->handle);
+  window = toplevel ? gtk_widget_get_window(toplevel) : NULL;
+  if (!window)
+  {
+    iupCanvasKeyboardGrabChanged(ih, 0);
+    return;
+  }
+
+#if GTK_CHECK_VERSION(3, 20, 0)
+  status = gdk_seat_grab(gdk_display_get_default_seat(gdk_window_get_display(window)), window,
+                         GDK_SEAT_CAPABILITY_KEYBOARD, TRUE, NULL, NULL, NULL, NULL);
+#else
+  status = gdk_keyboard_grab(window, TRUE, GDK_CURRENT_TIME);
+#endif
+
+  if (status != GDK_GRAB_SUCCESS)
+  {
+    iupCanvasKeyboardGrabChanged(ih, 0);
+    return;
+  }
+
+  iupAttribSet(ih, "_IUPGTK_GRAB_TOPLEVEL", (char*)toplevel);
+  iupAttribSetInt(ih, "_IUPGTK_GRAB_BROKEN_ID", (int)g_signal_connect(toplevel, "grab-broken-event", G_CALLBACK(gtkCanvasGrabBroken), ih));
+  iupCanvasKeyboardGrabChanged(ih, 1);
+}
+
 static void gtkCanvasUnMapMethod(Ihandle* ih)
 {
+  if (gtkCanvasKeyboardUngrab(ih))
+    iupAttribSet(ih, "_IUPCANVAS_GRAB_ACTIVE", NULL);
+
   int sb_layout_id = iupAttribGetInt(ih, "_IUPGTK_SB_LAYOUT_ID");
   if (sb_layout_id)
   {

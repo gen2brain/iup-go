@@ -8,6 +8,7 @@
 #include <stdlib.h>
 
 #include "iup.h"
+#include "iupcbs.h"
 #include "iupdraw.h"
 
 #include "iup_object.h"
@@ -142,6 +143,39 @@ IUP_API Ihandle* IupCanvas(void)
   return IupCreate("canvas");
 }
 
+IUP_SDK_API void iupCanvasKeyboardGrabChanged(Ihandle* ih, int granted)
+{
+  IFni cb;
+
+  iupAttribSet(ih, "_IUPCANVAS_GRAB_ACTIVE", granted ? "1" : NULL);
+
+  cb = (IFni)IupGetCallback(ih, "KEYBOARDGRAB_CB");
+  if (cb && cb(ih, granted) == IUP_CLOSE)
+    IupExitLoop();
+}
+
+static int iCanvasSetKeyboardGrabAttrib(Ihandle* ih, const char* value)
+{
+  int grab = iupStrBoolean(value);
+
+  iupAttribSet(ih, "_IUPCANVAS_GRAB_REQUEST", grab ? "1" : NULL);
+
+  if (ih->handle && ih == IupGetFocus())
+  {
+    if (grab && !iupAttribGet(ih, "_IUPCANVAS_GRAB_ACTIVE"))
+      iupdrvCanvasKeyboardGrab(ih, 1);
+    else if (!grab && iupAttribGet(ih, "_IUPCANVAS_GRAB_ACTIVE"))
+      iupdrvCanvasKeyboardGrab(ih, 0);
+  }
+
+  return 0;
+}
+
+static char* iCanvasGetKeyboardGrabAttrib(Ihandle* ih)
+{
+  return iupStrReturnBoolean(iupAttribGet(ih, "_IUPCANVAS_GRAB_ACTIVE") != NULL);
+}
+
 Iclass* iupCanvasNewClass(void)
 {
   Iclass* ic = iupClassNew(NULL);
@@ -172,6 +206,7 @@ Iclass* iupCanvasNewClass(void)
   iupClassRegisterCallback(ic, "SCROLL_CB", "iff");
   iupClassRegisterCallback(ic, "WHEEL_CB", "fiis");
   iupClassRegisterCallback(ic, "HWHEEL_CB", "fiis");
+  iupClassRegisterCallback(ic, "KEYBOARDGRAB_CB", "i");
 
   /* Common Callbacks */
   iupBaseRegisterCommonCallbacks(ic);
@@ -205,6 +240,7 @@ Iclass* iupCanvasNewClass(void)
   iupClassRegisterAttribute(ic, "YHIDDEN", NULL, NULL, NULL, NULL, IUPAF_READONLY | IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "SB_RESIZE", NULL, NULL, NULL, NULL, IUPAF_READONLY | IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "WHEELDROPFOCUS", NULL, NULL, NULL, NULL, IUPAF_NO_INHERIT);
+  iupClassRegisterAttribute(ic, "KEYBOARDGRAB", iCanvasGetKeyboardGrabAttrib, iCanvasSetKeyboardGrabAttrib, NULL, NULL, IUPAF_NOT_MAPPED|IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "UPDATERECT", NULL, iCanvasSetUpdateRectAttrib, NULL, NULL, IUPAF_WRITEONLY | IUPAF_NO_INHERIT);
 
   iupClassRegisterAttribute(ic, "BORDER", NULL, NULL, IUPAF_SAMEASSYSTEM, "YES", IUPAF_DEFAULT);

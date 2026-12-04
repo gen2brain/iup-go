@@ -106,6 +106,24 @@ In Android and iOS, a long press still generates the BUTTON3 click.
 
 **WHEELDROPFOCUS** (non-inheritable): when the wheel is used the focus control receives a SHOWDROPDOWN=NO.
 
+**KEYBOARDGRAB** (non-inheritable): requests that the system keyboard shortcuts, such as Alt+Tab and the Windows or
+Super key, are sent to the canvas instead of the system. Can be "YES" or "NO". Default: "NO".
+The grab is applied when the canvas gets the focus and released when it loses the focus; the request remains set.
+When retrieved, returns YES only while the system has granted the grab. KEYBOARDGRAB_CB reports when the grab is granted,
+refused or released.
+Keys reserved by the system, such as Ctrl+Alt+Del, are never received.
+In X11, the keyboard is grabbed (GTK, GTK 4, Qt, QML and Motif).
+In Wayland, the compositor is asked to inhibit its shortcuts (GTK and GTK 4); it can refuse, and GNOME asks the user the
+first time. That dialog takes the focus, so in GTK the grab is released and requested again when the canvas gets the
+focus back; GTK 4 waits for the answer. In GTK the grant is reported when the request is made, before the compositor
+answers.
+In Windows (Win32 and WinUI), while the grab is active every key except Caps Lock, Num Lock and Scroll Lock goes to K_ANY
+and KEYPRESS_CB, and TEXTINPUT_CB is not called.
+In macOS, while the grab is active, Command+Tab does not switch applications and the application cannot be hidden,
+but those keys are not reported to the canvas.
+Not supported in Qt and QML under Wayland, EFL, FLTK, GNUstep, Haiku, Android, iOS and WebAssembly; the request is
+reported as refused.
+
 **CGCONTEXT** [macOS and iOS Only] (non-inheritable) (read-only): Returns the CoreGraphics context (CGContextRef).
 
 **NSVIEW** [macOS Only] (non-inheritable) (read-only): Returns the NSView handle.
@@ -147,6 +165,14 @@ Use the [POSX](../attrib/iup_posx.md) and [POSY](../attrib/iup_posy.md) attribut
 [BUTTON_CB](../call/iup_button_cb.md): Action generated when any mouse button is pressed or released.
 
 [DROPFILES_CB](../call/iup_dropfiles_cb.md): Action generated when one or more files are dropped in the element.
+
+**KEYBOARDGRAB_CB**: Called when the keyboard grab requested with KEYBOARDGRAB is granted, refused, released or taken
+away by the system.
+
+    int function(Ihandle *ih, int granted);
+
+**ih**: identifier of the element that activated the event.\
+**granted**: non-zero when the grab became active, zero when it was refused or ended.
 
 **FOCUS_CB**: Called when the canvas gets or loses the focus.
 It is called after the common callbacks GETFOCUS_CB and KILLFOCUS_CB.

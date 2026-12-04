@@ -226,6 +226,8 @@ func SetCallback(ih Ihandle, name string, fn interface{}) {
 		setFileFunc(ih, fn.(FileFunc))
 	case "FOCUS_CB":
 		setFocusFunc(ih, fn.(FocusFunc))
+	case "KEYBOARDGRAB_CB":
+		setKeyboardGrabFunc(ih, fn.(KeyboardGrabFunc))
 	case "GESTURE_CB":
 		setGestureFunc(ih, fn.(GestureFunc))
 	case "MASKFAIL_CB":
@@ -1685,6 +1687,20 @@ var focusCB = purego.NewCallback(func(ih uintptr, c int32) int {
 func setFocusFunc(ih Ihandle, f FocusFunc) {
 	storeCallback(ih, "_IUPGO_FOCUS_CB", f)
 	iupSetCallback(uintptr(ih), "FOCUS_CB", focusCB)
+}
+
+var keyboardGrabCB = sync.OnceValue(func() uintptr {
+	return purego.NewCallback(func(ih uintptr, granted int32) int {
+		if f, ok := loadCallback(Ihandle(ih), "_IUPGO_KEYBOARDGRAB_CB").(KeyboardGrabFunc); ok {
+			return f(Ihandle(ih), int(granted))
+		}
+		return 0
+	})
+})
+
+func setKeyboardGrabFunc(ih Ihandle, f KeyboardGrabFunc) {
+	storeCallback(ih, "_IUPGO_KEYBOARDGRAB_CB", f)
+	iupSetCallback(uintptr(ih), "KEYBOARDGRAB_CB", keyboardGrabCB())
 }
 
 var gestureCB = sync.OnceValue(func() uintptr {

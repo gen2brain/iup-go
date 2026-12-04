@@ -1059,6 +1059,22 @@ func setCloseFunc(ih Ihandle, f CloseFunc) {
 
 //--------------------
 
+//export goIupKeyboardGrabCB
+func goIupKeyboardGrabCB(ih unsafe.Pointer, granted C.int) C.int {
+	f := loadCallback((Ihandle)(ih), "_IUPGO_KEYBOARDGRAB_CB").Value().(KeyboardGrabFunc)
+
+	return C.int(f((Ihandle)(ih), int(granted)))
+}
+
+// setKeyboardGrabFunc for KEYBOARDGRAB_CB.
+func setKeyboardGrabFunc(ih Ihandle, f KeyboardGrabFunc) {
+	storeCallback(ih, "_IUPGO_KEYBOARDGRAB_CB", f)
+
+	C.goIupSetKeyboardGrabFunc(ih.ptr())
+}
+
+//--------------------
+
 //export goIupFocusCB
 func goIupFocusCB(ih unsafe.Pointer, c C.int) C.int {
 	f := loadCallback((Ihandle)(ih), "_IUPGO_FOCUS_CB").Value().(FocusFunc)

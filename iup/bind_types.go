@@ -295,6 +295,12 @@ type PostMessageFunc func(Ihandle, string, int, any) int
 // of the title bar or an equivalent action.
 type CloseFunc func(Ihandle) int
 
+// KeyboardGrabFunc for KEYBOARDGRAB_CB callback.
+// Called when the keyboard grab requested with KEYBOARDGRAB is granted (1), refused or released (0).
+//
+// https://gen2brain.github.io/iup-go/elem/iup_canvas.html
+type KeyboardGrabFunc func(ih Ihandle, granted int) int
+
 // FocusFunc for FOCUS_CB callback.
 // Called when the dialog or any of its children gets the focus, or when
 // another dialog or any control in another dialog gets the focus.
