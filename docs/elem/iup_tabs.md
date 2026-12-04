@@ -105,7 +105,6 @@ When set after map it will update the TABTITLE attribute on the respective child
 **TABFORECOLORid** (non-inheritable): text color of the respective tab title, in the format "r g b". id starts at 0.
 When NULL, the title uses FGCOLOR. Default: NULL.
 When set after map it will update the TABFORECOLOR attribute on the respective child.
-In macOS, the current tab keeps the system accent colors.
 In Win32, setting it makes the tabs owner-drawn, as with SHOWCLOSE=YES.
 Not supported in iOS.
 

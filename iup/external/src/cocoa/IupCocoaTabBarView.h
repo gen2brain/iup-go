@@ -108,6 +108,7 @@ typedef NS_ENUM(NSUInteger, IupCocoaTabTextOrientation) {
 - (id)addTabViewWithTitle:(NSString*)title;
 - (id)addTabViewWithTitle:(NSString*)title image:(NSImage*)image;
 - (void)redraw;
+- (BOOL)hasKeyboardFocus;
 - (void)removeTabCell:(IupCocoaTabCell*)tabCell;
 @end
 

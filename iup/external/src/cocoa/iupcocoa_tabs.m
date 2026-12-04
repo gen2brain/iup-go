@@ -297,6 +297,7 @@ static CGFloat cocoaTabsMaxTabWidth(Ihandle* ih)
   if (result)
   {
     Ihandle* ih = [self ihandle];
+    [self.tabBarView redraw];
     if (ih)
       iupcocoaFocusIn(ih);
   }
@@ -308,6 +309,7 @@ static CGFloat cocoaTabsMaxTabWidth(Ihandle* ih)
   BOOL result = [super resignFirstResponder];
   if (result)
   {
+    [self.tabBarView redraw];
     Ihandle* ih = [self ihandle];
     if (ih)
       iupcocoaFocusOut(ih);

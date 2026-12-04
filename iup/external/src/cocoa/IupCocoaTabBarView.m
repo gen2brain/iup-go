@@ -41,15 +41,6 @@
 }
 @end
 
-static BOOL iupCocoaTabsLiquidGlass(void)
-{
-#ifdef GNUSTEP
-  return NO;
-#else
-  return [[NSProcessInfo processInfo] operatingSystemVersion].majorVersion >= 26;
-#endif
-}
-
 static NSColor* iupCocoaTabTrackColor(void)
 {
   NSColor* label = [[NSColor labelColor] colorUsingColorSpace:[NSColorSpace genericRGBColorSpace]];
@@ -646,6 +637,14 @@ static NSImage* iupCocoaTintedSymbol(NSString* symbol_name, NSColor* tint_color)
     [nc addObserver:self selector:@selector(windowActiveStateChanged:) name:NSWindowDidBecomeMainNotification object:win];
     [nc addObserver:self selector:@selector(windowActiveStateChanged:) name:NSWindowDidResignMainNotification object:win];
   }
+}
+
+- (BOOL)hasKeyboardFocus
+{
+  NSWindow* win = [self window];
+  id first_responder = win ? [win firstResponder] : nil;
+  return [win isKeyWindow] && [first_responder isKindOfClass:[NSView class]] && first_responder != [win contentView] &&
+         [self isDescendantOf:(NSView*)first_responder];
 }
 
 - (void)windowActiveStateChanged:(NSNotification*)note
@@ -1513,10 +1512,6 @@ static NSAttributedString* cocoaTabTruncatedTitle(NSAttributedString* title, CGF
   path = [[NSBezierPath bezierPathWithRect:rect] retain];
   [path setLineWidth:1.0];
 
-  NSWindow* hostWindow = [[self tabBarView] window];
-  BOOL windowActive = (!hostWindow || [hostWindow isKeyWindow] || [hostWindow isMainWindow]);
-  BOOL accentActive = [self isActived] && windowActive && iupCocoaTabsLiquidGlass() && [[self tabBarView] usesMaterialBackground];
-
   if ([[self tabBarView] usesMaterialBackground])
   {
     NSRect capsule = NSInsetRect(rect, 2.0, 3.0);
@@ -1524,25 +1519,25 @@ static NSAttributedString* cocoaTabTruncatedTitle(NSAttributedString* title, CGF
 
     if ([self isActived])
     {
-      if (accentActive)
-      {
-        [[NSColor controlAccentColor] set];
-        [pill fill];
-      }
-      else
-      {
-        NSColor* fillColor = iupGlobalIsDarkMode() ? [[NSColor whiteColor] colorWithAlphaComponent:0.20] : [NSColor controlBackgroundColor];
+      NSColor* fillColor = iupGlobalIsDarkMode() ? [[NSColor whiteColor] colorWithAlphaComponent:0.20] : [NSColor controlBackgroundColor];
 
-        NSGraphicsContext* gc = [NSGraphicsContext currentContext];
-        [gc saveGraphicsState];
-        NSShadow* shadow = [[[NSShadow alloc] init] autorelease];
-        [shadow setShadowColor:[[NSColor blackColor] colorWithAlphaComponent:0.18]];
-        [shadow setShadowOffset:NSMakeSize(0.0, -1.0)];
-        [shadow setShadowBlurRadius:2.5];
-        [shadow set];
-        [fillColor set];
-        [pill fill];
-        [gc restoreGraphicsState];
+      NSGraphicsContext* gc = [NSGraphicsContext currentContext];
+      [gc saveGraphicsState];
+      NSShadow* shadow = [[[NSShadow alloc] init] autorelease];
+      [shadow setShadowColor:[[NSColor blackColor] colorWithAlphaComponent:0.18]];
+      [shadow setShadowOffset:NSMakeSize(0.0, -1.0)];
+      [shadow setShadowBlurRadius:2.5];
+      [shadow set];
+      [fillColor set];
+      [pill fill];
+      [gc restoreGraphicsState];
+
+      if ([[self tabBarView] hasKeyboardFocus])
+      {
+        NSBezierPath* ring = [NSBezierPath bezierPathWithRoundedRect:NSInsetRect(capsule, 1.0, 1.0) xRadius:5.0 yRadius:5.0];
+        [ring setLineWidth:2.0];
+        [[NSColor keyboardFocusIndicatorColor] set];
+        [ring stroke];
       }
     }
     else if (isHovered)
@@ -1625,11 +1620,9 @@ static NSAttributedString* cocoaTabTruncatedTitle(NSAttributedString* title, CGF
 
   NSMutableDictionary* attrs = [NSMutableDictionary dictionary];
   NSColor* fontColor;
-  if (accentActive)
-    fontColor = [NSColor alternateSelectedControlTextColor];
-  else if ([self titleColor])
+  if ([self titleColor])
     fontColor = [self titleColor];
-  else if ([self isActived] || [[self tabBarView] usesMaterialBackground])
+  else if ([self isActived])
     fontColor = [[self tabBarView] tabActivedTitleColor];
   else
     fontColor = [[self tabBarView] tabTitleColor];
@@ -1761,7 +1754,7 @@ static NSAttributedString* cocoaTabTruncatedTitle(NSAttributedString* title, CGF
 
   if ([self hasCloseButton])
   {
-    NSColor* closeColor = accentActive ? fontColor : [[self tabBarView] smallControlColor];
+    NSColor* closeColor = [[self tabBarView] smallControlColor];
     if (![[self tabBarView] showsCloseButtonOnHover])
     {
       [self drawCloseButtonWithColor:closeColor];
