@@ -1743,8 +1743,30 @@ static int itermKAny_CB(Ihandle* ih, int c)
   int ctrl = iup_isCtrlXkey(c);
   int alt = iup_isAltXkey(c);
   int shift = iup_isShiftXkey(c);
+  int sys = iup_isSysXkey(c);
   int mod = 1 + (shift ? 1 : 0) + (alt ? 2 : 0) + (ctrl ? 4 : 0);
   const char* seq = NULL;
+
+  if ((ctrl && shift) || sys)
+  {
+    if (base == 'C' || base == 'c')
+    {
+      itermCopySelection(ih);
+      return IUP_IGNORE;
+    }
+    if (base == 'V' || base == 'v')
+    {
+      char* text = itermGetClipboard();
+      if (text)
+      {
+        itermPasteText(ih, text);
+        free(text);
+      }
+      return IUP_IGNORE;
+    }
+  }
+  if (sys)
+    return IUP_CONTINUE;
 
   switch (base)
   {
@@ -1856,22 +1878,6 @@ static int itermKAny_CB(Ihandle* ih, int c)
       itermSendInput(ih, buf, len);
       return IUP_IGNORE;
     }
-  }
-
-  if (ctrl && shift && (base == 'C' || base == 'c'))
-  {
-    itermCopySelection(ih);
-    return IUP_IGNORE;
-  }
-  if (ctrl && shift && (base == 'V' || base == 'v'))
-  {
-    char* text = itermGetClipboard();
-    if (text)
-    {
-      itermPasteText(ih, text);
-      free(text);
-    }
-    return IUP_IGNORE;
   }
 
   switch (base)

@@ -184,9 +184,12 @@ static GtkIMContext* gtkKeyGetImContext(GtkWidget* widget, Ihandle* ih)
 /* a commit consumed by TEXTINPUT_CB suppresses the K_ANY for that key */
 static gboolean gtkKeyImFilter(GtkWidget* widget, GdkEventKey* evt, Ihandle* ih)
 {
+  int code;
+
   if (!IupGetCallback(ih, "TEXTINPUT_CB"))
     return FALSE;
-  if (iup_isKeyPadXkey(iupgtkKeyDecode(evt)))
+  code = iupgtkKeyDecode(evt);
+  if (iup_isKeyPadXkey(code) || iup_isSysXkey(code))
     return FALSE;
   gtk_im_context_filter_keypress(gtkKeyGetImContext(widget, ih), evt);
   if (iupAttribGet(ih, "_IUPGTK_IM_CONSUMED"))

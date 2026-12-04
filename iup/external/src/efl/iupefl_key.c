@@ -221,7 +221,9 @@ static int eflKeyTextInputStr(Ihandle* ih, const char* keystr)
 static int eflKeyTextInput(Ihandle* ih, Efl_Input_Key* key_event, const char* keystr)
 {
   if (efl_input_modifier_enabled_get(key_event, EFL_INPUT_MODIFIER_CONTROL, NULL) ||
-      efl_input_modifier_enabled_get(key_event, EFL_INPUT_MODIFIER_ALT, NULL))
+      efl_input_modifier_enabled_get(key_event, EFL_INPUT_MODIFIER_ALT, NULL) ||
+      efl_input_modifier_enabled_get(key_event, EFL_INPUT_MODIFIER_META, NULL) ||
+      efl_input_modifier_enabled_get(key_event, EFL_INPUT_MODIFIER_SUPER, NULL))
     return 0;
   return eflKeyTextInputStr(ih, keystr);
 }
@@ -320,7 +322,9 @@ static int eflKeyImfTextInput(Ihandle* ih, Eo* widget, Efl_Input_Key* key_event,
 
   if (!IupGetCallback(ih, "TEXTINPUT_CB"))
     return 0;
-  if (iup_isKeyPadXkey(iupeflKeyDecodeFromName(keyname, efl_input_key_sym_get(key_event), keystr)))
+  if (iup_isKeyPadXkey(iupeflKeyDecodeFromName(keyname, efl_input_key_sym_get(key_event), keystr)) ||
+      efl_input_modifier_enabled_get(key_event, EFL_INPUT_MODIFIER_META, NULL) ||
+      efl_input_modifier_enabled_get(key_event, EFL_INPUT_MODIFIER_SUPER, NULL))
     return 0;
 
   imf = eflKeyImfContext(ih, widget);

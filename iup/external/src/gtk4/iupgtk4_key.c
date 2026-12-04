@@ -172,10 +172,12 @@ static gboolean gtk4KeyImFilter(GtkEventControllerKey* controller, guint keyval,
   GtkWidget* widget;
   GtkIMContext* context;
   GdkEvent* event;
+  int code;
 
   if (!IupGetCallback(ih, "TEXTINPUT_CB"))
     return FALSE;
-  if (iup_isKeyPadXkey(iupgtk4KeyDecode(keyval, state)))
+  code = iupgtk4KeyDecode(keyval, state);
+  if (iup_isKeyPadXkey(code) || iup_isSysXkey(code))
     return FALSE;
 
   widget = gtk_event_controller_get_widget(GTK_EVENT_CONTROLLER(controller));

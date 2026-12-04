@@ -362,6 +362,57 @@ static bool cocoaKeyIsMenuAccel(Ihandle* ih, int code)
   return false;
 }
 
+static NSMenuItem* cocoaKeyFindMenuItem(NSMenu* menu, NSString* chars, NSEventModifierFlags flags)
+{
+  const NSEventModifierFlags modifiers = NSEventModifierFlagCommand | NSEventModifierFlagShift | NSEventModifierFlagOption | NSEventModifierFlagControl;
+
+  for (NSMenuItem* item in [menu itemArray])
+  {
+    NSString* key_equivalent;
+    NSEventModifierFlags mask;
+
+    if ([item hasSubmenu])
+    {
+      NSMenuItem* found = cocoaKeyFindMenuItem([item submenu], chars, flags);
+      if (found)
+        return found;
+      continue;
+    }
+
+    key_equivalent = [item keyEquivalent];
+    if ([key_equivalent length] == 0)
+      continue;
+#ifndef GNUSTEP
+    if ([item isHidden])
+      continue;
+#endif
+
+    mask = [item keyEquivalentModifierMask] & modifiers;
+    if (![[key_equivalent lowercaseString] isEqualToString:key_equivalent])
+      mask |= NSEventModifierFlagShift;
+
+    if (mask == (flags & modifiers) && [[key_equivalent lowercaseString] isEqualToString:chars])
+      return item;
+  }
+  return nil;
+}
+
+static bool cocoaKeyIsAppMenuKey(NSEvent* ns_event)
+{
+  NSMenuItem* item;
+  NSString* chars;
+
+  if ([ns_event type] != NSEventTypeKeyDown || !([ns_event modifierFlags] & NSEventModifierFlagCommand))
+    return false;
+
+  chars = [[ns_event charactersIgnoringModifiers] lowercaseString];
+  if ([chars length] == 0)
+    return false;
+
+  item = cocoaKeyFindMenuItem([NSApp mainMenu], chars, [ns_event modifierFlags]);
+  return item && [item action] && [NSApp targetForAction:[item action] to:[item target] from:item];
+}
+
 static bool cocoaKeyDownProcess(Ihandle* ih, NSEvent* ns_event, int mac_key_code);
 
 static NSTimeInterval consumed_timestamp = -1;
@@ -419,7 +470,7 @@ static bool cocoaKeyDownProcess(Ihandle* ih, NSEvent* ns_event, int mac_key_code
     return false;
   }
 
-  if (cocoaKeyIsMenuAccel(ih, iup_key_code))
+  if (cocoaKeyIsMenuAccel(ih, iup_key_code) || cocoaKeyIsAppMenuKey(ns_event))
   {
     return false;
   }

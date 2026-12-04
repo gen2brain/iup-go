@@ -317,7 +317,7 @@ static int motKeyTextInput(Widget w, XKeyEvent* evt, Ihandle* ih)
 
   if (!IupGetCallback(ih, "TEXTINPUT_CB"))
     return 0;
-  if (evt->state & (ControlMask | Mod1Mask))
+  if (evt->state & (ControlMask | Mod1Mask | Mod4Mask))
     return 0;
   if (iup_isKeyPadXkey(iupmotKeyDecode(evt)))
     return 0;

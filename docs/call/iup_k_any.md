@@ -33,6 +33,7 @@ All defined keys are also callbacks of any element, called when the respective k
 For example: "K_cC" is also a callback activated when the user presses Ctrl+C, when the focus is at the element or at a child with focus.
 This is the way an application can create shortcut keys, also called hot keys.
 A key bound as the shortcut of a menu bar item ([IupMenuItem](../elem/iup_menuitem.md) TITLE) activates the item and is not delivered to these callbacks.
+In macOS, the same applies to a Command key that matches an active item of the application menu, such as Command+Q or Command+H.
 
 ### Affects
 

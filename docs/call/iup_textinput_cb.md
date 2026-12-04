@@ -2,7 +2,7 @@
 
 Action generated when the user commits text input: a plain character, the result of a dead-key
 composition, or an input method (IME) commit. Not generated for control and navigation keys,
-nor for Ctrl and Alt combinations; those are reported by [K_ANY](../call/iup_k_any.md).
+nor for Ctrl, Alt and Sys combinations; those are reported by [K_ANY](../call/iup_k_any.md).
 
 ### Callback
 

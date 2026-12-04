@@ -323,6 +323,7 @@ Tab is consumed by the terminal and sent to the application; it does not move th
 The terminal encodes and sends every key it receives in K_ANY. To use a key as an application shortcut, set its
 [K_* callback](../call/iup_k_any.md) on the terminal, for example K_cM for Ctrl+M: it is called instead of K_ANY, so the
 key is not sent to the application running in the terminal.
+Keys combined with Sys (Command in macOS, the Windows or Super key in the other systems) are not sent to the application.
 
 With Num Lock off, the numeric keypad navigation keys send the same sequences as the main navigation keys.
 With Num Lock on, its digits and operators send their characters and Enter sends CR, unless the application
@@ -334,7 +335,7 @@ or key input (see SCROLLONOUTPUT and SCROLLONKEY). The alternate screen has no h
 
 Selection: drag with the left button selects characters, a double click selects a word, a second
 double click on the same word selects the line, and Shift with the left button extends the current
-selection. The middle button pastes. Ctrl+Shift+C copies and Ctrl+Shift+V pastes.
+selection. The middle button pastes. Ctrl+Shift+C or Sys+C (Command+C in macOS) copies, and Ctrl+Shift+V or Sys+V (Command+V in macOS) pastes.
 
 Holding Ctrl (Cmd in macOS) over a link underlines it.
 
