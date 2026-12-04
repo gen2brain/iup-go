@@ -248,6 +248,9 @@ A single touch interaction can trigger several gestures at once (for example PIN
 
 Some keys might remove the focus from the canvas.
 To avoid this, return IUP_IGNORE in the [K_ANY](../call/iup_k_any.md) callback.
+A focused canvas receives Tab, Esc, the Alt key alone and with a letter, F10, Print Screen and Pause in K_ANY and
+KEYPRESS_CB. In Win32, Print Screen is reported only when it is released. In GNUstep, Print Screen and Pause are not
+reported. Keys reserved by the system, such as Alt+Tab and Ctrl+Alt+Del, never reach the application.
 
 The mouse cursor position can be programmatically controlled using the global attribute [CURSORPOS](../attrib/iup_globals.md#cursorpos).
 
