@@ -12,6 +12,7 @@
 
 #include "iup_object.h"
 #include "iup_attrib.h"
+#include "iup_canvas.h"
 #include "iup_str.h"
 #include "iup_drv.h"
 #include "iup_menu.h"
@@ -137,7 +138,7 @@ static gboolean gtk4MenuShortcutActivate(GtkWidget* widget, GVariant* args, gpoi
   (void)widget;
   (void)args;
 
-  if (!action || !g_action_get_enabled(action))
+  if (!action || !g_action_get_enabled(action) || iupCanvasKeyboardGrabActive(IupGetFocus()))
     return FALSE;
 
   g_action_activate(action, NULL);

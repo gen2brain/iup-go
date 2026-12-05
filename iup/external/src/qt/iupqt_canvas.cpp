@@ -482,6 +482,12 @@ protected:
     if (!ih)
       return QWidget::event(event);
 
+    if (event->type() == QEvent::ShortcutOverride && iupCanvasKeyboardGrabActive(ih))
+    {
+      event->accept();
+      return true;
+    }
+
     if (event->type() == QEvent::TouchBegin ||
         event->type() == QEvent::TouchUpdate ||
         event->type() == QEvent::TouchEnd)

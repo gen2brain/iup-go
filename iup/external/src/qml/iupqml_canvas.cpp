@@ -516,6 +516,16 @@ protected:
     event->accept();
   }
 
+  bool event(QEvent* event) override
+  {
+    if (event->type() == QEvent::ShortcutOverride && ih && iupCanvasKeyboardGrabActive(ih))
+    {
+      event->accept();
+      return true;
+    }
+    return QQuickItem::event(event);
+  }
+
   void keyPressEvent(QKeyEvent* event) override
   {
     if (ih && iupqmlKeyPressEvent(this, event, ih))

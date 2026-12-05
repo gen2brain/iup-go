@@ -16,6 +16,7 @@
 #include "iup_key.h"
 #include "iup_str.h"
 #include "iup_attrib.h"
+#include "iup_canvas.h"
 
 #include "iup_drv.h"
 #include "iupgtk_drv.h"
@@ -234,7 +235,14 @@ IUP_DRV_API gboolean iupgtkKeyPressEvent(GtkWidget* widget, GdkEventKey* evt, Ih
     GtkWindow* win = (GtkWindow*)IupGetDialog(ih)->handle;
     GtkWidget* widget_focus = gtk_window_get_focus(win);
     if (widget_focus && widget_focus != widget)
+    {
+      if (GTK_IS_WINDOW(widget) && iupCanvasKeyboardGrabActive(IupGetFocus()))
+      {
+        gtk_window_propagate_key_event(GTK_WINDOW(widget), evt);
+        return TRUE;
+      }
       return FALSE;
+    }
   }
 
   iupKeySetScanCode(gtkKeyScanCode(evt));

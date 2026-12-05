@@ -30,6 +30,9 @@ IUP_SDK_API void iupdrvCanvasPointerGrab(Ihandle* ih, const char* mode);
 /** Called by the driver when the keyboard grab of the canvas is granted (1), refused or taken away (0). */
 IUP_SDK_API void iupCanvasKeyboardGrabChanged(Ihandle* ih, int granted);
 
+/** Returns non-zero when ih is a canvas whose keyboard grab is granted. */
+IUP_SDK_API int iupCanvasKeyboardGrabActive(Ihandle* ih);
+
 /** Called by the driver when the pointer grab of the canvas starts in a mode ("CONFINE" or "LOCK"), or ends or is refused (NULL). */
 IUP_SDK_API void iupCanvasPointerGrabChanged(Ihandle* ih, const char* mode);
 

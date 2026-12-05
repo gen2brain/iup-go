@@ -128,12 +128,14 @@ Super key, are sent to the canvas instead of the system. Can be "YES" or "NO". D
 The grab is applied when the canvas gets the focus and released when it loses the focus; the request remains set.
 When retrieved, returns YES only while the system has granted the grab. KEYBOARDGRAB_CB reports when the grab is granted,
 refused or released.
+While the grab is active, the menu shortcuts and the menu bar mnemonics of the dialog are not activated; those keys go
+to the canvas, and the menus can still be used with the mouse.
 Keys reserved by the system, such as Ctrl+Alt+Del, are never received.
-In X11, the keyboard is grabbed (GTK, GTK 4, Qt, QML and Motif).
-In Wayland, the compositor is asked to inhibit its shortcuts (GTK and GTK 4); it can refuse, and GNOME asks the user the
-first time. That dialog takes the focus, so in GTK the grab is released and requested again when the canvas gets the
-focus back; GTK 4 waits for the answer. In GTK the grant is reported when the request is made, before the compositor
-answers.
+In X11 (GTK, GTK 4, Qt, QML and Motif), the keyboard is grabbed.
+In Wayland (GTK and GTK 4), the compositor is asked to inhibit its shortcuts; it can refuse or ask the user, and remembers
+the answer only when [APPID](../attrib/iup_globals.md#appid), or the executable name when it is not set, matches the name
+of the application's .desktop file. In GTK, the grant is reported when the request is made, before the compositor answers.
+In GTK 4, the grant is reported when the compositor answers, and a refusal is not reported.
 In Windows (Win32 and WinUI), while the grab is active every key except Caps Lock, Num Lock and Scroll Lock goes to K_ANY
 and KEYPRESS_CB, and TEXTINPUT_CB is not called.
 In macOS, while the grab is active, Command+Tab does not switch applications and the application cannot be hidden,

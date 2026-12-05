@@ -154,6 +154,11 @@ IUP_SDK_API void iupCanvasKeyboardGrabChanged(Ihandle* ih, int granted)
     IupExitLoop();
 }
 
+IUP_SDK_API int iupCanvasKeyboardGrabActive(Ihandle* ih)
+{
+  return ih && iupObjectCheck(ih) && ih->iclass->nativetype == IUP_TYPECANVAS && iupAttribGet(ih, "_IUPCANVAS_GRAB_ACTIVE") != NULL;
+}
+
 IUP_SDK_API void iupCanvasPointerGrabChanged(Ihandle* ih, const char* mode)
 {
   IFns cb;

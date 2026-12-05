@@ -16,6 +16,7 @@
 #include "iup_object.h"
 #include "iup_key.h"
 #include "iup_attrib.h"
+#include "iup_canvas.h"
 #include "iup_str.h"
 #include "iup_drv.h"
 #include "iup_menu.h"
@@ -358,7 +359,7 @@ IUP_DRV_API void iupmotKeyPressEvent(Widget w, Ihandle* ih, XEvent* evt, Boolean
   {
     Ihandle* dialog = IupGetDialog(ih);
     Ihandle* menu = dialog ? IupGetAttributeHandle(dialog, "MENU") : NULL;
-    if (menu && iupMenuFindAccel(menu, code))
+    if (menu && !iupCanvasKeyboardGrabActive(ih) && iupMenuFindAccel(menu, code))
       return;
   }
 

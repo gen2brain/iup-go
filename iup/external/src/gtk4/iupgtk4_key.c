@@ -17,6 +17,7 @@
 #include "iup_object.h"
 #include "iup_key.h"
 #include "iup_attrib.h"
+#include "iup_canvas.h"
 #include "iup_str.h"
 #include "iup_drv.h"
 
@@ -282,6 +283,9 @@ IUP_DRV_API gboolean iupgtk4KeyPressEvent(GtkEventControllerKey* controller, gui
           IupExitLoop();
       }
     }
+
+    if (iupObjectCheck(ih) && iupCanvasKeyboardGrabActive(ih))
+      return TRUE;
   }
 
   return FALSE;

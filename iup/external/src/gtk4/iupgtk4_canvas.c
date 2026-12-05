@@ -1240,6 +1240,45 @@ static int gtk4CanvasMapMethod(Ihandle* ih)
   return IUP_NOERROR;
 }
 
+static void gtk4CanvasPauseWindowShortcuts(Ihandle* ih, int pause)
+{
+  Ihandle* dialog = IupGetDialog(ih);
+  GtkWidget* window = dialog ? (GtkWidget*)dialog->handle : NULL;
+  GListModel* controllers;
+  guint i, n;
+
+  if (!window)
+    return;
+
+  controllers = gtk_widget_observe_controllers(window);
+  n = g_list_model_get_n_items(controllers);
+  for (i = 0; i < n; i++)
+  {
+    GtkEventController* ctrl = g_list_model_get_item(controllers, i);
+    if (GTK_IS_SHORTCUT_CONTROLLER(ctrl))
+    {
+      if (pause && gtk_event_controller_get_propagation_phase(ctrl) == GTK_PHASE_CAPTURE)
+      {
+        g_object_set_data(G_OBJECT(ctrl), "_IUPGTK4_GRAB_PAUSED", GINT_TO_POINTER(1));
+        gtk_event_controller_set_propagation_phase(ctrl, GTK_PHASE_NONE);
+      }
+      else if (!pause && g_object_get_data(G_OBJECT(ctrl), "_IUPGTK4_GRAB_PAUSED"))
+      {
+        g_object_set_data(G_OBJECT(ctrl), "_IUPGTK4_GRAB_PAUSED", NULL);
+        gtk_event_controller_set_propagation_phase(ctrl, GTK_PHASE_CAPTURE);
+      }
+    }
+    g_object_unref(ctrl);
+  }
+  g_object_unref(controllers);
+}
+
+static void gtk4CanvasKeyboardGrabChanged(Ihandle* ih, int granted)
+{
+  gtk4CanvasPauseWindowShortcuts(ih, granted);
+  iupCanvasKeyboardGrabChanged(ih, granted);
+}
+
 static int gtk4CanvasGetShortcutsInhibited(GObject* object)
 {
   gboolean inhibited = FALSE;
@@ -1251,7 +1290,7 @@ static void gtk4CanvasShortcutsInhibited(GObject* object, GParamSpec* pspec, Iha
 {
   int inhibited = gtk4CanvasGetShortcutsInhibited(object);
   if (inhibited != (iupAttribGet(ih, "_IUPCANVAS_GRAB_ACTIVE") != NULL))
-    iupCanvasKeyboardGrabChanged(ih, inhibited);
+    gtk4CanvasKeyboardGrabChanged(ih, inhibited);
   (void)pspec;
 }
 
@@ -1280,7 +1319,7 @@ IUP_SDK_API void iupdrvCanvasKeyboardGrab(Ihandle* ih, int grab)
   if (!grab)
   {
     if (gtk4CanvasKeyboardUngrab(ih) && iupAttribGet(ih, "_IUPCANVAS_GRAB_ACTIVE"))
-      iupCanvasKeyboardGrabChanged(ih, 0);
+      gtk4CanvasKeyboardGrabChanged(ih, 0);
     return;
   }
 
@@ -1288,7 +1327,7 @@ IUP_SDK_API void iupdrvCanvasKeyboardGrab(Ihandle* ih, int grab)
   surface = native ? gtk_native_get_surface(native) : NULL;
   if (!surface || !GDK_IS_TOPLEVEL(surface))
   {
-    iupCanvasKeyboardGrabChanged(ih, 0);
+    gtk4CanvasKeyboardGrabChanged(ih, 0);
     return;
   }
 
@@ -1297,7 +1336,7 @@ IUP_SDK_API void iupdrvCanvasKeyboardGrab(Ihandle* ih, int grab)
   gdk_toplevel_inhibit_system_shortcuts(GDK_TOPLEVEL(surface), NULL);
 
   if (gtk4CanvasGetShortcutsInhibited(G_OBJECT(surface)) && !iupAttribGet(ih, "_IUPCANVAS_GRAB_ACTIVE"))
-    iupCanvasKeyboardGrabChanged(ih, 1);
+    gtk4CanvasKeyboardGrabChanged(ih, 1);
 }
 
 static void gtk4CanvasRelMotion(Ihandle* ih, double dx, double dy)

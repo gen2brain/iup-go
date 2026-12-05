@@ -13,6 +13,7 @@
 #include "iup_key.h"
 #include "iup_str.h"
 #include "iup_menu.h"
+#include "iup_canvas.h"
 
 #include "iupcocoa_drv.h"
 #include "iupcocoa_keycodes.h"
@@ -483,7 +484,7 @@ static bool cocoaKeyDownProcess(Ihandle* ih, NSEvent* ns_event, int mac_key_code
     return false;
   }
 
-  if (cocoaKeyIsMenuAccel(ih, iup_key_code) || cocoaKeyIsAppMenuKey(ns_event))
+  if (!iupCanvasKeyboardGrabActive(ih) && (cocoaKeyIsMenuAccel(ih, iup_key_code) || cocoaKeyIsAppMenuKey(ns_event)))
   {
     return false;
   }
@@ -598,6 +599,15 @@ IUP_DRV_API bool iupcocoaKeyEvent(Ihandle* ih, NSEvent* ns_event, int mac_key_co
 #else
   iupKeySetScanCode(iupKeyScanCodeFromMac(mac_key_code));
 #endif
+  if (is_pressed && iupCanvasKeyboardGrabActive(ih))
+  {
+    int code = cocoaKeyDecode(ns_event, mac_key_code);
+    bool menu_key = (code && cocoaKeyIsMenuAccel(ih, code)) || cocoaKeyIsAppMenuKey(ns_event);
+    if (iupCocoaKeyDownEvent(ih, ns_event, mac_key_code))
+      return true;
+    return menu_key;
+  }
+
   return is_pressed ? iupCocoaKeyDownEvent(ih, ns_event, mac_key_code)
                     : iupCocoaKeyUpEvent(ih, ns_event, mac_key_code);
 }
