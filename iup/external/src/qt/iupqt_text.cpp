@@ -23,6 +23,7 @@
 #include <QSignalBlocker>
 #include <QStyle>
 #include <QStyleOptionFrame>
+#include <QStyleOptionSpinBox>
 #include <QApplication>
 #include <QClipboard>
 
@@ -394,28 +395,6 @@ protected:
  * Helper Functions
  ****************************************************************************/
 
-extern "C" IUP_SDK_API void iupdrvTextAddSpin(Ihandle* ih, int* w, int h)
-{
-  static int spin_min_width = -1;
-
-  (void)h;
-  (void)ih;
-
-  if (spin_min_width < 0)
-  {
-    auto* temp_spin = new QSpinBox();
-    temp_spin->setRange(0, 100);
-
-    QSize min_hint = temp_spin->minimumSizeHint();
-    spin_min_width = (min_hint.width() > 0) ? min_hint.width() : 130;
-
-    delete temp_spin;
-  }
-
-  if (*w < spin_min_width)
-    *w = spin_min_width;
-}
-
 static int iupqt_entry_border_x = -1;
 static int iupqt_entry_border_y = -1;
 static int iupqt_multiline_border_x = -1;
@@ -469,6 +448,39 @@ static void iupqtTextMeasureMultilineBorders()
 
     delete temp_text;
   }
+}
+
+extern "C" IUP_SDK_API void iupdrvTextAddSpin(Ihandle* ih, int* w, int h)
+{
+  static int spin_extra_width = -1;
+
+  (void)ih;
+  (void)h;
+
+  if (spin_extra_width < 0)
+  {
+    auto* temp_spin = new QSpinBox();
+    int probe = 1000;
+
+    QStyleOptionSpinBox opt;
+    opt.initFrom(temp_spin);
+    opt.rect = QRect(0, 0, probe, temp_spin->sizeHint().height());
+    opt.subControls = QStyle::SC_SpinBoxFrame | QStyle::SC_SpinBoxEditField | QStyle::SC_SpinBoxUp | QStyle::SC_SpinBoxDown;
+    opt.frame = true;
+    opt.buttonSymbols = temp_spin->buttonSymbols();
+    opt.stepEnabled = QAbstractSpinBox::StepUpEnabled | QAbstractSpinBox::StepDownEnabled;
+
+    QRect edit = temp_spin->style()->subControlRect(QStyle::CC_SpinBox, &opt, QStyle::SC_SpinBoxEditField, temp_spin);
+
+    iupqtTextMeasureEntryBorders();
+    spin_extra_width = (probe - edit.width() + 2 * 2) - iupqt_entry_border_x;
+    if (spin_extra_width < 0)
+      spin_extra_width = 0;
+
+    delete temp_spin;
+  }
+
+  *w += spin_extra_width;
 }
 
 extern "C" IUP_SDK_API void iupdrvTextAddBorders(Ihandle* ih, int* w, int* h)
