@@ -730,7 +730,8 @@ static void cocoaDialogChildDestroyNotification(NSNotification* notification)
     ih->data->ignore_resize = 0;
   }
 
-  iupDialogUpdateClientSize(ih);
+  if (!cocoaDialogIsMaximized(the_window))
+    iupDialogUpdateClientSize(ih);
 
   if (iupAttribGetBoolean(ih, "BACKIMAGEZOOM"))
   {

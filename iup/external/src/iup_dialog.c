@@ -102,6 +102,15 @@ void iupDialogUpdateClientSize(Ihandle* ih)
   ih->currentheight = 0;
 
   IupRefresh(ih);
+
+  if (iupAttribGet(ih, "_IUPDIALOG_CLIENTRELEASE"))
+  {
+    iupAttribSet(ih, "_IUPDIALOG_CLIENTRELEASE", NULL);
+    iupAttribSet(ih, "_IUPDIALOG_CLIENTSIZE", NULL);
+    iupAttribSet(ih, "_IUPDIALOG_CLIENTDECOR", NULL);
+    ih->userwidth = 0;
+    ih->userheight = 0;
+  }
 }
 
 static void iDialogAdjustPos(Ihandle* ih, int* x, int* y)
@@ -1104,6 +1113,7 @@ static int iDialogSetSizeAttrib(Ihandle* ih, const char* value)
 {
   iupAttribSet(ih, "_IUPDIALOG_CLIENTSIZE", NULL);
   iupAttribSet(ih, "_IUPDIALOG_CLIENTDECOR", NULL);
+  iupAttribSet(ih, "_IUPDIALOG_CLIENTRELEASE", NULL);
 
   if (!value)
   {
@@ -1186,7 +1196,13 @@ static char* iDialogGetSizeAttrib(Ihandle* ih)
 
 static int iDialogSetUserSizeAttrib(Ihandle* ih, const char* value)
 {
-  iupAttribSet(ih, "_IUPDIALOG_CLIENTSIZE", NULL);
+  if (!value && ih->handle && iupAttribGet(ih, "_IUPDIALOG_CLIENTSIZE") && !iupAttribGet(ih, "_IUPDIALOG_CLIENTDECOR"))
+    iupAttribSet(ih, "_IUPDIALOG_CLIENTRELEASE", "1");
+  else
+  {
+    iupAttribSet(ih, "_IUPDIALOG_CLIENTSIZE", NULL);
+    iupAttribSet(ih, "_IUPDIALOG_CLIENTRELEASE", NULL);
+  }
   iupAttribSet(ih, "_IUPDIALOG_CLIENTDECOR", NULL);
   return iupBaseSetRasterSizeAttrib(ih, value);
 }
@@ -1195,6 +1211,7 @@ static int iDialogSetRasterSizeAttrib(Ihandle* ih, const char* value)
 {
   iupAttribSet(ih, "_IUPDIALOG_CLIENTSIZE", NULL);
   iupAttribSet(ih, "_IUPDIALOG_CLIENTDECOR", NULL);
+  iupAttribSet(ih, "_IUPDIALOG_CLIENTRELEASE", NULL);
 
   if (!value)
   {
