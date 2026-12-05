@@ -293,6 +293,22 @@ static int cocoaPopoverSetVisibleAttrib(Ihandle* ih, const char* value)
       [popover setBehavior:autohide ? NSPopoverBehaviorTransient : NSPopoverBehaviorApplicationDefined];
 
       [popover showRelativeToRect:positioning_rect ofView:positioning_view preferredEdge:edge];
+#ifdef GNUSTEP
+      {
+        NSWindow* panel = [[[popover contentViewController] view] window];
+        if (panel)
+        {
+          NSRect screen_anchor = [[anchor_view window] convertRectToScreen:[anchor_view convertRect:anchor_rect toView:nil]];
+          NSSize panel_size = [panel frame].size;
+          int x, y;
+
+          iupPopoverCalcPosition(ih, iupROUND(screen_anchor.origin.x), iupcocoaComputeIupScreenHeightFromCartesian(iupROUND(NSMaxY(screen_anchor))),
+                                 iupROUND(screen_anchor.size.width), iupROUND(screen_anchor.size.height),
+                                 iupROUND(panel_size.width), iupROUND(panel_size.height), &x, &y);
+          [panel setFrameOrigin:NSMakePoint(x, iupcocoaComputeCartesianScreenHeightFromIup(y + iupROUND(panel_size.height)))];
+        }
+      }
+#endif
     }
   }
   else
