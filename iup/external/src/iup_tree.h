@@ -21,6 +21,10 @@ extern "C" {
 #define ITREE_MARK_SINGLE 0
 #define ITREE_MARK_MULTIPLE 1
 
+#define ITREE_RENAME_NO 0
+#define ITREE_RENAME_YES 1
+#define ITREE_RENAME_KEY 2
+
 #define ITREE_UPDATEIMAGE_LEAF      1
 #define ITREE_UPDATEIMAGE_COLLAPSED 2
 #define ITREE_UPDATEIMAGE_EXPANDED  3
@@ -60,7 +64,6 @@ InodeHandle* iupTreeGetNodeFromString(Ihandle* ih, const char* name_id);
 int iupTreeFindNodeId(Ihandle* ih, InodeHandle* node_handle);
 int iupTreeGetBrother(Ihandle* ih, int id, const char* which);  /* NEXT, PREVIOUS, FIRST or LAST by node order and DEPTH, -1 if none */
 
-/* SHOWRENAME: 0 = NO, 1 = YES (click twice, F2 and RENAME), 2 = KEY (F2 and RENAME only) */
 int iupTreeShowRenameValue(const char* value);
 char* iupTreeGetShowRenameAttrib(Ihandle* ih);
 

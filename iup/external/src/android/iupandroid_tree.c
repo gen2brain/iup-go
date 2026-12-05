@@ -837,7 +837,7 @@ static int androidTreeSetShowRenameAttrib(Ihandle* ih, const char* value)
   JNIEnv* env = iupAndroid_GetEnvThreadSafe();
   jclass cls = androidTreeFindClass(env);
   jmethodID m = (*env)->GetStaticMethodID(env, cls, "setShowRename", "(Landroid/view/View;Z)V");
-  (*env)->CallStaticVoidMethod(env, cls, m, ih->handle, (jboolean)(ih->data->show_rename == 1));
+  (*env)->CallStaticVoidMethod(env, cls, m, ih->handle, (jboolean)(ih->data->show_rename == ITREE_RENAME_YES));
   iupAndroid_CheckException(env, "setShowRename");
   (*env)->DeleteLocalRef(env, cls);
   return 1;

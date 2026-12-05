@@ -446,13 +446,13 @@ static int iTreeSetCtrlAttrib(Ihandle* ih, const char* value)
 int iupTreeShowRenameValue(const char* value)
 {
   if (iupStrEqualNoCase(value, "KEY"))
-    return 2;
-  return iupStrBoolean(value) ? 1 : 0;
+    return ITREE_RENAME_KEY;
+  return iupStrBoolean(value) ? ITREE_RENAME_YES : ITREE_RENAME_NO;
 }
 
 char* iupTreeGetShowRenameAttrib(Ihandle* ih)
 {
-  if (ih->data->show_rename == 2)
+  if (ih->data->show_rename == ITREE_RENAME_KEY)
     return "KEY";
   return iupStrReturnBoolean(ih->data->show_rename);
 }

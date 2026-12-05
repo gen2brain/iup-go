@@ -2475,7 +2475,7 @@ static int winuiTreeMapMethod(Ihandle* ih)
     TreeView tv = winuiTreeGetTreeView(ih);
     TreeViewNode node = winuiTreeNodeFromSource(ih, args.OriginalSource());
     uint32_t index;
-    if (tv && node && ih->data->show_rename == 1 &&
+    if (tv && node && ih->data->show_rename == ITREE_RENAME_YES &&
         args.GetCurrentPoint(nullptr).Properties().IsLeftButtonPressed() &&
         !(GetKeyState(VK_SHIFT) & 0x8000) && !(GetKeyState(VK_CONTROL) & 0x8000) &&
         tv.SelectedNodes().IndexOf(node, index))

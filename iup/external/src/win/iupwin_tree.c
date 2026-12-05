@@ -2412,7 +2412,7 @@ static int winTreeMouseMultiSelect(Ihandle* ih, int x, int y)
 
   old_select = winTreeIsNodeSelected(ih, hItem);
 
-  if (ih->data->show_rename == 1 && old_select && (info.flags & TVHT_ONITEMLABEL) &&
+  if (ih->data->show_rename == ITREE_RENAME_YES && old_select && (info.flags & TVHT_ONITEMLABEL) &&
       hItem == (HTREEITEM)SendMessage(ih->handle, TVM_GETNEXTITEM, TVGN_CARET, 0))
   {
     iupAttribSet(ih, "_IUPTREE_RENAMEITEM", (char*)hItem);
@@ -2847,7 +2847,7 @@ static int winTreeWmNotify(Ihandle* ih, NMHDR* msg_info, int* result)
     NMTVDISPINFO* info = (NMTVDISPINFO*)msg_info;
     IFni cbShowRename;
 
-    if (!ih->data->show_rename || (ih->data->show_rename == 2 && !iupAttribGet(ih, "_IUPWIN_RENAME_REQUEST")))
+    if (!ih->data->show_rename || (ih->data->show_rename == ITREE_RENAME_KEY && !iupAttribGet(ih, "_IUPWIN_RENAME_REQUEST")))
     {
       *result = TRUE;  /* prevent the change */
       return 1;

@@ -538,9 +538,8 @@ static void cocoaTreeSetFocus(Ihandle* ih, int id);
 }
 #endif
 
-- (BOOL) executeAtEvent:(NSEvent*)event
+- (BOOL) executeRow:(NSInteger)row
 {
-  NSInteger row = [self rowAtPoint:[self convertPoint:[event locationInWindow] fromView:nil]];
   IupCocoaTreeItem* item;
   IFni cb;
 
@@ -556,6 +555,14 @@ static void cocoaTreeSetFocus(Ihandle* ih, int id);
   return YES;
 }
 
+#ifndef GNUSTEP
+- (void) doubleClickAction:(id)sender
+{
+  (void)sender;
+  [self executeRow:[self clickedRow]];
+}
+#endif
+
 - (void) mouseDown:(NSEvent*)event
 {
   if (self.ih && !iupcocoaCommonBaseHandleControlMouseButton(self.ih, event, self, true))
@@ -563,14 +570,15 @@ static void cocoaTreeSetFocus(Ihandle* ih, int id);
 
 #ifdef GNUSTEP
   NSInteger click_row = [self rowAtPoint:[self convertPoint:[event locationInWindow] fromView:nil]];
-  BOOL rename_click = self.ih && self.ih->data->show_rename == 1 && [event clickCount] == 1 && click_row >= 0 &&
+  BOOL rename_click = self.ih && self.ih->data->show_rename == ITREE_RENAME_YES && [event clickCount] == 1 && click_row >= 0 &&
                       click_row == [self selectedRow] && [[self window] firstResponder] == self;
 
   [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(beginRename) object:nil];
   [[self window] makeFirstResponder:self];
-#endif
-  if ([event clickCount] == 2 && [self executeAtEvent:event])
+
+  if ([event clickCount] == 2 && [self executeRow:click_row])
     return;
+#endif
 
   [super mouseDown:event];
 
@@ -580,7 +588,7 @@ static void cocoaTreeSetFocus(Ihandle* ih, int id);
 
 #ifdef GNUSTEP
   if (up_event && [up_event type] == NSEventTypeLeftMouseUp && [up_event clickCount] == 2)
-    [self executeAtEvent:up_event];
+    [self executeRow:[self rowAtPoint:[self convertPoint:[up_event locationInWindow] fromView:nil]]];
   else if (rename_click && [self selectedRow] == click_row)
     [self performSelector:@selector(beginRename) withObject:nil afterDelay:[NSEvent doubleClickInterval]];
 #endif
@@ -788,7 +796,7 @@ static void cocoaTreeSetFocus(Ihandle* ih, int id);
   [self setDelegate:nil];
   [[outlineView window] performSelector:@selector(makeFirstResponder:) withObject:outlineView afterDelay:0];
 #else
-  if ([outlineView ih] && [outlineView ih]->data->show_rename == 2)
+  if ([outlineView ih] && [outlineView ih]->data->show_rename == ITREE_RENAME_KEY)
     [self setEditable:NO];
 #endif
 
@@ -850,7 +858,7 @@ static void cocoaTreeSetFocus(Ihandle* ih, int id);
     [self setSelectable:NO];
     [self setDelegate:nil];
 #else
-    if ([outlineView ih] && [outlineView ih]->data->show_rename == 2)
+    if ([outlineView ih] && [outlineView ih]->data->show_rename == ITREE_RENAME_KEY)
       [self setEditable:NO];
 #endif
     [[outlineView window] makeFirstResponder:outlineView];
@@ -1492,7 +1500,7 @@ static NSImage* helperGetActiveImageForTreeItem(IupCocoaTreeItem* tree_item, Iup
     [text_field setEditable:NO];
     [text_field setDelegate:nil];
 #else
-    [text_field setEditable:(BOOL)(ih->data->show_rename == 1)];
+    [text_field setEditable:(BOOL)(ih->data->show_rename == ITREE_RENAME_YES)];
     if (ih->data->show_rename)
     {
       [text_field setDelegate:text_field];
@@ -4616,7 +4624,7 @@ static int cocoaTreeSetRenameAttrib(Ihandle* ih, const char* value)
         }
       }
 #else
-      if (ih->data->show_rename == 2)
+      if (ih->data->show_rename == ITREE_RENAME_KEY)
         [[(NSTableCellView*)[outline_view viewAtColumn:0 row:selected_row makeIfNecessary:NO] textField] setEditable:YES];
       [outline_view editColumn:0 row:selected_row withEvent:nil select:YES];
 #endif
@@ -4725,6 +4733,10 @@ static char* cocoaTreeGetTipAttrib(Ihandle* ih)
 static int cocoaTreeMapMethod(Ihandle* ih)
 {
   IupCocoaOutlineView* outline_view = [[IupCocoaOutlineView alloc] initWithFrame:NSZeroRect];
+#ifndef GNUSTEP
+  [outline_view setTarget:outline_view];
+  [outline_view setDoubleAction:@selector(doubleClickAction:)];
+#endif
   [outline_view setAllowsExpansionToolTips:YES];
   [outline_view setColumnAutoresizingStyle:NSTableViewFirstColumnOnlyAutoresizingStyle];
   [outline_view setAllowsColumnReordering:NO];

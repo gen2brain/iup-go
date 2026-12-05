@@ -914,7 +914,7 @@ iupgtk4TreeLabelClickPressed(GtkGestureClick* gesture, int n_press, double x, do
   iupgtk4TreeCancelRenameClick(ih);
   iupAttribSet(ih, "_IUPGTK4_RENAME_CLICK", NULL);
 
-  if (button == GDK_BUTTON_PRIMARY && n_press == 1 && ih->data->show_rename == 1 &&
+  if (button == GDK_BUTTON_PRIMARY && n_press == 1 && ih->data->show_rename == ITREE_RENAME_YES &&
       gtk_list_item_get_selected(list_item) && id == IupGetInt(ih, "VALUE"))
   {
     GdkModifierType state = gtk_event_controller_get_current_event_state(GTK_EVENT_CONTROLLER(gesture));

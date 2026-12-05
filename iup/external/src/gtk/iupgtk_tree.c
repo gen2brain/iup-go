@@ -2804,7 +2804,7 @@ static gboolean gtkTreeButtonEvent(GtkWidget* treeview, GdkEventButton* evt, Iha
   {
     gtkTreeCancelRenameClick(ih);
 
-    if (evt->type == GDK_BUTTON_PRESS && evt->button == 1 && ih->data->show_rename == 1 &&
+    if (evt->type == GDK_BUTTON_PRESS && evt->button == 1 && ih->data->show_rename == ITREE_RENAME_YES &&
         !(evt->state & (GDK_SHIFT_MASK | GDK_CONTROL_MASK)) && gtkTreeIsRenameClick(ih, evt))
       iupAttribSet(ih, "_IUPGTK_RENAME_CLICK", "1");
   }

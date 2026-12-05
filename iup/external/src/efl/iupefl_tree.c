@@ -646,7 +646,7 @@ static void eflTreeClickCallback(void* data, const Efl_Event* ev)
   eflTreeCancelRenameClick(ih);
   iupAttribSet(ih, "_IUPEFL_RENAME_ITEM", NULL);
 
-  if (efl_input_pointer_button_get(pointer) != 1 || ih->data->show_rename != 1 ||
+  if (efl_input_pointer_button_get(pointer) != 1 || ih->data->show_rename != ITREE_RENAME_YES ||
       efl_input_pointer_double_click_get(pointer) || iupAttribGet(ih, "_IUP_EFL_EDITING_ENTRY") ||
       efl_input_modifier_enabled_get(pointer, EFL_INPUT_MODIFIER_SHIFT, NULL) ||
       efl_input_modifier_enabled_get(pointer, EFL_INPUT_MODIFIER_CONTROL, NULL))

@@ -2513,7 +2513,7 @@ static void qmlTreeRowClicked(Ihandle* ih, int row)
     data->press_collapse = false;
   }
 
-  if (!data->press_was_current || ih->data->show_rename != 1)
+  if (!data->press_was_current || ih->data->show_rename != ITREE_RENAME_YES)
     return;
 
   int gen = ++data->rename_gen;

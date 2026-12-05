@@ -289,14 +289,24 @@ static void fltkTreeDeferredRename(void* data)
     fltkTreeStartRenameEdit(ih, item);
 }
 
+static void fltkTreeRenameClickTimeout(void* data)
+{
+  auto* ih = static_cast<Ihandle*>(data);
+  auto* tree = reinterpret_cast<Fl_Tree*>(ih->handle);
+  Fl_Tree_Item* item = tree ? tree->get_item_focus() : nullptr;
+  if (item && item->is_selected())
+    fltkTreeStartRenameEdit(ih, item);
+}
+
 class IupFltkTree : public Fl_Tree
 {
 public:
   Ihandle* iup_handle;
   Fl_Tree_Item* mark_start_node;
+  Fl_Tree_Item* rename_click_item;
 
   IupFltkTree(int x, int y, int w, int h, Ihandle* ih)
-    : Fl_Tree(x, y, w, h), iup_handle(ih), mark_start_node(nullptr) {}
+    : Fl_Tree(x, y, w, h), iup_handle(ih), mark_start_node(nullptr), rename_click_item(nullptr) {}
 
 protected:
   void draw() override
@@ -347,6 +357,16 @@ public:
       }
       case FL_PUSH:
       {
+        Fl::remove_timeout(fltkTreeRenameClickTimeout, iup_handle);
+        rename_click_item = nullptr;
+        if (Fl::event_button() == FL_LEFT_MOUSE && Fl::event_clicks() == 0 && iup_handle->data->show_rename == ITREE_RENAME_YES &&
+            !(Fl::event_state() & (FL_SHIFT | FL_CTRL)))
+        {
+          Fl_Tree_Item* item = find_clicked();
+          if (item && item == get_item_focus() && item->is_selected() && item->event_on_label(prefs()))
+            rename_click_item = item;
+        }
+
         iupfltkDragDropHandleEvent(this, iup_handle, event);
 
         if (iupfltkMouseButtonEvent(this, iup_handle, event))
@@ -397,6 +417,7 @@ public:
         return Fl_Tree::handle(event);
       case FL_DRAG:
       {
+        rename_click_item = nullptr;
         iupfltkMouseMoveEvent(this, iup_handle);
         if (iupfltkDragDropHandleEvent(this, iup_handle, event))
           return 1;
@@ -407,6 +428,9 @@ public:
         iupfltkDragDropHandleEvent(this, iup_handle, event);
         int ret = Fl_Tree::handle(event);
         iupfltkMouseButtonEvent(this, iup_handle, event);
+        if (rename_click_item && Fl::event_button() == FL_LEFT_MOUSE && find_clicked() == rename_click_item)
+          Fl::add_timeout(1.0, fltkTreeRenameClickTimeout, iup_handle);
+        rename_click_item = nullptr;
         return ret;
       }
       case FL_KEYBOARD:
@@ -1885,6 +1909,7 @@ static int fltkTreeMapMethod(Ihandle* ih)
 static void fltkTreeUnMapMethod(Ihandle* ih)
 {
   auto* tree = reinterpret_cast<IupFltkTree*>(ih->handle);
+  Fl::remove_timeout(fltkTreeRenameClickTimeout, ih);
   if (tree)
   {
     delete tree;

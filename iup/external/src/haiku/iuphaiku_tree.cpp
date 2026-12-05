@@ -17,6 +17,7 @@
 #include <ListItem.h>
 #include <Looper.h>
 #include <Message.h>
+#include <MessageRunner.h>
 #include <OutlineListView.h>
 #include <Point.h>
 #include <Rect.h>
@@ -39,6 +40,8 @@ extern "C" {
 }
 
 #include "iuphaiku_drv.h"
+
+#define IUPHAIKU_TREE_RENAME_CLICK 'IuTr'
 
 
 static int haikuTreeExtraItemHeight(BView* owner);
@@ -332,13 +335,33 @@ class IupHaikuTreeView : public BOutlineListView
 public:
   IupHaikuTreeView(Ihandle* ih)
     : BOutlineListView(BRect(0, 0, 0, 0), "iup_tree", B_SINGLE_SELECTION_LIST),
-      fIhandle(ih), fEditor(nullptr) {}
+      fIhandle(ih), fEditor(nullptr), fRenameRunner(nullptr), fRenameClick(-1) {}
+
+  ~IupHaikuTreeView() override { delete fRenameRunner; }
 
   void SetIhandle(Ihandle* ih) { fIhandle = ih; }
   Ihandle* GetIhandle() const { return fIhandle; }
 
   void StartRename(int id);
   void EndRename(bool apply, bool from_enter = false);
+
+  float TitleLeft(int32 idx)
+  {
+    auto* item = dynamic_cast<IupHaikuTreeItem*>(ItemAt(idx));
+    BRect frame = ItemFrame(idx);
+    /* ItemFrame is raw; BOutlineListView::DrawItem shifts left by LatchRect.right + our 2px + icon width. */
+    float left = LatchRect(frame, item ? item->OutlineLevel() : 0).right + 2;
+    BBitmap* img = item ? item->Image() : nullptr;
+    if (img) left += img->Bounds().Width() + 1 + 4;
+    return left;
+  }
+
+  void CancelRenameClick()
+  {
+    delete fRenameRunner;
+    fRenameRunner = nullptr;
+    fRenameClick = -1;
+  }
 
   BRect LatchRect(BRect itemRect, int32 level) const override
   {
@@ -430,6 +453,15 @@ protected:
 
   void MessageReceived(BMessage* msg) override
   {
+    if (msg->what == IUPHAIKU_TREE_RENAME_CLICK)
+    {
+      int32 idx = fRenameClick;
+      CancelRenameClick();
+      BListItem* item = idx >= 0 ? ItemAt(idx) : nullptr;
+      if (fIhandle && item && IsItemSelected(idx) && reinterpret_cast<InodeHandle*>(item) == iupdrvTreeGetFocusNode(fIhandle))
+        StartRename(iupTreeFindNodeId(fIhandle, reinterpret_cast<InodeHandle*>(item)));
+      return;
+    }
     if (fIhandle && iuphaikuHandleDropFiles(fIhandle, this, msg)) return;
     if (fIhandle && iuphaikuDnDMessageReceived(fIhandle, this, msg)) return;
     BOutlineListView::MessageReceived(msg);
@@ -448,6 +480,7 @@ public:
       msg->FindInt32("clicks", &clicks);
     }
 
+    CancelRenameClick();
     iuphaikuMouseButtonEvent(fIhandle, msg, where, 1);
 
     int32 idx = IndexOf(where);
@@ -482,6 +515,11 @@ public:
         return;
       }
 
+      if (clicks == 1 && tit && (buttons & B_PRIMARY_MOUSE_BUTTON) && fIhandle->data->show_rename == ITREE_RENAME_YES &&
+          !(modifiers() & (B_SHIFT_KEY | B_COMMAND_KEY | B_CONTROL_KEY)) && IsItemSelected(idx) &&
+          reinterpret_cast<InodeHandle*>(item) == iupdrvTreeGetFocusNode(fIhandle) && where.x >= TitleLeft(idx))
+        fRenameClick = idx;
+
       if (clicks >= 2 && tit && id >= 0)
       {
         const char* cb_name = (tit->Kind() == ITREE_LEAF) ? "EXECUTELEAF_CB" : "EXECUTEBRANCH_CB";
@@ -496,6 +534,14 @@ public:
   void MouseUp(BPoint where) override
   {
     BOutlineListView::MouseUp(where);
+    if (fRenameClick >= 0 && IndexOf(where) == fRenameClick)
+    {
+      bigtime_t speed;
+      if (get_click_speed(&speed) == B_OK)
+        fRenameRunner = new BMessageRunner(BMessenger(this), BMessage(IUPHAIKU_TREE_RENAME_CLICK), speed, 1);
+    }
+    else
+      fRenameClick = -1;
     if (fIhandle)
       iuphaikuMouseButtonEvent(fIhandle, Looper() ? Looper()->CurrentMessage() : nullptr, where, 0);
   }
@@ -509,6 +555,7 @@ public:
 
   bool InitiateDrag(BPoint where, int32 /*index*/, bool /*wasSelected*/) override
   {
+    CancelRenameClick();
     if (!fIhandle) return false;
     if (iupAttribGetBoolean(fIhandle, "DRAGSOURCE"))
       return iuphaikuDnDInitiateDrag(fIhandle, this, where);
@@ -549,6 +596,8 @@ public:
 private:
   Ihandle* fIhandle;
   IupHaikuTreeEditor* fEditor;
+  BMessageRunner* fRenameRunner;
+  int32 fRenameClick;
 };
 
 
@@ -600,10 +649,7 @@ void IupHaikuTreeView::StartRename(int id)
   int32 idx = IndexOf(item);
   if (idx < 0) return;
   BRect frame = ItemFrame(idx);
-  /* ItemFrame is raw; BOutlineListView::DrawItem shifts left by LatchRect.right + our 2px + icon width. */
-  frame.left = LatchRect(frame, item->OutlineLevel()).right + 2;
-  BBitmap* img = item->Image();
-  if (img) frame.left += img->Bounds().Width() + 1 + 4;
+  frame.left = TitleLeft(idx);
   char* rename_text = iupAttribGet(ih, "RENAMETEXT");
   fEditor = new IupHaikuTreeEditor(frame, this, id, rename_text ? rename_text : item->Title());
   iupAttribSet(ih, "RENAMETEXT", nullptr);

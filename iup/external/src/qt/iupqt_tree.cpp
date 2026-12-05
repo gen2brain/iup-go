@@ -1712,9 +1712,9 @@ static int qtTreeSetShowRenameAttrib(Ihandle* ih, const char* value)
   if (ih->handle)
   {
     auto* tree = reinterpret_cast<IupQtTree*>(ih->handle);
-    if (ih->data->show_rename == 1)
+    if (ih->data->show_rename == ITREE_RENAME_YES)
       tree->setEditTriggers(QAbstractItemView::SelectedClicked | QAbstractItemView::EditKeyPressed);
-    else if (ih->data->show_rename == 2)
+    else if (ih->data->show_rename == ITREE_RENAME_KEY)
       tree->setEditTriggers(QAbstractItemView::EditKeyPressed);
     else
       tree->setEditTriggers(QAbstractItemView::NoEditTriggers);
@@ -2174,9 +2174,9 @@ static int qtTreeMapMethod(Ihandle* ih)
     }
   }
 
-  if (ih->data->show_rename == 1)
+  if (ih->data->show_rename == ITREE_RENAME_YES)
     tree->setEditTriggers(QAbstractItemView::SelectedClicked | QAbstractItemView::EditKeyPressed);
-  else if (ih->data->show_rename == 2)
+  else if (ih->data->show_rename == ITREE_RENAME_KEY)
     tree->setEditTriggers(QAbstractItemView::EditKeyPressed);
   else
     tree->setEditTriggers(QAbstractItemView::NoEditTriggers);

@@ -893,7 +893,7 @@ static void wasmTreeCallMultiSelection(Ihandle* ih, int a, int b)
 EMSCRIPTEN_KEEPALIVE void iupwasmTreeRenameClick(int treeId, int rowId)
 {
   Ihandle* ih = iupwasmHandleFromId(treeId);
-  if (ih && ih->data->show_rename == 1 && iupdrvTreeGetFocusNode(ih) == (InodeHandle*)(intptr_t)rowId)
+  if (ih && ih->data->show_rename == ITREE_RENAME_YES && iupdrvTreeGetFocusNode(ih) == (InodeHandle*)(intptr_t)rowId)
     wasmTreeStartRename(ih, treeId, (InodeHandle*)(intptr_t)rowId);
 }
 
