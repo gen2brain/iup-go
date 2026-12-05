@@ -974,6 +974,7 @@ static void cocoaTouchTabsUnMapMethod(Ihandle* ih)
 
 static void cocoaTouchTabsLayoutUpdateMethod(Ihandle* ih)
 {
+	iupTabsUpdateEmptyVisible(ih);
 	iupdrvBaseLayoutUpdateMethod(ih);
 
 	IupCocoaTouchTabsView* root = cocoaTouchTabsGetRoot(ih);

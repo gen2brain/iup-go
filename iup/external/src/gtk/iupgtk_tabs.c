@@ -958,6 +958,7 @@ IUP_SDK_API void iupdrvTabsSetTabForeColor(Ihandle* ih, int pos, const char* col
 static void gtkTabsLayoutUpdateMethod(Ihandle* ih)
 {
   gtkTabsUpdateScrollable(ih);
+  iupTabsUpdateEmptyVisible(ih);
   iupdrvBaseLayoutUpdateMethod(ih);
 }
 

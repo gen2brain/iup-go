@@ -923,6 +923,7 @@ static void eflTabsLayoutUpdateMethod(Ihandle* ih)
   int current_tab;
   int pos;
 
+  iupTabsUpdateEmptyVisible(ih);
   iupdrvBaseLayoutUpdateMethod(ih);
 
   current_tab = iupdrvTabsGetCurrentTab(ih);

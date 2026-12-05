@@ -1362,6 +1362,7 @@ static void cocoaTabsLayoutUpdateMethod(Ihandle* ih)
 {
   if (!ih->handle) return;
 
+  iupTabsUpdateEmptyVisible(ih);
   iupdrvBaseLayoutUpdateMethod(ih);
 
   IupTabsRootView* root_view = (IupTabsRootView*)ih->handle;

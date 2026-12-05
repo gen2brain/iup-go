@@ -211,6 +211,8 @@ Called only when ALLOWREORDER=YES. Not supported in Motif.
 
 The Tabs can be created with no children and be dynamically filled using [IupAppend](../func/iup_append.md).
 
+An IupTabs without tabs takes no space and draws nothing, not even the tab strip. The strip appears when the first tab is added and the layout is refreshed with [IupRefresh](../func/iup_refresh.md). VISIBLE keeps the value set by the application.
+
 The ENTERWINDOW_CB and LEAVEWINDOW_CB callbacks are called only when the mouse enters or leaves the tabs buttons area.
 
 Its children automatically receive a name when the child is appended or inserted into the tabs.

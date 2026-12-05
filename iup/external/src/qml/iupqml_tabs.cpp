@@ -468,6 +468,7 @@ static void qmlTabsLayoutPages(Ihandle* ih)
 
 static void qmlTabsLayoutUpdateMethod(Ihandle* ih)
 {
+  iupTabsUpdateEmptyVisible(ih);
   iupdrvBaseLayoutUpdateMethod(ih);
   qmlTabsLayoutPages(ih);
 }

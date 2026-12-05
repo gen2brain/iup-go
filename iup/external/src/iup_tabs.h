@@ -21,6 +21,7 @@ char* iupTabsGetTabVisibleAttrib(Ihandle* ih, int pos);
 char* iupTabsGetTitleAttrib(Ihandle* ih, int pos);
 IUP_SDK_API char* iupTabsGetTabForeColor(Ihandle* ih, Ihandle* child, int pos);
 
+IUP_SDK_API void iupTabsUpdateEmptyVisible(Ihandle* ih);
 void iupTabsCheckCurrentTab(Ihandle* ih, int pos, int removed);
 void iupTabsSelectNearestTab(Ihandle* ih, int pos);
 

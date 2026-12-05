@@ -978,6 +978,7 @@ static void fltkTabsChildRemovedMethod(Ihandle* ih, Ihandle* child, int pos)
 
 static void fltkTabsLayoutUpdateMethod(Ihandle* ih)
 {
+  iupTabsUpdateEmptyVisible(ih);
   iupdrvBaseLayoutUpdateMethod(ih);
 
   auto* tabs = reinterpret_cast<IupFltkTabs*>(ih->handle);

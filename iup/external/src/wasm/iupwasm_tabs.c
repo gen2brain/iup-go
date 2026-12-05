@@ -517,7 +517,6 @@ IUP_SDK_API void iupdrvTabsInitClass(Iclass* ic)
 {
   ic->Map = wasmTabsMapMethod;
   ic->UnMap = iupdrvBaseUnMapMethod;
-  ic->LayoutUpdate = iupdrvBaseLayoutUpdateMethod;
   ic->ChildAdded = wasmTabsChildAddedMethod;
   ic->ChildRemoved = wasmTabsChildRemovedMethod;
 

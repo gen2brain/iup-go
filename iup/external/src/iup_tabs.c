@@ -14,6 +14,7 @@
 #include "iup_object.h"
 #include "iup_attrib.h"
 #include "iup_str.h"
+#include "iup_drv.h"
 #include "iup_drvfont.h"
 #include "iup_stdcontrols.h"
 #include "iup_tabs.h"
@@ -553,6 +554,39 @@ static int iTabsSetShowCloseAttrib(Ihandle* ih, const char* value)
 /* TABS - Methods                                                            */
 /* ------------------------------------------------------------------------- */
 
+static int iTabsWantVisible(Ihandle* ih)
+{
+  char* value = iupAttribGet(ih, "_IUPTABS_VISIBLE");
+  return value ? iupStrBoolean(value) : 1;
+}
+
+IUP_SDK_API void iupTabsUpdateEmptyVisible(Ihandle* ih)
+{
+  int visible = ih->firstchild ? iTabsWantVisible(ih) : 0;
+  if (iupdrvIsVisible(ih) != visible)
+    iupdrvSetVisible(ih, visible);
+}
+
+static void iTabsLayoutUpdateMethod(Ihandle* ih)
+{
+  iupTabsUpdateEmptyVisible(ih);
+  iupdrvBaseLayoutUpdateMethod(ih);
+}
+
+static char* iTabsGetVisibleAttrib(Ihandle* ih)
+{
+  if (!ih->firstchild)
+    return iupStrReturnBoolean(iTabsWantVisible(ih));
+  return iupStrReturnBoolean(iupdrvIsVisible(ih));
+}
+
+static int iTabsSetVisibleAttrib(Ihandle* ih, const char* value)
+{
+  iupAttribSet(ih, "_IUPTABS_VISIBLE", iupStrBoolean(value) ? "1" : "0");
+  iupdrvSetVisible(ih, ih->firstchild ? iupStrBoolean(value) : 0);
+  return 1;
+}
+
 static void iTabsComputeNaturalSizeMethod(Ihandle* ih, int* w, int* h, int* children_expand)
 {
   Ihandle* child;
@@ -560,6 +594,13 @@ static void iTabsComputeNaturalSizeMethod(Ihandle* ih, int* w, int* h, int* chil
   int decorwidth, decorheight;
   int childSizeAll = iupAttribGetBoolean(ih, "CHILDSIZEALL");
   Ihandle* current_child = childSizeAll? NULL: IupGetChild(ih, iupdrvTabsGetCurrentTab(ih));
+
+  if (!ih->firstchild)
+  {
+    *w = 0;
+    *h = 0;
+    return;
+  }
 
   /* calculate total children natural size (even for hidden children) */
   children_naturalwidth = 0;
@@ -790,7 +831,7 @@ Iclass* iupTabsNewClass(void)
   ic->SetChildrenCurrentSize     = iTabsSetChildrenCurrentSizeMethod;
   ic->SetChildrenPosition        = iTabsSetChildrenPositionMethod;
 
-  ic->LayoutUpdate = iupdrvBaseLayoutUpdateMethod;
+  ic->LayoutUpdate = iTabsLayoutUpdateMethod;
   ic->UnMap = iupdrvBaseUnMapMethod;
 
   /* IupTabs Callbacks */
@@ -808,6 +849,8 @@ Iclass* iupTabsNewClass(void)
 
   /* Visual */
   iupBaseRegisterVisualAttrib(ic);
+
+  iupClassRegisterAttribute(ic, "VISIBLE", iTabsGetVisibleAttrib, iTabsSetVisibleAttrib, "YES", "NO", IUPAF_NO_SAVE);
 
   /* IupTabs only */
   iupClassRegisterAttribute(ic, "VALUE", iTabsGetValueAttrib, iTabsSetValueAttrib, NULL, NULL, IUPAF_NOT_MAPPED|IUPAF_NO_INHERIT);
