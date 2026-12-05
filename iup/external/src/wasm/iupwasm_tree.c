@@ -890,6 +890,13 @@ static void wasmTreeCallMultiSelection(Ihandle* ih, int a, int b)
   }
 }
 
+EMSCRIPTEN_KEEPALIVE void iupwasmTreeRenameClick(int treeId, int rowId)
+{
+  Ihandle* ih = iupwasmHandleFromId(treeId);
+  if (ih && ih->data->show_rename == 1 && iupdrvTreeGetFocusNode(ih) == (InodeHandle*)(intptr_t)rowId)
+    wasmTreeStartRename(ih, treeId, (InodeHandle*)(intptr_t)rowId);
+}
+
 EMSCRIPTEN_KEEPALIVE void iupwasmTreeSelect(int treeId, int rowId, int ctrl, int shift)
 {
   Ihandle* ih = iupwasmHandleFromId(treeId);
@@ -900,13 +907,6 @@ EMSCRIPTEN_KEEPALIVE void iupwasmTreeSelect(int treeId, int rowId, int ctrl, int
   id = iupTreeFindNodeId(ih, (InodeHandle*)(intptr_t)rowId);
   if (id < 0)
     return;
-
-  if (!ctrl && !shift && ih->data->show_rename == 1 &&
-      iupdrvTreeGetFocusNode(ih) == (InodeHandle*)(intptr_t)rowId)
-  {
-    wasmTreeStartRename(ih, treeId, (InodeHandle*)(intptr_t)rowId);
-    return;
-  }
 
   cb = (IFnii)IupGetCallback(ih, "SELECTION_CB");
 

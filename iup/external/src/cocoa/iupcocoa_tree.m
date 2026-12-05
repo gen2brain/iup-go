@@ -538,6 +538,24 @@ static void cocoaTreeSetFocus(Ihandle* ih, int id);
 }
 #endif
 
+- (BOOL) executeAtEvent:(NSEvent*)event
+{
+  NSInteger row = [self rowAtPoint:[self convertPoint:[event locationInWindow] fromView:nil]];
+  IupCocoaTreeItem* item;
+  IFni cb;
+
+  if (!self.ih || row < 0)
+    return NO;
+
+  item = [self itemAtRow:row];
+  cb = (IFni)IupGetCallback(self.ih, [item kind] == ITREE_LEAF ? "EXECUTELEAF_CB" : "EXECUTEBRANCH_CB");
+  if (!cb)
+    return NO;
+
+  cb(self.ih, iupTreeFindNodeId(self.ih, (InodeHandle*)item));
+  return YES;
+}
+
 - (void) mouseDown:(NSEvent*)event
 {
   if (self.ih && !iupcocoaCommonBaseHandleControlMouseButton(self.ih, event, self, true))
@@ -551,37 +569,8 @@ static void cocoaTreeSetFocus(Ihandle* ih, int id);
   [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(beginRename) object:nil];
   [[self window] makeFirstResponder:self];
 #endif
-  if ([event clickCount] == 2)
-  {
-    NSPoint point = [self convertPoint:[event locationInWindow] fromView:nil];
-    NSInteger row = [self rowAtPoint:point];
-
-    if (row >= 0)
-    {
-      IupCocoaTreeItem* item = [self itemAtRow:row];
-      int kind = [item kind];
-      int item_id = iupTreeFindNodeId(self.ih, (InodeHandle*)item);
-
-      if (kind == ITREE_LEAF)
-      {
-        IFni cb = (IFni)IupGetCallback(self.ih, "EXECUTELEAF_CB");
-        if (cb)
-        {
-          cb(self.ih, item_id);
-          return;
-        }
-      }
-      else
-      {
-        IFni cb = (IFni)IupGetCallback(self.ih, "EXECUTEBRANCH_CB");
-        if (cb)
-        {
-          cb(self.ih, item_id);
-          return;
-        }
-      }
-    }
-  }
+  if ([event clickCount] == 2 && [self executeAtEvent:event])
+    return;
 
   [super mouseDown:event];
 
@@ -590,7 +579,9 @@ static void cocoaTreeSetFocus(Ihandle* ih, int id);
     iupcocoaCommonBaseHandleControlMouseButton(self.ih, up_event, self, false);
 
 #ifdef GNUSTEP
-  if (rename_click && [self selectedRow] == click_row)
+  if (up_event && [up_event type] == NSEventTypeLeftMouseUp && [up_event clickCount] == 2)
+    [self executeAtEvent:up_event];
+  else if (rename_click && [self selectedRow] == click_row)
     [self performSelector:@selector(beginRename) withObject:nil afterDelay:[NSEvent doubleClickInterval]];
 #endif
 }

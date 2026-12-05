@@ -819,6 +819,67 @@ iupgtk4TreeTakeFocus(Ihandle* ih)
 }
 
 static void
+iupgtk4TreeStartRenameNode(Ihandle* ih, IupGtk4TreeNode* node)
+{
+  GtkListItem* list_item;
+
+  if (!ih->data->show_rename || !node)
+    return;
+
+  list_item = g_object_get_data(G_OBJECT(node), "_iup_list_item");
+  if (list_item)
+    iupgtk4TreeStartRenameEditing(list_item);
+}
+
+static void
+iupgtk4TreeCancelRenameClick(Ihandle* ih)
+{
+  guint source = (guint)iupAttribGetInt(ih, "_IUPGTK4_RENAME_TIMER");
+  if (source)
+    g_source_remove(source);
+  iupAttribSet(ih, "_IUPGTK4_RENAME_TIMER", NULL);
+}
+
+static gboolean
+iupgtk4TreeRenameClickTimeout(gpointer user_data)
+{
+  Ihandle* ih = (Ihandle*)user_data;
+  iupAttribSet(ih, "_IUPGTK4_RENAME_TIMER", NULL);
+  iupgtk4TreeStartRenameNode(ih, iupgtk4TreeGetNodeFromId(ih, IupGetInt(ih, "VALUE")));
+  return G_SOURCE_REMOVE;
+}
+
+static void
+iupgtk4TreeLabelClickReleased(GtkGestureClick* gesture, int n_press, double x, double y, gpointer user_data)
+{
+  GtkListItem* list_item = GTK_LIST_ITEM(user_data);
+  GtkTreeListRow* row = gtk_list_item_get_item(list_item);
+  gpointer item;
+  Ihandle* ih;
+
+  if (!row)
+    return;
+
+  item = gtk_tree_list_row_get_item(row);
+  if (!item)
+    return;
+
+  ih = IUP_GTK4_TREE_NODE(item)->ih;
+  if (n_press == 1 && iupAttribGet(ih, "_IUPGTK4_RENAME_CLICK") == (char*)item)
+  {
+    int time;
+    g_object_get(gtk_widget_get_settings(ih->handle), "gtk-double-click-time", &time, NULL);
+    iupAttribSetInt(ih, "_IUPGTK4_RENAME_TIMER", (int)g_timeout_add((guint)time, iupgtk4TreeRenameClickTimeout, ih));
+  }
+  iupAttribSet(ih, "_IUPGTK4_RENAME_CLICK", NULL);
+
+  g_object_unref(item);
+  (void)gesture;
+  (void)x;
+  (void)y;
+}
+
+static void
 iupgtk4TreeLabelClickPressed(GtkGestureClick* gesture, int n_press, double x, double y, gpointer user_data)
 {
   GtkListItem* list_item = GTK_LIST_ITEM(user_data);
@@ -850,29 +911,15 @@ iupgtk4TreeLabelClickPressed(GtkGestureClick* gesture, int n_press, double x, do
     return;
   }
 
-  if (button == GDK_BUTTON_PRIMARY && ih->data->show_rename == 1)
+  iupgtk4TreeCancelRenameClick(ih);
+  iupAttribSet(ih, "_IUPGTK4_RENAME_CLICK", NULL);
+
+  if (button == GDK_BUTTON_PRIMARY && n_press == 1 && ih->data->show_rename == 1 &&
+      gtk_list_item_get_selected(list_item) && id == IupGetInt(ih, "VALUE"))
   {
-    gboolean is_selected = gtk_list_item_get_selected(list_item);
-
-    if ((is_selected && n_press == 1) || n_press == 2)
-    {
-      gtk_gesture_set_state(GTK_GESTURE(gesture), GTK_EVENT_SEQUENCE_CLAIMED);
-      iupgtk4TreeStartRenameEditing(list_item);
-      g_object_unref(item);
-      return;
-    }
-    else
-    {
-      gtk_gesture_set_state(GTK_GESTURE(gesture), GTK_EVENT_SEQUENCE_CLAIMED);
-
-      GtkWidget* listview = ih->handle;
-      GtkSelectionModel* selection = gtk_list_view_get_model(GTK_LIST_VIEW(listview));
-      guint position = gtk_list_item_get_position(list_item);
-      gtk_selection_model_select_item(selection, position, TRUE);
-
-      g_object_unref(item);
-      return;
-    }
+    GdkModifierType state = gtk_event_controller_get_current_event_state(GTK_EVENT_CONTROLLER(gesture));
+    if (!(state & (GDK_SHIFT_MASK | GDK_CONTROL_MASK)))
+      iupAttribSet(ih, "_IUPGTK4_RENAME_CLICK", (char*)item);
   }
 
   g_object_unref(item);
@@ -1017,6 +1064,7 @@ iupgtk4TreeSetupCb(GtkListItemFactory* factory, GtkListItem* list_item, gpointer
     click_gesture = gtk_gesture_click_new();
     gtk_gesture_single_set_button(GTK_GESTURE_SINGLE(click_gesture), 0);
     g_signal_connect(click_gesture, "pressed", G_CALLBACK(iupgtk4TreeLabelClickPressed), list_item);
+    g_signal_connect(click_gesture, "released", G_CALLBACK(iupgtk4TreeLabelClickReleased), list_item);
     gtk_widget_add_controller(label, GTK_EVENT_CONTROLLER(click_gesture));
 
     g_object_set_data(G_OBJECT(overlay), "iup-list-item", list_item);
@@ -1383,6 +1431,8 @@ iupgtk4TreeRowActivated(GtkListView* list_view, guint position, gpointer user_da
   Ihandle* ih = (Ihandle*)user_data;
   GtkTreeListModel* tree_model = GTK_TREE_LIST_MODEL(iupAttribGet(ih, "_IUPGTK4_TREE_MODEL"));
 
+  iupgtk4TreeCancelRenameClick(ih);
+
   GtkTreeListRow* row = gtk_tree_list_model_get_row(tree_model, position);
   if (!row)
     return;
@@ -1428,6 +1478,7 @@ iupgtk4TreeButtonPressed(GtkGestureClick* gesture, int n_press, double x, double
   int button = gtk_gesture_single_get_current_button(GTK_GESTURE_SINGLE(gesture));
 
   iupgtk4TreeTakeFocus(ih);
+  iupgtk4TreeCancelRenameClick(ih);
 
   iupgtk4ButtonPressed(gesture, n_press, x, y, ih);
 
@@ -1441,19 +1492,6 @@ iupgtk4TreeButtonPressed(GtkGestureClick* gesture, int n_press, double x, double
         cbRightClick(ih, id);
     }
   }
-}
-
-static void
-iupgtk4TreeStartRenameNode(Ihandle* ih, IupGtk4TreeNode* node)
-{
-  GtkListItem* list_item;
-
-  if (!ih->data->show_rename || !node)
-    return;
-
-  list_item = g_object_get_data(G_OBJECT(node), "_iup_list_item");
-  if (list_item)
-    iupgtk4TreeStartRenameEditing(list_item);
 }
 
 static gboolean
@@ -1880,6 +1918,8 @@ static void gtkTreeUnMapMethod(Ihandle* ih)
   GtkListView* list_view = GTK_LIST_VIEW(ih->handle);
 
   ih->data->node_count = 0;
+
+  iupgtk4TreeCancelRenameClick(ih);
 
   /* Disconnect the model from the ListView BEFORE destroying anything */
   if (list_view)

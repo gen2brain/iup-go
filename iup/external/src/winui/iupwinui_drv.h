@@ -484,6 +484,13 @@ struct IupWinUITreeAux
   winrt::event_token layoutUpdatedToken{};
   winrt::event_token containerContentChangingToken{};
   winrt::Windows::Foundation::IInspectable toggleTappedHandler{nullptr};
+  winrt::Windows::Foundation::IInspectable invokePressHandler{nullptr};
+  winrt::Windows::Foundation::IInspectable invokeKeyHandler{nullptr};
+  winrt::Microsoft::UI::Dispatching::DispatcherQueueTimer renameTimer{nullptr};
+  int renameClickId{-1};
+  bool invokeByPointer{false};
+  bool invokeByEnter{false};
+  ULONGLONG lastPointerInvoke{0};
   IupWinUIPointerHandlers pointerHandlers;
   bool namesDirty;
 

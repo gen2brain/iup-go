@@ -262,8 +262,18 @@
       row.appendChild(icon); row.appendChild(ttl);
       row.__iupTitleEl = ttl; row.__iupExpEl = exp; row.__iupIndent = indent; row.__iupIcon = icon;
       exp.addEventListener('mousedown', function (e) { e.stopPropagation(); D('iupwasmTreeEvent', treeId, rowId, 1); });
-      row.addEventListener('mousedown', function (e) { if (e.button === 2) return; D('iupwasmTreeSelect', treeId, rowId, e.ctrlKey ? 1 : 0, e.shiftKey ? 1 : 0); });
-      row.addEventListener('dblclick', function () { D('iupwasmTreeEvent', treeId, rowId, row.__iupKind === 1 ? 2 : 4); });
+      row.addEventListener('mousedown', function (e) {
+        if (e.button === 2) return;
+        clearTimeout(tree.__iupRenameTimer);
+        tree.__iupRenameArm = (e.button === 0 && e.detail === 1 && !e.ctrlKey && !e.shiftKey && tree.__iupTreeFocus === rowId) ? rowId : 0;
+        D('iupwasmTreeSelect', treeId, rowId, e.ctrlKey ? 1 : 0, e.shiftKey ? 1 : 0);
+      });
+      row.addEventListener('mouseup', function (e) {
+        if (e.button !== 0 || tree.__iupRenameArm !== rowId) return;
+        tree.__iupRenameArm = 0;
+        tree.__iupRenameTimer = setTimeout(function () { D('iupwasmTreeRenameClick', treeId, rowId); }, 500);
+      });
+      row.addEventListener('dblclick', function () { clearTimeout(tree.__iupRenameTimer); D('iupwasmTreeEvent', treeId, rowId, row.__iupKind === 1 ? 2 : 4); });
       row.addEventListener('contextmenu', function (e) { e.preventDefault(); D('iupwasmTreeEvent', treeId, rowId, 3); });
       return row;
     }

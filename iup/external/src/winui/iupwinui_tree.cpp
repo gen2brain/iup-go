@@ -436,6 +436,20 @@ static void winuiTreeCollapsedHandler(Ihandle* ih, TreeViewNode const& node)
   winuiTreeUpdateBranchImage(ih, node, id);
 }
 
+static TreeViewNode winuiTreeNodeFromSource(Ihandle* ih, IInspectable const& original_source)
+{
+  TreeView tv = winuiTreeGetTreeView(ih);
+  DependencyObject source = original_source.try_as<DependencyObject>();
+  while (tv && source)
+  {
+    auto tvi = source.try_as<Controls::TreeViewItem>();
+    if (tvi)
+      return tv.NodeFromContainer(tvi);
+    source = Media::VisualTreeHelper::GetParent(source);
+  }
+  return nullptr;
+}
+
 static void winuiTreeItemInvokedHandler(Ihandle* ih, TreeViewNode const& node)
 {
   if (!node)
@@ -1824,6 +1838,31 @@ static int winuiTreeSetRenameAttrib(Ihandle* ih, const char* value)
   return 0;
 }
 
+static void winuiTreeCancelRenameClick(IupWinUITreeAux* aux)
+{
+  if (aux->renameTimer)
+    aux->renameTimer.Stop();
+}
+
+static void winuiTreeStartRenameClick(Ihandle* ih, IupWinUITreeAux* aux)
+{
+  Microsoft::UI::Dispatching::DispatcherQueue dq = Microsoft::UI::Dispatching::DispatcherQueue::GetForCurrentThread();
+  if (!aux->renameTimer)
+  {
+    if (!dq)
+      return;
+    aux->renameTimer = dq.CreateTimer();
+    aux->renameTimer.IsRepeating(false);
+    aux->renameTimer.Tick([ih](Microsoft::UI::Dispatching::DispatcherQueueTimer const&, IInspectable const&) {
+      auto* a = iupObjectCheck(ih) ? winuiGetAux<IupWinUITreeAux>(ih, IUPWINUI_TREE_AUX) : nullptr;
+      if (a && a->currentId >= 0 && !(GetKeyState(VK_LBUTTON) & 0x8000))
+        winuiTreeSetRenameAttrib(ih, nullptr);
+    });
+  }
+  aux->renameTimer.Interval(std::chrono::milliseconds(GetDoubleClickTime()));
+  aux->renameTimer.Start();
+}
+
 /****************************************************************************
  * Image Attribute Handlers
  ****************************************************************************/
@@ -2398,10 +2437,65 @@ static int winuiTreeMapMethod(Ihandle* ih)
 
   aux->itemInvokedToken = treeView.ItemInvoked([ih](TreeView const&, TreeViewItemInvokedEventArgs const& args) {
     TreeViewNode node = args.InvokedItem().try_as<TreeViewNode>();
+    auto* a = winuiGetAux<IupWinUITreeAux>(ih, IUPWINUI_TREE_AUX);
+    bool by_pointer = a && a->invokeByPointer;
+    bool by_enter = a && a->invokeByEnter;
+    int click_id = a ? a->renameClickId : -1;
+    if (a)
+    {
+      a->invokeByPointer = false;
+      a->invokeByEnter = false;
+      a->renameClickId = -1;
+    }
+
     if (ih->data->mark_mode == ITREE_MARK_MULTIPLE)
       winuiTreeClickMark(ih, node);
-    winuiTreeItemInvokedHandler(ih, node);
+
+    if (by_enter)
+      winuiTreeItemInvokedHandler(ih, node);
+    else if (by_pointer && a)
+    {
+      ULONGLONG now = GetTickCount64();
+      bool second_click = now - a->lastPointerInvoke <= GetDoubleClickTime();
+      a->lastPointerInvoke = now;
+      if (!second_click && click_id >= 0 && click_id == winuiTreeFindNodeId(ih, node))
+        winuiTreeStartRenameClick(ih, a);
+    }
   });
+
+  aux->invokePressHandler = box_value(PointerEventHandler([ih](IInspectable const&, PointerRoutedEventArgs const& args) {
+    auto* a = winuiGetAux<IupWinUITreeAux>(ih, IUPWINUI_TREE_AUX);
+    if (!a)
+      return;
+    winuiTreeCancelRenameClick(a);
+    a->invokeByPointer = true;
+    a->invokeByEnter = false;
+    a->renameClickId = -1;
+
+    TreeView tv = winuiTreeGetTreeView(ih);
+    TreeViewNode node = winuiTreeNodeFromSource(ih, args.OriginalSource());
+    uint32_t index;
+    if (tv && node && ih->data->show_rename == 1 &&
+        args.GetCurrentPoint(nullptr).Properties().IsLeftButtonPressed() &&
+        !(GetKeyState(VK_SHIFT) & 0x8000) && !(GetKeyState(VK_CONTROL) & 0x8000) &&
+        tv.SelectedNodes().IndexOf(node, index))
+    {
+      int id = winuiTreeFindNodeId(ih, node);
+      if (id >= 0 && id == a->currentId)
+        a->renameClickId = id;
+    }
+  }));
+  treeView.AddHandler(UIElement::PointerPressedEvent(), aux->invokePressHandler, true);
+
+  aux->invokeKeyHandler = box_value(KeyEventHandler([ih](IInspectable const&, KeyRoutedEventArgs const& args) {
+    auto* a = winuiGetAux<IupWinUITreeAux>(ih, IUPWINUI_TREE_AUX);
+    if (!a)
+      return;
+    winuiTreeCancelRenameClick(a);
+    a->invokeByPointer = false;
+    a->invokeByEnter = args.Key() == Windows::System::VirtualKey::Enter;
+  }));
+  treeView.AddHandler(UIElement::KeyDownEvent(), aux->invokeKeyHandler, true);
 
   aux->selectionChangedToken = treeView.SelectionChanged([ih](TreeView const&, TreeViewSelectionChangedEventArgs const&) {
     winuiTreeUpdateFocusRing(ih);
@@ -2488,30 +2582,13 @@ static int winuiTreeMapMethod(Ihandle* ih)
   });
 
   aux->doubleTappedToken = treeView.DoubleTapped([ih](IInspectable const&, DoubleTappedRoutedEventArgs const& args) {
-    if (ih->data->show_rename != 1)
-      return;
+    auto* a = winuiGetAux<IupWinUITreeAux>(ih, IUPWINUI_TREE_AUX);
+    if (a)
+      winuiTreeCancelRenameClick(a);
 
-    TreeView tv = winuiTreeGetTreeView(ih);
-    if (!tv)
-      return;
-
-    DependencyObject source = args.OriginalSource().try_as<DependencyObject>();
-    while (source)
-    {
-      auto tvi = source.try_as<Controls::TreeViewItem>();
-      if (tvi)
-      {
-        TreeViewNode node = tv.NodeFromContainer(tvi);
-        if (node)
-        {
-          int id = winuiTreeFindNodeId(ih, node);
-          if (id >= 0)
-            winuiTreeSetRenameAttrib(ih, nullptr);
-        }
-        break;
-      }
-      source = Media::VisualTreeHelper::GetParent(source);
-    }
+    TreeViewNode node = winuiTreeNodeFromSource(ih, args.OriginalSource());
+    if (node)
+      winuiTreeItemInvokedHandler(ih, node);
   });
 
   if (ih->data->show_toggle)
@@ -2622,6 +2699,10 @@ static void winuiTreeUnMapMethod(Ihandle* ih)
         treeView.DoubleTapped(aux->doubleTappedToken);
       if (aux->toggleTappedHandler)
         treeView.RemoveHandler(UIElement::TappedEvent(), aux->toggleTappedHandler);
+      if (aux->invokePressHandler)
+        treeView.RemoveHandler(UIElement::PointerPressedEvent(), aux->invokePressHandler);
+      if (aux->invokeKeyHandler)
+        treeView.RemoveHandler(UIElement::KeyDownEvent(), aux->invokeKeyHandler);
       if (aux->gotFocusToken)
         treeView.GotFocus(aux->gotFocusToken);
       if (aux->lostFocusToken)
@@ -2641,6 +2722,12 @@ static void winuiTreeUnMapMethod(Ihandle* ih)
 
     iupwinuiRemoveFromParent(ih);
     winuiReleaseHandle<TreeView>(ih);
+  }
+
+  if (aux && aux->renameTimer)
+  {
+    aux->renameTimer.Stop();
+    aux->renameTimer = nullptr;
   }
 
   winuiFreeAux<IupWinUITreeAux>(ih, IUPWINUI_TREE_AUX);

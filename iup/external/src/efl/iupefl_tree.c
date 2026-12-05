@@ -257,8 +257,6 @@ static void eflTreeSelectedCallback(void* data, Evas_Object* obj, void* event_in
     return;
   }
 
-  iupAttribSet(ih, "_IUP_EFL_PENDING_RENAME_ITEM", NULL);
-
   id = iupTreeFindNodeId(ih, (InodeHandle*)item);
   if (ih->data->mark_mode == ITREE_MARK_MULTIPLE && id >= 0)
     iupAttribSetInt(ih, "_IUPEFL_TREE_ANCHOR", id);
@@ -617,50 +615,67 @@ static void eflTreeKeyDownCallback(void* data, const Efl_Event* ev)
   }
 }
 
+static void eflTreeCancelRenameClick(Ihandle* ih)
+{
+  Ecore_Timer* timer = (Ecore_Timer*)iupAttribGet(ih, "_IUPEFL_RENAME_TIMER");
+  if (timer)
+    ecore_timer_del(timer);
+  iupAttribSet(ih, "_IUPEFL_RENAME_TIMER", NULL);
+}
+
+static Eina_Bool eflTreeRenameClickTimeout(void* data)
+{
+  Ihandle* ih = (Ihandle*)data;
+  Elm_Object_Item* item = (Elm_Object_Item*)iupAttribGet(ih, "_IUPEFL_RENAME_ITEM");
+
+  iupAttribSet(ih, "_IUPEFL_RENAME_TIMER", NULL);
+  iupAttribSet(ih, "_IUPEFL_RENAME_ITEM", NULL);
+
+  if (item && iupTreeFindNodeId(ih, (InodeHandle*)item) >= 0 && elm_genlist_item_selected_get(item))
+    eflTreeStartRenameEdit(ih, item);
+  return ECORE_CALLBACK_CANCEL;
+}
+
 static void eflTreeClickCallback(void* data, const Efl_Event* ev)
 {
   Ihandle* ih = (Ihandle*)data;
   Efl_Input_Pointer* pointer = ev->info;
   Elm_Object_Item* item;
-  Elm_Object_Item* selected;
   Eina_Position2D pos;
-  int button;
 
-  button = efl_input_pointer_button_get(pointer);
-  if (button != 1)
-    return;
+  eflTreeCancelRenameClick(ih);
+  iupAttribSet(ih, "_IUPEFL_RENAME_ITEM", NULL);
 
-  if (ih->data->show_rename != 1)
-    return;
-
-  if (iupAttribGet(ih, "_IUP_EFL_EDITING_ENTRY"))
+  if (efl_input_pointer_button_get(pointer) != 1 || ih->data->show_rename != 1 ||
+      efl_input_pointer_double_click_get(pointer) || iupAttribGet(ih, "_IUP_EFL_EDITING_ENTRY") ||
+      efl_input_modifier_enabled_get(pointer, EFL_INPUT_MODIFIER_SHIFT, NULL) ||
+      efl_input_modifier_enabled_get(pointer, EFL_INPUT_MODIFIER_CONTROL, NULL))
     return;
 
   pos = efl_input_pointer_position_get(pointer);
-
   item = elm_genlist_at_xy_item_get(ev->object, pos.x, pos.y, NULL);
-  if (!item)
+  if (item && elm_genlist_item_selected_get(item) && (InodeHandle*)item == iupdrvTreeGetFocusNode(ih))
+    iupAttribSet(ih, "_IUPEFL_RENAME_ITEM", (char*)item);
+}
+
+static void eflTreeClickReleaseCallback(void* data, const Efl_Event* ev)
+{
+  Ihandle* ih = (Ihandle*)data;
+  Efl_Input_Pointer* pointer = ev->info;
+  Elm_Object_Item* item = (Elm_Object_Item*)iupAttribGet(ih, "_IUPEFL_RENAME_ITEM");
+  Eina_Position2D pos;
+
+  if (!item || efl_input_pointer_button_get(pointer) != 1)
     return;
 
-  selected = elm_genlist_selected_item_get(ev->object);
-  if (item == selected)
+  pos = efl_input_pointer_position_get(pointer);
+  if (elm_genlist_at_xy_item_get(ev->object, pos.x, pos.y, NULL) != item)
   {
-    Elm_Object_Item* pending = (Elm_Object_Item*)iupAttribGet(ih, "_IUP_EFL_PENDING_RENAME_ITEM");
-    if (pending == item)
-    {
-      iupAttribSet(ih, "_IUP_EFL_PENDING_RENAME_ITEM", NULL);
-      eflTreeStartRenameEdit(ih, item);
-      efl_input_processed_set(pointer, EINA_TRUE);
-    }
-    else
-    {
-      iupAttribSet(ih, "_IUP_EFL_PENDING_RENAME_ITEM", (char*)item);
-    }
+    iupAttribSet(ih, "_IUPEFL_RENAME_ITEM", NULL);
+    return;
   }
-  else
-  {
-    iupAttribSet(ih, "_IUP_EFL_PENDING_RENAME_ITEM", NULL);
-  }
+
+  iupAttribSet(ih, "_IUPEFL_RENAME_TIMER", (char*)ecore_timer_add(0.25, eflTreeRenameClickTimeout, ih));
 }
 
 /****************************************************************
@@ -2734,6 +2749,7 @@ static int eflTreeMapMethod(Ihandle* ih)
 
   efl_event_callback_add(tree, EFL_EVENT_POINTER_DOWN, eflTreeRightClickCallback, ih);
   efl_event_callback_add(tree, EFL_EVENT_POINTER_DOWN, eflTreeClickCallback, ih);
+  efl_event_callback_add(tree, EFL_EVENT_POINTER_UP, eflTreeClickReleaseCallback, ih);
   efl_event_callback_add(tree, EFL_EVENT_KEY_DOWN, eflTreeKeyDownCallback, ih);
 
   iupeflBaseAddCallbacks(ih, tree);
@@ -2772,6 +2788,8 @@ static void eflTreeUnMapMethod(Ihandle* ih)
     iupAttribSet(ih, "_IUPEFL_TREE_SELFOCUS_JOB", NULL);
   }
 
+  eflTreeCancelRenameClick(ih);
+  iupAttribSet(ih, "_IUPEFL_RENAME_ITEM", NULL);
   eflTreeEndRenameEdit(ih, 0);
 
   if (tree)
@@ -2793,6 +2811,7 @@ static void eflTreeUnMapMethod(Ihandle* ih)
     evas_object_smart_callback_del(tree, "clicked,double", eflTreeDoubleClickCallback);
     efl_event_callback_del(tree, EFL_EVENT_POINTER_DOWN, eflTreeRightClickCallback, ih);
     efl_event_callback_del(tree, EFL_EVENT_POINTER_DOWN, eflTreeClickCallback, ih);
+    efl_event_callback_del(tree, EFL_EVENT_POINTER_UP, eflTreeClickReleaseCallback, ih);
     efl_event_callback_del(tree, EFL_EVENT_KEY_DOWN, eflTreeKeyDownCallback, ih);
     efl_event_callback_del(tree, EFL_UI_FOCUS_OBJECT_EVENT_FOCUS_CHANGED, eflTreeFocusHighlightChanged, ih);
     {

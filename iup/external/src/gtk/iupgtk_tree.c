@@ -1897,11 +1897,9 @@ static int gtkTreeSetRenameAttrib(Ihandle* ih, const char* value)
     {
       GtkCellRenderer* renderer_txt = (GtkCellRenderer*)iupAttribGet(ih, "_IUPGTK_RENDERER_TEXT");
       gtk_tree_model_get_iter(gtk_tree_view_get_model(GTK_TREE_VIEW(ih->handle)), &iterItem, path);
-      if (ih->data->show_rename == 2)
-        g_object_set(G_OBJECT(renderer_txt), "editable", TRUE, NULL);
+      g_object_set(G_OBJECT(renderer_txt), "editable", TRUE, NULL);
       gtkTreeSetFocus(ih, path, &iterItem, TRUE); /* start editing */
-      if (ih->data->show_rename == 2)
-        g_object_set(G_OBJECT(renderer_txt), "editable", FALSE, NULL);
+      g_object_set(G_OBJECT(renderer_txt), "editable", FALSE, NULL);
       gtk_tree_path_free(path);
     }
   }
@@ -2089,13 +2087,6 @@ static int gtkTreeSetFgColorAttrib(Ihandle* ih, const char* value)
 static int gtkTreeSetShowRenameAttrib(Ihandle* ih, const char* value)
 {
   ih->data->show_rename = iupTreeShowRenameValue(value);
-
-  if (ih->handle)
-  {
-    GtkCellRenderer* renderer_txt = (GtkCellRenderer*)iupAttribGet(ih, "_IUPGTK_RENDERER_TEXT");
-    g_object_set(G_OBJECT(renderer_txt), "editable", ih->data->show_rename == 1, NULL);
-  }
-
   return 0;
 }
 
@@ -2756,8 +2747,78 @@ static int gtkTreeIsBranchButton(GtkTreeModel* model, GtkTreeIter* iter, int cel
   return 0;
 }
 
+static void gtkTreeCancelRenameClick(Ihandle* ih)
+{
+  guint source = (guint)iupAttribGetInt(ih, "_IUPGTK_RENAME_TIMER");
+  if (source)
+    g_source_remove(source);
+  iupAttribSet(ih, "_IUPGTK_RENAME_TIMER", NULL);
+  iupAttribSet(ih, "_IUPGTK_RENAME_CLICK", NULL);
+}
+
+static gboolean gtkTreeRenameClickTimeout(gpointer data)
+{
+  Ihandle* ih = (Ihandle*)data;
+  iupAttribSet(ih, "_IUPGTK_RENAME_TIMER", NULL);
+  gtkTreeSetRenameAttrib(ih, NULL);
+  return FALSE;
+}
+
+static int gtkTreeIsRenameClick(Ihandle* ih, GdkEventButton* evt)
+{
+  GtkTreeView* treeview = GTK_TREE_VIEW(ih->handle);
+  GtkTreeModel* model = gtk_tree_view_get_model(treeview);
+  GtkCellRenderer* renderer_txt = (GtkCellRenderer*)iupAttribGet(ih, "_IUPGTK_RENDERER_TEXT");
+  GtkTreePath *path, *cursor = NULL;
+  GtkTreeViewColumn* column;
+  int ret = 0;
+
+  if (!gtk_tree_view_get_path_at_pos(treeview, (gint)evt->x, (gint)evt->y, &path, &column, NULL, NULL))
+    return 0;
+
+  gtk_tree_view_get_cursor(treeview, &cursor, NULL);
+  if (cursor && gtk_tree_path_compare(path, cursor) == 0 &&
+      gtk_tree_selection_path_is_selected(gtk_tree_view_get_selection(treeview), path))
+  {
+    GdkRectangle cell_area;
+    GtkTreeIter iter;
+    gint start, width;
+
+    gtk_tree_model_get_iter(model, &iter, path);
+    gtk_tree_view_get_cell_area(treeview, path, column, &cell_area);
+    gtk_tree_view_column_cell_set_cell_data(column, model, &iter, FALSE, FALSE);
+    if (gtk_tree_view_column_cell_get_position(column, renderer_txt, &start, &width) &&
+        (int)evt->x >= cell_area.x + start && (int)evt->x < cell_area.x + start + width)
+      ret = 1;
+  }
+
+  if (cursor)
+    gtk_tree_path_free(cursor);
+  gtk_tree_path_free(path);
+  return ret;
+}
+
 static gboolean gtkTreeButtonEvent(GtkWidget* treeview, GdkEventButton* evt, Ihandle* ih)
 {
+  if (evt->type != GDK_BUTTON_RELEASE)
+  {
+    gtkTreeCancelRenameClick(ih);
+
+    if (evt->type == GDK_BUTTON_PRESS && evt->button == 1 && ih->data->show_rename == 1 &&
+        !(evt->state & (GDK_SHIFT_MASK | GDK_CONTROL_MASK)) && gtkTreeIsRenameClick(ih, evt))
+      iupAttribSet(ih, "_IUPGTK_RENAME_CLICK", "1");
+  }
+  else if (evt->button == 1 && iupAttribGet(ih, "_IUPGTK_RENAME_CLICK"))
+  {
+    iupAttribSet(ih, "_IUPGTK_RENAME_CLICK", NULL);
+    if (gtkTreeIsRenameClick(ih, evt))
+    {
+      gint time;
+      g_object_get(gtk_widget_get_settings(treeview), "gtk-double-click-time", &time, NULL);
+      iupAttribSetInt(ih, "_IUPGTK_RENAME_TIMER", (int)g_timeout_add((guint)time, gtkTreeRenameClickTimeout, ih));
+    }
+  }
+
   if (iupgtkButtonEvent(treeview, evt, ih) == TRUE)
     return TRUE;
 
@@ -3266,9 +3327,6 @@ static int gtkTreeMapMethod(Ihandle* ih)
 #endif
   iupAttribSet(ih, "_IUPGTK_RENDERER_TEXT", (char*)renderer_txt);
 
-  if (ih->data->show_rename == 1)
-    g_object_set(G_OBJECT(renderer_txt), "editable", TRUE, NULL);
-
   g_object_set(G_OBJECT(renderer_txt), "xpad", 0, NULL);
   g_object_set(G_OBJECT(renderer_txt), "ypad", 0, NULL);
   gtk_tree_view_append_column(GTK_TREE_VIEW(ih->handle), column);
@@ -3394,6 +3452,8 @@ static void gtkTreeUnMapMethod(Ihandle* ih)
   GdkPixbuf* pixbuf;
 
   ih->data->node_count = 0;
+
+  gtkTreeCancelRenameClick(ih);
 
   pixbuf = (GdkPixbuf*)iupAttribGet(ih, "_IUPGTK_THEMED_LEAF");
   if (pixbuf)
