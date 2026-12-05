@@ -227,6 +227,12 @@
       return null;
     }
 
+    function treeMarkedCount(tree) {
+      var n = 0;
+      for (var i = 0; i < tree.children.length; i++) if (tree.children[i].__iupMarked) n++;
+      return n;
+    }
+
     // cloneNode drops listeners, so they are rebuilt per row.
     function buildTreeRow(tree, treeId, rowId, isBranch, title) {
       var row = document.createElement('div');
@@ -266,9 +272,11 @@
         if (e.button === 2) return;
         clearTimeout(tree.__iupRenameTimer);
         tree.__iupRenameArm = (e.button === 0 && e.detail === 1 && !e.ctrlKey && !e.shiftKey && tree.__iupTreeFocus === rowId) ? rowId : 0;
-        D('iupwasmTreeSelect', treeId, rowId, e.ctrlKey ? 1 : 0, e.shiftKey ? 1 : 0);
+        tree.__iupDeferSelect = (e.button === 0 && !e.ctrlKey && !e.shiftKey && tree.__iupDndSrc && row.__iupMarked && treeMarkedCount(tree) > 1) ? rowId : 0;
+        if (!tree.__iupDeferSelect) D('iupwasmTreeSelect', treeId, rowId, e.ctrlKey ? 1 : 0, e.shiftKey ? 1 : 0);
       });
       row.addEventListener('mouseup', function (e) {
+        if (e.button === 0 && tree.__iupDeferSelect === rowId) { tree.__iupDeferSelect = 0; D('iupwasmTreeSelect', treeId, rowId, 0, 0); }
         if (e.button !== 0 || tree.__iupRenameArm !== rowId) return;
         tree.__iupRenameArm = 0;
         tree.__iupRenameTimer = setTimeout(function () { D('iupwasmTreeRenameClick', treeId, rowId); }, 500);

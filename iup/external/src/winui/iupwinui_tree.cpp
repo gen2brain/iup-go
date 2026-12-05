@@ -2398,6 +2398,7 @@ static int winuiTreeMapMethod(Ihandle* ih)
   TreeView treeView;
   treeView.HorizontalAlignment(HorizontalAlignment::Left);
   treeView.VerticalAlignment(VerticalAlignment::Top);
+  treeView.CanReorderItems(false);
 
   if (ih->data->mark_mode == ITREE_MARK_MULTIPLE)
     treeView.SelectionMode(TreeViewSelectionMode::Multiple);

@@ -2431,6 +2431,14 @@ static void motTreeKeyPressEvent(Widget w, Ihandle* ih, XKeyEvent* evt, Boolean*
   }
 }
 
+static void motTreeKeepMarksMotionEvent(Widget w, Ihandle* ih, XMotionEvent* evt, Boolean* cont)
+{
+  if (iupAttribGet(ih, "_IUPMOT_KEEPMARKS"))
+    *cont = False;
+  (void)evt;
+  (void)w;
+}
+
 static void motTreeButtonEvent(Widget w, Ihandle* ih, XButtonEvent* evt, Boolean* cont)
 {
   (void)w;
@@ -2456,6 +2464,7 @@ static void motTreeButtonEvent(Widget w, Ihandle* ih, XButtonEvent* evt, Boolean
       int clicktwice = 0, doubleclicktime = XtGetMultiClickTime(iupmot_display);
       int elapsed = (int)(evt->time - last);
       last = evt->time;
+      iupAttribSet(ih, "_IUPMOT_KEEPMARKS", NULL);
 
       /* stay away from double click and leave some room for single clicks */
       if (elapsed > (3*doubleclicktime)/2 && elapsed <= 3*doubleclicktime)
@@ -2467,6 +2476,20 @@ static void motTreeButtonEvent(Widget w, Ihandle* ih, XButtonEvent* evt, Boolean
         *cont = False;
       }
       wLastItem = wItem;
+
+      if (*cont && wItem && ih->data->mark_mode==ITREE_MARK_MULTIPLE &&
+          !(evt->state & ShiftMask) && !(evt->state & ControlMask) &&
+          iupAttribGetBoolean(ih, "DRAGSOURCE") && motTreeIsNodeSelected(wItem))
+      {
+        int count = 0;
+        XtVaGetValues(ih->handle, XmNselectedObjectCount, &count, NULL);
+        if (count > 1)
+        {
+          iupAttribSet(ih, "_IUPMOT_KEEPMARKS", (char*)wItem);
+          *cont = False;
+          return;
+        }
+      }
 
       if (wItem && ih->data->mark_mode==ITREE_MARK_MULTIPLE &&
           !(evt->state & ShiftMask) &&
@@ -2484,6 +2507,19 @@ static void motTreeButtonEvent(Widget w, Ihandle* ih, XButtonEvent* evt, Boolean
   }
   else if (evt->type==ButtonRelease)
   {
+    Widget wKeep = (Widget)iupAttribGet(ih, "_IUPMOT_KEEPMARKS");
+    if (evt->button==Button1 && wKeep)
+    {
+      iupAttribSet(ih, "_IUPMOT_KEEPMARKS", NULL);
+      motTreeCallMultiUnSelectionCb(ih, iupTreeFindNodeId(ih, wKeep));
+      XtVaSetValues(ih->handle, XmNselectedObjects, NULL, NULL);
+      XtVaSetValues(ih->handle, XmNselectedObjectCount, 0, NULL);
+      motTreeSelectNode(wKeep, 1);
+      motTreeSetFocusNode(ih, wKeep);
+      *cont = False;
+      return;
+    }
+
     if (evt->button==Button1)
     {
       if (ih->data->mark_mode==ITREE_MARK_MULTIPLE && (evt->state & ShiftMask))
@@ -3178,6 +3214,7 @@ static int motTreeMapMethod(Ihandle* ih)
   XtAddEventHandler(ih->handle, KeyPressMask,    False, (XtEventHandler)motTreeKeyPressEvent,    (XtPointer)ih);
   XtAddEventHandler(ih->handle, KeyReleaseMask,  False, (XtEventHandler)motTreeKeyReleaseEvent,  (XtPointer)ih);
   XtAddEventHandler(ih->handle, ButtonPressMask|ButtonReleaseMask, False, (XtEventHandler)motTreeButtonEvent, (XtPointer)ih);
+  XtAddEventHandler(ih->handle, Button1MotionMask, False, (XtEventHandler)motTreeKeepMarksMotionEvent, (XtPointer)ih);
   {
     Widget sb_clipwin = NULL;
     XtVaGetValues(parent, XmNclipWindow, &sb_clipwin, NULL);

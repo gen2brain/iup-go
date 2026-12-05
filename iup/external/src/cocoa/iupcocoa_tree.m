@@ -409,6 +409,7 @@ static void cocoaTreeSetFocus(Ihandle* ih, int id);
 @property(nonatomic, retain) NSImage* expandedImage;
 @property(nonatomic, retain) NSImage* collapsedImage;
 @property(nonatomic, retain) IupCocoaTreeItem* markStartNode;
+@property(nonatomic, assign) NSPoint pressPoint;
 @end
 
 @implementation IupCocoaOutlineView
@@ -565,6 +566,8 @@ static void cocoaTreeSetFocus(Ihandle* ih, int id);
 
 - (void) mouseDown:(NSEvent*)event
 {
+  self.pressPoint = [self convertPoint:[event locationInWindow] fromView:nil];
+
   if (self.ih && !iupcocoaCommonBaseHandleControlMouseButton(self.ih, event, self, true))
     return;
 
@@ -1959,13 +1962,17 @@ static NSData* helperDataWithValue(NSValue* the_value)
   if(!ih->data->show_dragdrop && !iupAttribGetBoolean(ih, "DRAGDROPTREE"))
   {
     NSInteger item_row = [outlineView rowForItem:the_item];
+    NSPoint press_point = [(IupCocoaOutlineView*)outlineView pressPoint];
+    NSInteger press_row = [outlineView rowAtPoint:press_point];
+
+    if (press_row >= 0 && item_row != press_row)
+      return nil;
 
     /* AppKit asks for the payload before it moves the selection */
     if(![[outlineView selectedRowIndexes] containsIndex:item_row])
       [outlineView selectRowIndexes:[NSIndexSet indexSetWithIndex:item_row] byExtendingSelection:NO];
 
-    NSRect row_rect = [outlineView rectOfRow:item_row];
-    return cocoaSourceDragAppPasteboardItem(ih, (int)NSMinX(row_rect), (int)NSMinY(row_rect));
+    return cocoaSourceDragAppPasteboardItem(ih, (int)press_point.x, (int)press_point.y);
   }
 
   NSPasteboardItem* paste_board_item = [[NSPasteboardItem alloc] init];
@@ -1997,8 +2004,8 @@ static NSData* helperDataWithValue(NSValue* the_value)
     return YES;
   }
 
-  NSRect row_rect = [outlineView rectOfRow:[outlineView rowForItem:[items objectAtIndex:0]]];
-  return cocoaSourceDragAppWritePasteboard(ih, pboard, (int)NSMinX(row_rect), (int)NSMinY(row_rect)) ? YES : NO;
+  NSPoint press_point = [(IupCocoaOutlineView*)outlineView pressPoint];
+  return cocoaSourceDragAppWritePasteboard(ih, pboard, (int)press_point.x, (int)press_point.y) ? YES : NO;
 }
 #endif
 
@@ -3779,7 +3786,7 @@ static int cocoaTreeSetMarkedAttrib(Ihandle* ih, int item_id, const char* value)
   if (should_select)
   {
     NSIndexSet* index_set = [NSIndexSet indexSetWithIndex:item_row];
-    [outline_view selectRowIndexes:index_set byExtendingSelection:NO];
+    [outline_view selectRowIndexes:index_set byExtendingSelection:(BOOL)(ih->data->mark_mode == ITREE_MARK_MULTIPLE)];
   }
   else
     [outline_view deselectRow:item_row];

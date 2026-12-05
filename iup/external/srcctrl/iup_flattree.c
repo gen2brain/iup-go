@@ -81,6 +81,7 @@ struct _IcontrolData
   int has_focus, focus_id;
   int last_selected_id;
   int dragover_id, dragged_id;  /* internal drag&drop */
+  int keep_marks_id, keep_marks_collapse, keep_marks_x, keep_marks_y;
   unsigned int last_click;
 
   /* attributes */
@@ -1996,6 +1997,23 @@ static int iFlatTreeCallDragDropCb(Ihandle* ih, int drag_id, int drop_id, int is
   return IUP_CONTINUE; /* allow to move/copy by default if callback not defined */
 }
 
+static int iFlatTreeIsMarkedSet(Ihandle* ih, int id)
+{
+  iFlatTreeNode** nodes = iupArrayGetData(ih->data->node_array);
+  int count = iupArrayCount(ih->data->node_array);
+  int i, marked = 0;
+
+  if (id < 0 || id >= count || !nodes[id]->selected)
+    return 0;
+
+  for (i = 0; i < count; i++)
+  {
+    if (nodes[i]->selected)
+      marked++;
+  }
+  return marked > 1;
+}
+
 static int iFlatTreeButton_CB(Ihandle* ih, int button, int pressed, int x, int y, char* status)
 {
   IFniiiis button_cb = (IFniiiis)IupGetCallback(ih, "FLAT_BUTTON_CB");
@@ -2010,6 +2028,18 @@ static int iFlatTreeButton_CB(Ihandle* ih, int button, int pressed, int x, int y
   }
 
   id = iFlatTreeConvertXYToId(ih, x, y);
+
+  if (button == IUP_BUTTON1 && ih->data->keep_marks_id >= 0)
+  {
+    int keep_id = ih->data->keep_marks_id;
+    ih->data->keep_marks_id = -1;
+    if (!pressed && ih->data->keep_marks_collapse)
+    {
+      iFlatTreeSelectNodeInteract(ih, keep_id, 0, 0);
+      iFlatTreeRedraw(ih, 0, 0);
+      return IUP_DEFAULT;
+    }
+  }
 
   if (button == IUP_BUTTON1 && !pressed && ih->data->show_dragdrop && ih->data->dragged_id > 0)
   {
@@ -2257,6 +2287,18 @@ static int iFlatTreeButton_CB(Ihandle* ih, int button, int pressed, int x, int y
 
         ih->data->dragged_id = id;
 
+        if (ih->data->mark_mode == IFLATTREE_MARK_MULTIPLE && !ih->data->show_dragdrop && !iup_iscontrol(status) &&
+            !iup_isshift(status) && iupAttribGetBoolean(ih, "DRAGSOURCE") && iFlatTreeIsMarkedSet(ih, id))
+        {
+          ih->data->keep_marks_id = id;
+          ih->data->keep_marks_collapse = 1;
+          ih->data->keep_marks_x = x - (posx - ih->data->border_width);
+          ih->data->keep_marks_y = y;
+          ih->data->focus_id = id;
+          iFlatTreeRedraw(ih, 0, 0);
+          return IUP_DEFAULT;
+        }
+
         iFlatTreeSelectNodeInteract(ih, id, iup_iscontrol(status), iup_isshift(status));
 
         iFlatTreeRedraw(ih, 0, 0);
@@ -2317,7 +2359,13 @@ static int iFlatTreeMotion_CB(Ihandle* ih, int x, int y, char* status)
 
   /* button1 is pressed => dragging */
 
-  if (ih->data->mark_mode == IFLATTREE_MARK_MULTIPLE && !ih->data->show_dragdrop)
+  if (ih->data->keep_marks_id >= 0)
+  {
+    int dx = x - ih->data->keep_marks_x, dy = y - ih->data->keep_marks_y;
+    if (dx * dx + dy * dy >= 25)
+      ih->data->keep_marks_collapse = 0;
+  }
+  else if (ih->data->mark_mode == IFLATTREE_MARK_MULTIPLE && !ih->data->show_dragdrop)
   {
     if (ih->data->last_selected_id == ih->data->dragged_id)
     {
@@ -4208,6 +4256,7 @@ static int iFlatTreeCreateMethod(Ihandle* ih, void** params)
   ih->data->button_size = high_dpi ? 16 : 9;
   ih->data->dragover_id = -1;
   ih->data->dragged_id = -1;
+  ih->data->keep_marks_id = -1;
   ih->data->last_selected_id = -1;
 
   ih->data->root_node = (iFlatTreeNode*)malloc(sizeof(iFlatTreeNode));

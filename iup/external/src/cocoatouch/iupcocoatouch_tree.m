@@ -493,6 +493,12 @@ static int cocoaTouchTreeIndexInParent(IupCocoaTouchTreeNode* node)
 
 	if (_ihandle->data->mark_mode == ITREE_MARK_MULTIPLE)
 	{
+		if (tableView.hasActiveDrag || tableView.hasActiveDrop)
+		{
+			[tableView deselectRowAtIndexPath:indexPath animated:NO];
+			return;
+		}
+
 		iupTreeReportMarks(_ihandle, 0);
 		NSMutableArray<NSIndexPath*>* stale = [NSMutableArray array];
 		for (NSUInteger r = 0; r < _flatNodes.count; r++)

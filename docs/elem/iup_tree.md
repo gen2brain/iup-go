@@ -222,6 +222,42 @@ By default, the Del key is not processed. It can be implemented using a simple K
       return IUP_CONTINUE;
     }
 
+#### Dragging Several Marked Nodes
+
+SHOWDRAGDROP moves one node. To drag all the marked nodes of a tree with MARKMODE=MULTIPLE, use the generic [Drag & Drop](../attrib/iup_dragdrop.md) on the tree itself: set DRAGSOURCE, DROPTARGET, DRAGTYPES and DROPTYPES, send MARKEDNODES in DRAGDATA_CB, and in DROPDATA_CB find the drop node with [IupConvertXYToPos](../func/iup_convertxytopos.md) and move the nodes, for instance with MOVENODEid.
+
+Pressing a marked node keeps the other marked nodes, so the drag carries all of them; a click without a drag then marks only the clicked node. In Haiku, the first click keeps the marked nodes and a second click marks only the clicked node.
+
+    void app_move_nodes(Ihandle* ih, const char* marked, int drop_id);
+
+    static char* drag_nodes = NULL;
+
+    int dragbegin_cb(Ihandle* ih, int x, int y)
+    {
+      free(drag_nodes);
+      drag_nodes = strdup(IupGetAttribute(ih, "MARKEDNODES"));
+      return IUP_DEFAULT;
+    }
+
+    int dragdatasize_cb(Ihandle* ih, char* type)
+    {
+      return (int)strlen(drag_nodes) + 1;
+    }
+
+    int dragdata_cb(Ihandle* ih, char* type, void* data, int size)
+    {
+      memcpy(data, drag_nodes, size);
+      return IUP_DEFAULT;
+    }
+
+    int dropdata_cb(Ihandle* ih, char* type, void* data, int size, int x, int y)
+    {
+      const char* marked = (const char*)data;
+      int drop_id = IupConvertXYToPos(ih, x, y);
+      app_move_nodes(ih, marked, drop_id);
+      return IUP_DEFAULT;
+    }
+
 ### Extra Functions
 
 **IupTree** has functions that allow associating a pointer (or a user defined id) to a node.

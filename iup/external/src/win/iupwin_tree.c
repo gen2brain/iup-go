@@ -2370,6 +2370,22 @@ static void winTreeExtendSelect(Ihandle* ih, int x, int y)
   }
 }
 
+static HTREEITEM winTreeHitPlainPress(Ihandle* ih, int x, int y)
+{
+  TVHITTESTINFO info;
+  HTREEITEM hItem;
+
+  if ((GetKeyState(VK_CONTROL) & 0x8000) || (GetKeyState(VK_SHIFT) & 0x8000))
+    return NULL;
+
+  info.pt.x = x;
+  info.pt.y = y;
+  hItem = (HTREEITEM)SendMessage(ih->handle, TVM_HITTEST, 0, (LPARAM)&info);
+  if (!(info.flags & TVHT_ONITEM))
+    return NULL;
+  return hItem;
+}
+
 static int winTreeMouseMultiSelect(Ihandle* ih, int x, int y)
 {
   int old_select;
@@ -2669,12 +2685,33 @@ static int winTreeMsgProc(Ihandle* ih, UINT msg, WPARAM wp, LPARAM lp, LRESULT* 
 
     if (ih->data->mark_mode==ITREE_MARK_MULTIPLE)
     {
+      HTREEITEM hDragItem = NULL;
+      int drag_marked = 0;
+
       /* must set focus on left button down or the tree won't show its focus */
       if (iupAttribGetBoolean(ih, "CANFOCUS"))
         SetFocus(ih->handle);
 
+      if (iupAttribGetBoolean(ih, "DRAGSOURCE"))
+      {
+        hDragItem = winTreeHitPlainPress(ih, GET_X_LPARAM(lp), GET_Y_LPARAM(lp));
+        drag_marked = hDragItem && winTreeIsNodeSelected(ih, hDragItem);
+      }
+
+      if (drag_marked)
+      {
+        if (iupwinDragDetectStart(ih))
+        {
+          *result = 0;
+          return 1;
+        }
+        PostMessage(ih->handle, WM_LBUTTONUP, wp, lp);
+      }
+
       if (winTreeMouseMultiSelect(ih, GET_X_LPARAM(lp), GET_Y_LPARAM(lp)))
       {
+        if (hDragItem && !drag_marked && !iupwinDragDetectStart(ih))
+          PostMessage(ih->handle, WM_LBUTTONUP, wp, lp);
         *result = 0; /* abort the normal processing if we process multiple selection */
         return 1;
       }

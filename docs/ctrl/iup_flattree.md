@@ -96,6 +96,7 @@ They are all called before the internal callbacks, and if they return IUP_IGNORE
 The callback also receives the new toggle's state.
 
 [Drag & Drop](../attrib/iup_dragdrop.md) attributes and callbacks are supported, but SHOWDRAGDROP must be set to NO.
+Several marked nodes are dragged as described in [IupTree](../elem/iup_tree.md#dragging-several-marked-nodes).
 
 ### Notes
 

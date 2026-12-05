@@ -642,8 +642,8 @@ static int motSetDragSourceAttrib(Ihandle* ih, const char* value)
 
   if(iupStrBoolean(value))
   {
-    XtAddEventHandler(w, ButtonPressMask|ButtonReleaseMask, False, motDragSourceButtonHandler, (XtPointer)ih);
-    XtAddEventHandler(w, PointerMotionMask, False, motDragSourceMotionHandler, (XtPointer)ih);
+    XtInsertEventHandler(w, ButtonPressMask|ButtonReleaseMask, False, motDragSourceButtonHandler, (XtPointer)ih, XtListHead);
+    XtInsertEventHandler(w, PointerMotionMask, False, motDragSourceMotionHandler, (XtPointer)ih, XtListHead);
   }
   else
   {

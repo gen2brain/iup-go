@@ -117,13 +117,16 @@ static void fltkTreeRebuildEntireCache(Ihandle* ih)
 
 static int fltkTreeConvertXYToPos(Ihandle* ih, int x, int y)
 {
-  (void)x;
-  (void)y;
-
   auto* tree = reinterpret_cast<Fl_Tree*>(ih->handle);
-  Fl_Tree_Item* item = tree->find_clicked();
-  if (item)
-    return fltkTreeGetIdFromItem(ih, item);
+  int wy = tree->y() + y;
+  (void)x;
+
+  tree->calc_tree();
+  for (Fl_Tree_Item* item = tree->first_visible_item(); item; item = tree->next_visible_item(item, FL_Down))
+  {
+    if (wy >= item->y() && wy < item->y() + item->h())
+      return fltkTreeGetIdFromItem(ih, item);
+  }
   return -1;
 }
 
@@ -304,9 +307,13 @@ public:
   Ihandle* iup_handle;
   Fl_Tree_Item* mark_start_node;
   Fl_Tree_Item* rename_click_item;
+  Fl_Tree_Item* keep_marks_item;
+  bool keep_marks_collapse;
+  int keep_marks_x, keep_marks_y;
 
   IupFltkTree(int x, int y, int w, int h, Ihandle* ih)
-    : Fl_Tree(x, y, w, h), iup_handle(ih), mark_start_node(nullptr), rename_click_item(nullptr) {}
+    : Fl_Tree(x, y, w, h), iup_handle(ih), mark_start_node(nullptr), rename_click_item(nullptr), keep_marks_item(nullptr),
+      keep_marks_collapse(false), keep_marks_x(0), keep_marks_y(0) {}
 
 protected:
   void draw() override
@@ -387,6 +394,25 @@ public:
           return 1;
         }
 
+        keep_marks_item = nullptr;
+        if (Fl::event_button() == FL_LEFT_MOUSE && Fl::event_clicks() == 0 && iup_handle->data->mark_mode == ITREE_MARK_MULTIPLE &&
+            !(Fl::event_state() & (FL_SHIFT | FL_CTRL)) && iupAttribGetBoolean(iup_handle, "DRAGSOURCE"))
+        {
+          Fl_Tree_Item* item = find_clicked();
+          Fl_Tree_Item* first = first_selected_item();
+          if (item && item->is_selected() && !item->event_on_collapse_icon(prefs()) && first && next_selected_item(first))
+          {
+            keep_marks_item = item;
+            keep_marks_collapse = true;
+            keep_marks_x = Fl::event_x();
+            keep_marks_y = Fl::event_y();
+            if (Fl::visible_focus() && handle(FL_FOCUS))
+              Fl::focus(this);
+            set_item_focus(item);
+            return 1;
+          }
+        }
+
         if (Fl::event_clicks() == 1)
         {
           Fl_Tree_Item* item = find_clicked();
@@ -418,14 +444,28 @@ public:
       case FL_DRAG:
       {
         rename_click_item = nullptr;
+        if (keep_marks_item)
+        {
+          int dx = Fl::event_x() - keep_marks_x, dy = Fl::event_y() - keep_marks_y;
+          if (dx * dx + dy * dy >= 25)
+            keep_marks_collapse = false;
+        }
         iupfltkMouseMoveEvent(this, iup_handle);
         if (iupfltkDragDropHandleEvent(this, iup_handle, event))
+          return 1;
+        if (keep_marks_item)
           return 1;
         return Fl_Tree::handle(event);
       }
       case FL_RELEASE:
       {
         iupfltkDragDropHandleEvent(this, iup_handle, event);
+        if (keep_marks_item)
+        {
+          if (keep_marks_collapse)
+            select_only(keep_marks_item, when());
+          keep_marks_item = nullptr;
+        }
         int ret = Fl_Tree::handle(event);
         iupfltkMouseButtonEvent(this, iup_handle, event);
         if (rename_click_item && Fl::event_button() == FL_LEFT_MOUSE && find_clicked() == rename_click_item)

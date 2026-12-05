@@ -262,6 +262,7 @@ class IupQtTree : public QTreeWidget
 private:
   Ihandle* ih;
   QTreeWidgetItem* mark_start_node;
+  bool keep_marks_press;
 
 protected:
   void changeEvent(QEvent* event) override
@@ -286,6 +287,12 @@ protected:
 
     iupqtMouseButtonEvent(this, event, ih);
 
+    QTreeWidgetItem* pressed_item = itemAt(event->pos());
+    keep_marks_press = event->button() == Qt::LeftButton && ih->data->mark_mode == ITREE_MARK_MULTIPLE &&
+                       !(event->modifiers() & (Qt::ShiftModifier | Qt::ControlModifier)) &&
+                       iupAttribGetBoolean(ih, "DRAGSOURCE") && pressed_item && pressed_item->isSelected() &&
+                       selectedItems().size() > 1;
+
     if (event->button() == Qt::RightButton)
     {
       QTreeWidgetItem* item = itemAt(event->pos());
@@ -304,6 +311,7 @@ protected:
 
   void mouseReleaseEvent(QMouseEvent* event) override
   {
+    keep_marks_press = false;
     QTreeWidget::mouseReleaseEvent(event);
     if (ih)
       iupqtMouseButtonEvent(this, event, ih);
@@ -312,7 +320,8 @@ protected:
   void mouseMoveEvent(QMouseEvent* event) override
   {
     /* the universal event filter in iupqt_dragdrop.cpp owns drag initiation */
-    QTreeWidget::mouseMoveEvent(event);
+    if (!keep_marks_press || !(event->buttons() & Qt::LeftButton))
+      QTreeWidget::mouseMoveEvent(event);
     if (ih)
       iupqtMouseMoveEvent(this, event, ih);
   }
@@ -384,7 +393,7 @@ protected:
   }
 
 public:
-  IupQtTree(Ihandle* ih_param) : QTreeWidget(), ih(ih_param), mark_start_node(nullptr) { setMouseTracking(true); }
+  IupQtTree(Ihandle* ih_param) : QTreeWidget(), ih(ih_param), mark_start_node(nullptr), keep_marks_press(false) { setMouseTracking(true); }
 
   void setMarkStartNode(QTreeWidgetItem* node) { mark_start_node = node; }
   QTreeWidgetItem* getMarkStartNode() const { return mark_start_node; }

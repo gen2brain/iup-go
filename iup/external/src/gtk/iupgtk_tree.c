@@ -2461,6 +2461,13 @@ static gboolean gtkTreeDragMotion(GtkWidget* widget, GdkDragContext* context, gi
   return FALSE;
 }
 
+static void gtkTreeKeepMarksDragBegin(GtkWidget* widget, GdkDragContext* context, Ihandle* ih)
+{
+  iupAttribSet(ih, "_IUPGTK_KEEPMARKS", NULL);
+  (void)context;
+  (void)widget;
+}
+
 static void gtkTreeDragBegin(GtkWidget* widget, GdkDragContext* context, Ihandle* ih)
 {
   int x = iupAttribGetInt(ih, "_IUPTREE_DRAG_X");
@@ -2479,9 +2486,10 @@ static gboolean gtkTreeSelectionFunc(GtkTreeSelection* selection, GtkTreeModel* 
      so we use it to keep our storage updated.
      But it will not be called when we select hidden nodes. */
   GtkTreeIter iterItem;
+  if (old_selected && iupAttribGet(ih, "_IUPGTK_KEEPMARKS"))
+    return FALSE;
   gtk_tree_model_get_iter(model, &iterItem, path);
   gtkTreeSelectNodeRaw(model, &iterItem, !old_selected);
-  (void)ih;
   (void)selection;
   return TRUE;
 }
@@ -2851,7 +2859,28 @@ static gboolean gtkTreeButtonEvent(GtkWidget* treeview, GdkEventButton* evt, Iha
     iupAttribSetInt(ih, "_IUPTREE_DRAG_X", (int)evt->x);
     iupAttribSetInt(ih, "_IUPTREE_DRAG_Y", (int)evt->y);
 
-    if (ih->data->mark_mode==ITREE_MARK_MULTIPLE &&
+    if (ih->data->mark_mode==ITREE_MARK_MULTIPLE && iupAttribGetBoolean(ih, "DRAGSOURCE") &&
+        !(evt->state & GDK_SHIFT_MASK) && !(evt->state & GDK_CONTROL_MASK))
+    {
+      GtkTreeSelection* selection = gtk_tree_view_get_selection(GTK_TREE_VIEW(treeview));
+      GtkTreePath* path;
+      int cell_x;
+
+      if (gtk_tree_selection_count_selected_rows(selection) > 1 &&
+          gtk_tree_view_get_path_at_pos(GTK_TREE_VIEW(treeview), (gint)evt->x, (gint)evt->y, &path, NULL, &cell_x, NULL))
+      {
+        GtkTreeIter iterItem;
+        GtkTreeModel* model = gtk_tree_view_get_model(GTK_TREE_VIEW(ih->handle));
+        gtk_tree_model_get_iter(model, &iterItem, path);
+
+        if (gtk_tree_selection_path_is_selected(selection, path) && !gtkTreeIsBranchButton(model, &iterItem, cell_x))
+          iupAttribSetInt(ih, "_IUPGTK_KEEPMARKS", gtkTreeFindNodeId(ih, &iterItem) + 1);
+
+        gtk_tree_path_free(path);
+      }
+    }
+
+    if (ih->data->mark_mode==ITREE_MARK_MULTIPLE && !iupAttribGet(ih, "_IUPGTK_KEEPMARKS") &&
         !(evt->state & GDK_SHIFT_MASK) && !(evt->state & GDK_CONTROL_MASK))
     {
       /* simple click with mark_mode==ITREE_MARK_MULTIPLE and !Shift and !Ctrl */
@@ -2880,6 +2909,24 @@ static gboolean gtkTreeButtonEvent(GtkWidget* treeview, GdkEventButton* evt, Iha
   }
   else if (evt->type == GDK_BUTTON_RELEASE && evt->button == 1)  /* left single release */
   {
+    int keep_id = iupAttribGetInt(ih, "_IUPGTK_KEEPMARKS") - 1;
+    if (keep_id >= 0)
+    {
+      GtkTreeSelection* selection = gtk_tree_view_get_selection(GTK_TREE_VIEW(treeview));
+      GtkTreeModel* model = gtk_tree_view_get_model(GTK_TREE_VIEW(ih->handle));
+      GtkTreeIter iterItem;
+
+      iupAttribSet(ih, "_IUPGTK_KEEPMARKS", NULL);
+      gtkTreeCallMultiUnSelectionCb(ih, keep_id);
+
+      iupAttribSet(ih, "_IUPTREE_IGNORE_SELECTION_CB", "1");
+      gtk_tree_selection_unselect_all(selection);
+      gtkTreeIterInit(ih, &iterItem, ih->data->node_cache[keep_id].node_handle);
+      gtkTreeSelectNode(model, selection, &iterItem, 1);
+      iupAttribSet(ih, "_IUPTREE_IGNORE_SELECTION_CB", NULL);
+      return FALSE;
+    }
+
     if (ih->data->mark_mode==ITREE_MARK_MULTIPLE && (evt->state & GDK_SHIFT_MASK))
       gtkTreeCallMultiSelectionCb(ih); /* Multi Selection Callback */
 
@@ -3380,6 +3427,7 @@ static int gtkTreeMapMethod(Ihandle* ih)
   g_signal_connect(G_OBJECT(ih->handle),    "key-press-event", G_CALLBACK(gtkTreeKeyPressEvent), ih);
   g_signal_connect(G_OBJECT(ih->handle),  "key-release-event", G_CALLBACK(gtkTreeKeyReleaseEvent), ih);
   g_signal_connect(G_OBJECT(ih->handle), "button-press-event", G_CALLBACK(gtkTreeButtonEvent), ih);
+  g_signal_connect(G_OBJECT(ih->handle), "drag-begin", G_CALLBACK(gtkTreeKeepMarksDragBegin), ih);
   g_signal_connect(G_OBJECT(ih->handle), "button-release-event",G_CALLBACK(gtkTreeButtonEvent), ih);
 
   /* add to the parent, all GTK controls must call this. */
