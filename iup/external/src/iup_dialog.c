@@ -1184,6 +1184,13 @@ static char* iDialogGetSizeAttrib(Ihandle* ih)
   return iupStrReturnIntInt(iupRASTER2WIDTH(width, charwidth), iupRASTER2HEIGHT(height, charheight), 'x');
 }
 
+static int iDialogSetUserSizeAttrib(Ihandle* ih, const char* value)
+{
+  iupAttribSet(ih, "_IUPDIALOG_CLIENTSIZE", NULL);
+  iupAttribSet(ih, "_IUPDIALOG_CLIENTDECOR", NULL);
+  return iupBaseSetRasterSizeAttrib(ih, value);
+}
+
 static int iDialogSetRasterSizeAttrib(Ihandle* ih, const char* value)
 {
   iupAttribSet(ih, "_IUPDIALOG_CLIENTSIZE", NULL);
@@ -1490,6 +1497,7 @@ Iclass* iupDialogNewClass(void)
   /* Overwrite Common */
   iupClassRegisterAttribute(ic, "SIZE", iDialogGetSizeAttrib, iDialogSetSizeAttrib, NULL, NULL, IUPAF_NO_SAVE|IUPAF_NOT_MAPPED|IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "RASTERSIZE", iDialogGetRasterSizeAttrib, iDialogSetRasterSizeAttrib, NULL, NULL, IUPAF_NO_SAVE|IUPAF_NOT_MAPPED|IUPAF_NO_INHERIT);
+  iupClassRegisterReplaceAttribFunc(ic, "USERSIZE", NULL, iDialogSetUserSizeAttrib);
   iupClassRegisterAttribute(ic, "POSITION", NULL, NULL, NULL, NULL, IUPAF_NOT_SUPPORTED); /* forbidden in dialog */
 
   /* Base Container */

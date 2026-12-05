@@ -56,7 +56,7 @@ Values set at SIZE or RASTERSIZE attributes of a dialog are always accepted, reg
 For a dialog to have the minimum necessary size to fit all elements contained in it, set SIZE or RASTERSIZE to NULL.
 When SIZE or RASTERSIZE is used as the initial size of the dialog, it also limits the minimum size of its contents; reset it to NULL after showing the dialog so the dialog can be resized to smaller values.
 The contents are still limited by the **Natural** size; set SHRINK=YES to remove that limitation.
-To only change the **User** size in pixels, without resetting the **Current** size, set the USERSIZE attribute.
+To only change the **User** size in pixels, without resetting the **Current** size, set the USERSIZE attribute. Setting it to NULL also releases a size set with CLIENTSIZE.
 
 The dialog size includes its decoration (it is the **Window** size), the area available for controls are returned by the dialog [CLIENTSIZE](../attrib/iup_clientsize.md).
 For more information see [Layout Guide](../layout.md#layout-guide).

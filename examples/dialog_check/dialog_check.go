@@ -258,6 +258,44 @@ func buildSteps() {
 		fs.Destroy()
 	})
 
+	var mx, mxCanvas iup.Ihandle
+	add(func() {
+		if mobile() {
+			skip("MAXIMIZED with CLIENTSIZE", "not supported")
+			return
+		}
+		mxCanvas = iup.Canvas().SetAttributes(`EXPAND=YES, BORDER=NO`)
+		mx = iup.Dialog(mxCanvas).SetAttribute("TITLE", "Maximized with CLIENTSIZE")
+		iup.Map(mx)
+		mx.SetAttribute("CLIENTSIZE", "400x250")
+		mx.SetAttribute("PLACEMENT", "MAXIMIZED")
+		iup.Show(mx)
+	})
+	add(func() {
+		if mobile() {
+			return
+		}
+		cw, ch := pair(mx, "CLIENTSIZE")
+		w, h := pair(mxCanvas, "RASTERSIZE")
+		check("MAXIMIZED with CLIENTSIZE: MAXIMIZED reads YES", mx.GetAttribute("MAXIMIZED") == "YES", state(mx))
+		check("MAXIMIZED with CLIENTSIZE: content fills the client", w == cw && h == ch,
+			fmt.Sprintf("canvas %dx%d, %s", w, h, state(mx)))
+		mx.SetAttribute("PLACEMENT", "NORMAL")
+		iup.Show(mx)
+	})
+	add(func() {
+		if mobile() {
+			return
+		}
+		cw, ch := pair(mx, "CLIENTSIZE")
+		if winsys == "WAYLAND" {
+			skip("restore from maximized with CLIENTSIZE: size", "the compositor sizes a window first shown maximized")
+		} else {
+			check("restore from maximized with CLIENTSIZE: size", cw == 400 && ch == 250, state(mx))
+		}
+		mx.Destroy()
+	})
+
 	add(childAt("ShowXY 200,150", 200, 150, func(c iup.Ihandle) {
 		x, y := pair(c, "SCREENPOSITION")
 		check("ShowXY 200,150", x == 200 && y == 150, c.GetAttribute("SCREENPOSITION"))

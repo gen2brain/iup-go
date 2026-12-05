@@ -201,7 +201,7 @@ static void eflDialogMoveCallback(void* data, const Efl_Event* ev)
   y = pos->y - top;
   iupdrvAddScreenOffset(&x, &y, -1);
 
-  if (!ih->data->ignore_resize && iupAttribGet(ih, "_IUPEFL_SIZED_BORDER"))
+  if (!ih->data->ignore_resize && (ih->userwidth > 0 || ih->userheight > 0) && iupAttribGet(ih, "_IUPEFL_SIZED_BORDER"))
   {
     int border, caption, menu;
     iupdrvDialogGetDecoration(ih, &border, &caption, &menu);

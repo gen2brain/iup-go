@@ -661,7 +661,8 @@ void gtk4DialogSizeAllocate(GtkWidget* widget, int width, int height, int baseli
     }
   }
 
-  iupDialogUpdateClientSize(ih);
+  if (!gtk4DialogIsStateFixedSize(ih))
+    iupDialogUpdateClientSize(ih);
 }
 
 static void gtk4DialogThemeChanged(GtkSettings* settings, GParamSpec* pspec, Ihandle* ih)

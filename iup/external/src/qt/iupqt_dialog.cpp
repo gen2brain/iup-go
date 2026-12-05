@@ -221,7 +221,8 @@ protected:
       iup_handle->data->ignore_resize = 0;
     }
 
-    iupDialogUpdateClientSize(iup_handle);
+    if (!(windowState() & (Qt::WindowMaximized | Qt::WindowFullScreen)))
+      iupDialogUpdateClientSize(iup_handle);
 
     if (iupAttribGetBoolean(iup_handle, "BACKIMAGEZOOM"))
     {
