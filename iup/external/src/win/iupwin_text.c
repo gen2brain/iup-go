@@ -1354,6 +1354,22 @@ static void winTextScrollTo(Ihandle* ih, int lin, int col)
   winTextEndUpdate(ih, redraw);
 }
 
+IUP_SDK_API void iupdrvTextScrollToTop(Ihandle* ih, int pos)
+{
+  int wpos, line;
+
+  if (!ih->handle || !ih->data->is_multiline)
+    return;
+
+  wpos = winTextCharToUnit(ih, pos);
+  if (ih->data->has_formatting)
+    line = (int)SendMessage(ih->handle, EM_EXLINEFROMCHAR, 0, (LPARAM)wpos);
+  else
+    line = (int)SendMessage(ih->handle, EM_LINEFROMCHAR, (WPARAM)wpos, 0);
+
+  winTextScrollTo(ih, line, 0);
+}
+
 static int winTextSetScrollToAttrib(Ihandle* ih, const char* value)
 {
   int lin = 1, col = 1;
@@ -2329,10 +2345,10 @@ static void winTextHandleLinkClick(Ihandle* ih, int x, int y)
       if (ret == IUP_CLOSE)
         IupExitLoop();
       else if (ret == IUP_DEFAULT)
-        IupHelp(url);
+        iupTextOpenLink(ih, url);
     }
     else
-      IupHelp(url);
+      iupTextOpenLink(ih, url);
   }
 }
 

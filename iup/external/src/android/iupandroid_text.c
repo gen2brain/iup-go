@@ -928,6 +928,24 @@ static void androidTextScrollToOffsetImpl(Ihandle* ih, int pos)
   (*jni_env)->DeleteLocalRef(jni_env, cls);
 }
 
+void iupAndroid_TextOpenLink(Ihandle* ih, const char* url)
+{
+  iupTextOpenLink(ih, url);
+}
+
+IUP_SDK_API void iupdrvTextScrollToTop(Ihandle* ih, int pos)
+{
+  IUPJNI_DECLARE_METHOD_ID_STATIC(IupTextHelper_scrollToTop);
+  if (!ih->handle || !ih->data->is_multiline) return;
+  JNIEnv* jni_env = iupAndroid_GetEnvThreadSafe();
+  jclass cls = IUPJNI_FindClass(IupTextHelper, jni_env, "io/github/gen2brain/iupgo/IupTextHelper");
+  jmethodID m = IUPJNI_GetStaticMethodID(IupTextHelper_scrollToTop, jni_env, cls,
+      "scrollToTop", "(Landroid/view/View;I)V");
+  (*jni_env)->CallStaticVoidMethod(jni_env, cls, m, (jobject)ih->handle, (jint)(pos < 0 ? 0 : pos));
+  iupAndroid_CheckException(jni_env, "IupTextHelper.scrollToTop");
+  (*jni_env)->DeleteLocalRef(jni_env, cls);
+}
+
 static void androidTextSetAlignmentImpl(Ihandle* ih, int al)
 {
   IUPJNI_DECLARE_METHOD_ID_STATIC(IupTextHelper_setAlignment);

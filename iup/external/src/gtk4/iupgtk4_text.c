@@ -677,10 +677,10 @@ static void gtk4TextLinkClick(GtkGestureClick* gesture, int n_press, double x, d
         if (ret == IUP_CLOSE)
           IupExitLoop();
         else if (ret == IUP_DEFAULT)
-          IupHelp(url);
+          iupTextOpenLink(ih, url);
       }
       else
-        IupHelp(url);
+        iupTextOpenLink(ih, url);
     }
   }
 }
@@ -1317,7 +1317,7 @@ typedef struct {
   GtkTextView* view;
   GtkTextMark* mark;
   double upper;
-  int stable, ticks, cancelled;
+  int stable, ticks, cancelled, top;
 } gtk4TextScrollData;
 
 static gboolean gtk4TextScrollTick(gpointer data)
@@ -1340,7 +1340,10 @@ static gboolean gtk4TextScrollTick(gpointer data)
     gtk_text_buffer_get_iter_at_mark(buffer, &iter, sd->mark);
     gtk_text_view_get_iter_location(sd->view, &iter, &rect);
     gtk_text_view_get_visible_rect(sd->view, &visible);
-    onscreen = rect.y >= visible.y && rect.y + rect.height <= visible.y + visible.height;
+    if (sd->top)
+      onscreen = rect.y == visible.y || gtk_adjustment_get_value(adj) >= upper - gtk_adjustment_get_page_size(adj);
+    else
+      onscreen = rect.y >= visible.y && rect.y + rect.height <= visible.y + visible.height;
 
     if (onscreen && upper == sd->upper)
       sd->stable++;
@@ -1348,7 +1351,7 @@ static gboolean gtk4TextScrollTick(gpointer data)
     {
       sd->stable = 0;
       if (!onscreen)
-        gtk_text_view_scroll_to_mark(sd->view, sd->mark, 0, FALSE, 0, 0);
+        gtk_text_view_scroll_to_mark(sd->view, sd->mark, 0, sd->top ? TRUE : FALSE, 0, 0);
     }
     sd->upper = upper;
 
@@ -1368,7 +1371,7 @@ static gboolean gtk4TextScrollTick(gpointer data)
   return FALSE;
 }
 
-static void gtk4TextScrollToIter(Ihandle* ih, GtkTextBuffer* buffer, GtkTextIter* iter)
+static void gtk4TextScrollToIterAlign(Ihandle* ih, GtkTextBuffer* buffer, GtkTextIter* iter, int top)
 {
   gtk4TextScrollData* sd = (gtk4TextScrollData*)calloc(1, sizeof(gtk4TextScrollData));
   gtk4TextScrollData* previous = (gtk4TextScrollData*)g_object_get_data(G_OBJECT(ih->handle), "_IUP_SCROLL");
@@ -1377,8 +1380,27 @@ static void gtk4TextScrollToIter(Ihandle* ih, GtkTextBuffer* buffer, GtkTextIter
   g_object_set_data(G_OBJECT(ih->handle), "_IUP_SCROLL", sd);
   sd->view = (GtkTextView*)g_object_ref(ih->handle);
   sd->mark = (GtkTextMark*)g_object_ref(gtk_text_buffer_create_mark(buffer, NULL, iter, FALSE));
-  gtk_text_view_scroll_to_mark(sd->view, sd->mark, 0, FALSE, 0, 0);
+  sd->top = top;
+  gtk_text_view_scroll_to_mark(sd->view, sd->mark, 0, top ? TRUE : FALSE, 0, 0);
   g_timeout_add(20, gtk4TextScrollTick, sd);
+}
+
+static void gtk4TextScrollToIter(Ihandle* ih, GtkTextBuffer* buffer, GtkTextIter* iter)
+{
+  gtk4TextScrollToIterAlign(ih, buffer, iter, 0);
+}
+
+IUP_SDK_API void iupdrvTextScrollToTop(Ihandle* ih, int pos)
+{
+  GtkTextBuffer* buffer;
+  GtkTextIter iter;
+
+  if (!ih->handle || !ih->data->is_multiline)
+    return;
+
+  buffer = gtk_text_view_get_buffer(GTK_TEXT_VIEW(ih->handle));
+  gtk_text_buffer_get_iter_at_offset(buffer, &iter, pos);
+  gtk4TextScrollToIterAlign(ih, buffer, &iter, 1);
 }
 
 static int gtk4TextSetScrollToAttrib(Ihandle* ih, const char* value)

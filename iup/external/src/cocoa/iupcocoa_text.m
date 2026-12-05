@@ -1144,10 +1144,10 @@ static BOOL cocoaTextTabCommand(Ihandle* ih, SEL command)
       if(ret == IUP_CLOSE)
         IupExitLoop();
       else if(ret == IUP_DEFAULT)
-        IupHelp(url);
+        iupTextOpenLink(ih, url);
     }
     else
-      IupHelp(url);
+      iupTextOpenLink(ih, url);
   }
 
   (void)textView;
@@ -4252,6 +4252,24 @@ static int cocoaTextSetScrollToPosAttrib(Ihandle* ih, const char* value)
   [text_view scrollRangeToVisible:cursor_range];
 
   return 0;
+}
+
+IUP_SDK_API void iupdrvTextScrollToTop(Ihandle* ih, int pos)
+{
+  if (!ih->handle || !ih->data->is_multiline)
+    return;
+
+  NSTextView* text_view = cocoaTextGetTextView(ih);
+  NSLayoutManager* layout_manager = [text_view layoutManager];
+  NSTextContainer* text_container = [text_view textContainer];
+  if (!layout_manager || !text_container)
+    return;
+
+  NSUInteger unit = iupcocoaStrCharToUnit([[text_view textStorage] string], pos);
+  [layout_manager ensureLayoutForTextContainer:text_container];
+  NSRange glyphs = [layout_manager glyphRangeForCharacterRange:NSMakeRange(unit, 0) actualCharacterRange:NULL];
+  NSRect line_rect = [layout_manager lineFragmentRectForGlyphAtIndex:glyphs.location effectiveRange:NULL];
+  [text_view scrollPoint:NSMakePoint(0, line_rect.origin.y + [text_view textContainerOrigin].y)];
 }
 
 static int cocoaTextSetCaretPosAttrib(Ihandle* ih, const char* value)

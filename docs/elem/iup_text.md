@@ -113,6 +113,8 @@ Requires FORMATTING=YES and MULTILINE=YES. Not supported in Motif.
 When set, headings, emphasis, lists, code blocks, blockquotes, links, images, tables, and HTML `<img>` tags are interpreted as IUP format tags.
 Tables use the pipe syntax, with per-column alignment taken from the delimiter row, drawn as a monospaced grid with box drawing borders.
 Table rows are formatted with WRAP=NO.
+Each heading gets an anchor named as in GitHub: the heading text with ASCII letters in lowercase, without the ASCII characters that are not letters, digits, "_", "-" or spaces, with spaces changed to "-", and "-1", "-2" added to repeated names.
+A link to "#anchor" scrolls the text so that heading is at the top.
 An image in a table cell does not affect the column width.
 Task list items (`- [ ]` and `- [x]`) are drawn as ☐ and ☑, and are converted back when read.
 The code background, the blockquote text and the horizontal rule are derived from BGCOLOR and FGCOLOR.
@@ -311,7 +313,7 @@ Markdown links set that tag.
 **ih**: identifier of the element that activated the event.\
 **url**: the value of the LINK tag.
 
-**Returns**: IUP_DEFAULT opens the URL with [IupHelp](../func/iup_help.md), which is also what happens when the callback is not defined. IUP_IGNORE leaves the URL alone. IUP_CLOSE will be processed.
+**Returns**: IUP_DEFAULT opens the URL with [IupHelp](../func/iup_help.md), which is also what happens when the callback is not defined. A URL that starts with "#" is not opened; it scrolls the text so the Markdown heading with that anchor is at the top, see MARKDOWNVALUE. IUP_IGNORE leaves the URL alone. IUP_CLOSE will be processed.
 
 [MOTION_CB](../call/iup_motion_cb.md): Action generated when the mouse is moved.
 Use [IupConvertXYToPos](../func/iup_convertxytopos.md) to convert (x,y) coordinates in character positioning.

@@ -31,6 +31,7 @@ typedef struct {
 
 typedef struct {
   iMdBuf text;
+  iMdBuf anchors;
   Ihandle* bulk_tag;
   Ihandle* ih;        /* owner, for font measurement */
   int pending_break;  /* blank line(s) seen before current block */
@@ -802,9 +803,52 @@ static void iMdParseInline(iMdState* s, const char* text, int len)
   }
 }
 
+static int iMdAnchorExists(const char* anchors, const char* slug)
+{
+  size_t len = strlen(slug);
+  const char* p = anchors;
+  while (p && *p)
+  {
+    if (strncmp(p, slug, len) == 0 && p[len] == '\t')
+      return 1;
+    p = strchr(p, '\n');
+    if (p) p++;
+  }
+  return 0;
+}
+
+static void iMdAddAnchor(iMdState* s, int byte_start, int byte_end, int pos)
+{
+  char slug[256], unique[280];
+  int i, n = 0, suffix = 0;
+
+  for (i = byte_start; i < byte_end && n < (int)sizeof(slug) - 1; i++)
+  {
+    unsigned char c = (unsigned char)s->text.data[i];
+    if (c >= 'A' && c <= 'Z')
+      slug[n++] = (char)(c - 'A' + 'a');
+    else if ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_' || c == '-' || c >= 0x80)
+      slug[n++] = (char)c;
+    else if (c == ' ')
+      slug[n++] = '-';
+  }
+  slug[n] = 0;
+
+  strcpy(unique, slug);
+  while (iMdAnchorExists(s->anchors.data, unique) || iMdAnchorExists(iupAttribGet(s->ih, "_IUPTEXT_ANCHORS"), unique))
+    snprintf(unique, sizeof(unique), "%s-%d", slug, ++suffix);
+
+  iMdBufAppendStr(&s->anchors, unique);
+  {
+    char num[32];
+    snprintf(num, sizeof(num), "\t%d\n", pos);
+    iMdBufAppendStr(&s->anchors, num);
+  }
+}
+
 static void iMdEmitHeading(iMdState* s, int level, const char* line, int len)
 {
-  int start, end;
+  int start, end, byte_start;
   Ihandle* tag;
   static const char* fontscales[] = { NULL, "XX-LARGE", "X-LARGE", "LARGE", "1.1", "0.9", "0.8" };
   static const char* spaceafters[] = { NULL, "10", "8", "6", "4", "2", "2" };
@@ -812,11 +856,14 @@ static void iMdEmitHeading(iMdState* s, int level, const char* line, int len)
   iMdBlockSeparator(s);
 
   start = s->text.charlen;
+  byte_start = s->text.len;
   iMdParseInline(s, line, len);
   end = s->text.charlen;
 
   if (end <= start)
     return;
+
+  iMdAddAnchor(s, byte_start, s->text.len, start);
 
   tag = iMdCreateTag(s, start, end);
   IupSetAttribute(tag, "WEIGHT", "BOLD");
@@ -1655,6 +1702,7 @@ static void iMdParseDocument(iMdState* s, const char* input)
 static void iMdConvert(iMdState* s, Ihandle* ih, const char* markdown_text)
 {
   iMdBufInit(&s->text);
+  iMdBufInit(&s->anchors);
   s->ih = ih;
   s->bulk_tag = IupUser();
   IupSetAttribute(s->bulk_tag, "BULK", "YES");
@@ -1676,6 +1724,55 @@ static void iMdOffsetTags(Ihandle* bulk_tag, int offset)
   }
 }
 
+static void iMdOffsetAnchors(Ihandle* ih, iMdBuf* anchors, int offset)
+{
+  iMdBuf all;
+  const char* old = iupAttribGet(ih, "_IUPTEXT_ANCHORS");
+  const char* p = anchors->data;
+
+  if (!anchors->len)
+    return;
+
+  iMdBufInit(&all);
+  if (old)
+    iMdBufAppendStr(&all, old);
+
+  while (p && *p)
+  {
+    const char* tab = strchr(p, '\t');
+    const char* nl = tab ? strchr(tab, '\n') : NULL;
+    char num[32];
+    if (!tab || !nl)
+      break;
+    iMdBufAppend(&all, p, (int)(tab - p));
+    snprintf(num, sizeof(num), "\t%d\n", atoi(tab + 1) + offset);
+    iMdBufAppendStr(&all, num);
+    p = nl + 1;
+  }
+
+  iupAttribSetStr(ih, "_IUPTEXT_ANCHORS", all.data);
+  iMdBufFree(&all);
+}
+
+int iupMarkdownFindAnchor(Ihandle* ih, const char* name)
+{
+  const char* p = iupAttribGet(ih, "_IUPTEXT_ANCHORS");
+  size_t len;
+
+  if (!name)
+    return -1;
+
+  len = strlen(name);
+  while (p && *p)
+  {
+    if (strncmp(p, name, len) == 0 && p[len] == '\t')
+      return atoi(p + len + 1);
+    p = strchr(p, '\n');
+    if (p) p++;
+  }
+  return -1;
+}
+
 void iupMarkdownSetValue(Ihandle* ih, const char* markdown_text)
 {
   iMdState state;
@@ -1683,14 +1780,17 @@ void iupMarkdownSetValue(Ihandle* ih, const char* markdown_text)
   if (!markdown_text || !markdown_text[0])
     return;
 
+  iupAttribSet(ih, "_IUPTEXT_ANCHORS", NULL);
   iMdConvert(&state, ih, markdown_text);
   IupSetAttribute(state.bulk_tag, "CLEANOUT", "YES");
 
   IupSetStrAttribute(ih, "VALUE", state.text.data);
+  iupAttribSetStr(ih, "_IUPTEXT_ANCHORS", state.anchors.len ? state.anchors.data : NULL);
 
   iupTextSetAddFormatTagHandleAttrib(ih, (const char*)state.bulk_tag);
 
   iMdBufFree(&state.text);
+  iMdBufFree(&state.anchors);
 }
 
 static void iMdResetColor(Ihandle* ih, const char* name, Ihandle* tag, const char* tagname)
@@ -1751,6 +1851,7 @@ void iupMarkdownAppendValue(Ihandle* ih, const char* markdown_text)
   {
     IupDestroy(state.bulk_tag);
     iMdBufFree(&state.text);
+    iMdBufFree(&state.anchors);
     return;
   }
 
@@ -1763,10 +1864,12 @@ void iupMarkdownAppendValue(Ihandle* ih, const char* markdown_text)
   iMdAppendResetTag(ih, state.bulk_tag, state.text.charlen);
 
   iMdOffsetTags(state.bulk_tag, offset);
+  iMdOffsetAnchors(ih, &state.anchors, offset);
 
   iupTextSetAddFormatTagHandleAttrib(ih, (const char*)state.bulk_tag);
 
   iMdBufFree(&state.text);
+  iMdBufFree(&state.anchors);
 }
 
 

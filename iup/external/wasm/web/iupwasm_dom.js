@@ -1920,6 +1920,7 @@
             walk(line);
             return found || [line, line.childNodes.length];
           };
+          tel.__iupPosToDom = tposToDom;
           tel.__iupSel = [0, 0];
           var tdomSel = function () {
             var ds = document.getSelection();
@@ -2176,6 +2177,17 @@
           var lh = parseFloat(getComputedStyle(el).lineHeight) || 16;
           var ln = el.value.slice(0, c.pos).split('\n').length - 1;
           el.scrollTop = ln * lh;
+        }
+      } break;
+      case 'textscrolltop': {
+        if (el && el.__iupPosToDom) {
+          var td = el.__iupPosToDom(c.pos), trg = document.createRange();
+          trg.setStart(td[0], td[1]); trg.collapse(true);
+          var trc = trg.getClientRects()[0] || (td[0].nodeType === 1 ? td[0] : td[0].parentNode).getBoundingClientRect();
+          el.scrollTop += trc.top - el.getBoundingClientRect().top - el.clientTop;
+        } else if (el) {
+          var tlh = parseFloat(getComputedStyle(el).lineHeight) || 16;
+          el.scrollTop = (el.value.slice(0, c.pos).split('\n').length - 1) * tlh;
         }
       } break;
       case 'textpassword': {

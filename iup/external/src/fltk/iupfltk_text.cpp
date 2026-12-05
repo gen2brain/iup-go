@@ -562,10 +562,10 @@ public:
               if (ret == IUP_CLOSE)
                 IupExitLoop();
               else if (ret == IUP_DEFAULT)
-                IupHelp(url);
+                iupTextOpenLink(iup_handle, url);
             }
             else
-              IupHelp(url);
+              iupTextOpenLink(iup_handle, url);
           }
         }
         break;
@@ -1693,6 +1693,32 @@ static int fltkTextSetScrollToAttrib(Ihandle* ih, const char* value)
   return 0;
 }
 
+static void fltkTextScrollToTopTimeout(void* data)
+{
+  Ihandle* ih = static_cast<Ihandle*>(data);
+  if (!iupObjectCheck(ih) || !ih->handle)
+    return;
+
+  Fl_Text_Buffer* buf = fltkTextGetBuffer(ih);
+  auto* editor = reinterpret_cast<IupFltkTextEditor*>(ih->handle);
+  if (!buf || !editor)
+    return;
+
+  int byte = fltkBufSkipChars(buf, 0, iupAttribGetInt(ih, "_IUPFLTK_SCROLLTOP"));
+  editor->insert_position(byte);
+  editor->scroll(editor->count_lines(0, byte, true) + 1, 0);
+}
+
+extern "C" IUP_SDK_API void iupdrvTextScrollToTop(Ihandle* ih, int pos)
+{
+  if (!ih->handle || !ih->data->is_multiline)
+    return;
+
+  iupAttribSetInt(ih, "_IUPFLTK_SCROLLTOP", pos);
+  Fl::remove_timeout(fltkTextScrollToTopTimeout, ih);
+  Fl::add_timeout(0.0, fltkTextScrollToTopTimeout, ih);
+}
+
 static int fltkTextSetScrollToPosAttrib(Ihandle* ih, const char* value)
 {
   int pos = 0;
@@ -2003,6 +2029,7 @@ static int fltkTextSetCueBannerAttrib(Ihandle* ih, const char* value)
 
 static void fltkTextUnMapMethod(Ihandle* ih)
 {
+  Fl::remove_timeout(fltkTextScrollToTopTimeout, ih);
   iupfltkFormatCleanup(ih);
 
   auto* widget = reinterpret_cast<Fl_Widget*>(ih->handle);

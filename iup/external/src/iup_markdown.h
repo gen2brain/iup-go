@@ -15,6 +15,7 @@ extern "C" {
 void iupMarkdownSetValue(Ihandle* ih, const char* markdown_text);
 void iupMarkdownAppendValue(Ihandle* ih, const char* markdown_text);
 char* iupMarkdownGetValue(Ihandle* ih);
+int iupMarkdownFindAnchor(Ihandle* ih, const char* name);
 
 #ifdef __cplusplus
 }

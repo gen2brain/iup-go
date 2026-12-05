@@ -359,10 +359,10 @@ protected:
           if (ret == IUP_CLOSE)
             IupExitLoop();
           else if (ret == IUP_DEFAULT)
-            IupHelp(urlBytes.constData());
+            iupTextOpenLink(ih, urlBytes.constData());
         }
         else
-          IupHelp(urlBytes.constData());
+          iupTextOpenLink(ih, urlBytes.constData());
       }
     }
 
@@ -1252,6 +1252,19 @@ static void qtTextScrollToUnit(IupQtTextEdit* text, int pos)
     hbar->setValue(hbar->value() + rect.left() - view.left());
   else if (rect.right() > view.right())
     hbar->setValue(hbar->value() + rect.right() - view.right());
+}
+
+extern "C" IUP_SDK_API void iupdrvTextScrollToTop(Ihandle* ih, int pos)
+{
+  if (!ih->handle || !ih->data->is_multiline)
+    return;
+
+  auto* text = reinterpret_cast<IupQtTextEdit*>(ih->handle);
+  QTextCursor cursor(text->document());
+  cursor.setPosition(qBound(0, iupqtStrCharToUnit(qtTextGetString(ih), pos), text->document()->characterCount() - 1));
+  QRect rect = text->cursorRect(cursor);
+  QScrollBar* vbar = text->verticalScrollBar();
+  vbar->setValue(vbar->value() + rect.top() - text->viewport()->rect().top());
 }
 
 static int qtTextSetScrollToAttrib(Ihandle* ih, const char* value)

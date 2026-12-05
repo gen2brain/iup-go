@@ -232,6 +232,10 @@ EM_JS(void, iupwasmJsTextScrollToPos, (int id, int pos), {
   globalThis.__iupApply({ op: 'textscrolltopos', id: id, pos: pos });
 })
 
+EM_JS(void, iupwasmJsTextScrollTop, (int id, int pos), {
+  globalThis.__iupApply({ op: 'textscrolltop', id: id, pos: pos });
+})
+
 EM_JS(void, iupwasmJsTextPassword, (int id, int on), {
   globalThis.__iupApply({ op: 'textpassword', id: id, on: on });
 })
@@ -632,6 +636,13 @@ static int wasmTextSetClipboardAttrib(Ihandle* ih, const char* value)
   return 0;
 }
 
+IUP_SDK_API void iupdrvTextScrollToTop(Ihandle* ih, int pos)
+{
+  int id = iupwasmIdOf(ih);
+  if (id && ih->data->is_multiline)
+    iupwasmJsTextScrollTop(id, pos < 0 ? 0 : pos);
+}
+
 static int wasmTextSetScrollToPosAttrib(Ihandle* ih, const char* value)
 {
   int id = iupwasmIdOf(ih), pos = 0;
@@ -1009,10 +1020,10 @@ EMSCRIPTEN_KEEPALIVE void iupwasmTextLinkClick(int id, int idx)
     if (ret == IUP_CLOSE)
       IupExitLoop();
     else if (ret == IUP_DEFAULT)
-      IupHelp(url);
+      iupTextOpenLink(ih, url);
   }
   else
-    IupHelp(url);
+    iupTextOpenLink(ih, url);
 }
 
 static int wasmTextSetRemoveFormattingAttrib(Ihandle* ih, const char* value)

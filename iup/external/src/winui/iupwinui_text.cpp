@@ -697,10 +697,12 @@ static char* winuiTextGetValueAttrib(Ihandle* ih)
 static void winuiTextScrollPending(IupWinUITextAux* aux, RichEditBox const& reb)
 {
   int scroll = aux->pendingScroll;
+  bool top = aux->pendingScrollTop;
   if (scroll == -1 || aux->displayFrozen || !reb.IsLoaded())
     return;
 
   aux->pendingScroll = -1;
+  aux->pendingScrollTop = false;
   reb.UpdateLayout();
 
   if (scroll == IUPWINUI_TEXT_SCROLLEND)
@@ -708,6 +710,18 @@ static void winuiTextScrollPending(IupWinUITextAux* aux, RichEditBox const& reb)
     ScrollViewer sv = iupwinuiFindScrollViewer(reb);
     if (sv)
       sv.ChangeView(nullptr, sv.ScrollableHeight(), nullptr, true);
+  }
+  else if (top)
+  {
+    ScrollViewer sv = iupwinuiFindScrollViewer(reb);
+    if (sv)
+    {
+      Windows::Foundation::Rect rect;
+      int hit = 0;
+      reb.Document().Selection().SetRange(scroll, scroll);
+      reb.Document().GetRange(scroll, scroll).GetRect(PointOptions::ClientCoordinates | PointOptions::Start, rect, hit);
+      sv.ChangeView(nullptr, sv.VerticalOffset() + rect.Y, nullptr, true);
+    }
   }
   else
     reb.Document().GetRange(scroll, scroll).ScrollIntoView(PointOptions::Start);
@@ -828,6 +842,7 @@ static int winuiTextSetAppendAttrib(Ihandle* ih, const char* value)
         int32_t caret = doc.GetRange(0, 0).StoryLength() - 1;
         doc.Selection().SetRange(caret, caret);
         aux->pendingScroll = IUPWINUI_TEXT_SCROLLEND;
+        aux->pendingScrollTop = false;
         winuiTextScrollPending(aux, reb);
       }
     }
@@ -1085,10 +1100,10 @@ static void winuiTextLinkTapped(Ihandle* ih, Windows::Foundation::Point point)
       if (ret == IUP_CLOSE)
         IupExitLoop();
       else if (ret == IUP_DEFAULT)
-        IupHelp(url);
+        iupTextOpenLink(ih, url);
     }
     else
-      IupHelp(url);
+      iupTextOpenLink(ih, url);
   }
 }
 
@@ -3737,6 +3752,7 @@ static int winuiTextSetScrollToAttrib(Ihandle* ih, const char* value)
       {
         int pos = winuiTextLinColToPos(reb.Document(), lin, col);
         aux->pendingScroll = pos;
+        aux->pendingScrollTop = false;
         winuiTextScrollPending(aux, reb);
       }
     }
@@ -3770,6 +3786,21 @@ static int winuiTextSetScrollToAttrib(Ihandle* ih, const char* value)
   return 0;
 }
 
+extern "C" IUP_SDK_API void iupdrvTextScrollToTop(Ihandle* ih, int pos)
+{
+  auto* aux = winuiGetAux<IupWinUITextAux>(ih, IUPWINUI_TEXT_AUX);
+  if (!aux || !ih->data->is_multiline || !aux->isFormatted)
+    return;
+
+  auto reb = winuiGetHandle<RichEditBox>(ih);
+  if (!reb)
+    return;
+
+  aux->pendingScroll = winuiTextCharToUnit(ih, pos);
+  aux->pendingScrollTop = true;
+  winuiTextScrollPending(aux, reb);
+}
+
 static int winuiTextSetScrollToPosAttrib(Ihandle* ih, const char* value)
 {
   auto* aux = winuiGetAux<IupWinUITextAux>(ih, IUPWINUI_TEXT_AUX);
@@ -3791,6 +3822,7 @@ static int winuiTextSetScrollToPosAttrib(Ihandle* ih, const char* value)
       if (reb)
       {
         aux->pendingScroll = pos;
+        aux->pendingScrollTop = false;
         winuiTextScrollPending(aux, reb);
       }
     }

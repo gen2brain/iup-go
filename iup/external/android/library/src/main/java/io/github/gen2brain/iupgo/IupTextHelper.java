@@ -839,6 +839,27 @@ public final class IupTextHelper
         tv.requestRectangleOnScreen(new Rect(x, top, x + 1, bottom), true);
     }
 
+    @Keep
+    public static void scrollToTop(View v, int pos)
+    {
+        IupEditText tv = resolve(v);
+        if (tv == null) return;
+        int unit = charToUnit(tv.getText(), pos);
+        try { tv.setSelection(unit); } catch (Throwable ignored) {}
+        v.post(() -> {
+            Layout layout = tv.getLayout();
+            if (layout == null) return;
+            int top = layout.getLineTop(layout.getLineForOffset(unit));
+            if (v instanceof NestedScrollView)
+            {
+                ((NestedScrollView) v).scrollTo(0, tv.getTop() + tv.getTotalPaddingTop() + top);
+                return;
+            }
+            int max = Math.max(0, layout.getHeight() - (tv.getHeight() - tv.getTotalPaddingTop() - tv.getTotalPaddingBottom()));
+            tv.scrollTo(tv.getScrollX(), Math.min(top, max));
+        });
+    }
+
     /* al: 0=ALEFT, 1=ACENTER, 2=ARIGHT. */
     @Keep
     public static void setAlignment(View v, int al)

@@ -26,6 +26,12 @@ IUP_SDK_API int iupdrvTextGetFormatTags(Ihandle* ih, Ihandle* bulk_tag);
 IUP_SDK_API void iupdrvTextConvertLinColToPos(Ihandle* ih, int lin, int col, int* pos);
 /** Converts char position to line/col. */
 IUP_SDK_API void iupdrvTextConvertPosToLinCol(Ihandle* ih, int pos, int* lin, int* col);
+
+/** Scrolls so the line of the character position pos (0 based) is at the top of the view. */
+IUP_SDK_API void iupdrvTextScrollToTop(Ihandle* ih, int pos);
+
+/** Opens a link of a formatted text: a "#name" link scrolls to the heading anchor, other links go to IupHelp. */
+IUP_SDK_API void iupTextOpenLink(Ihandle* ih, const char* url);
 /** @} */
 
 /* Used by List and Text, implemented in Text */

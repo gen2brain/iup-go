@@ -980,6 +980,27 @@ static void eflTextScrollToPosition(Ihandle* ih, Eo* entry, int pos)
   }
 }
 
+IUP_SDK_API void iupdrvTextScrollToTop(Ihandle* ih, int pos)
+{
+  Eo* entry = iupeflGetWidget(ih);
+  Efl_Text_Cursor_Object* cur;
+  Eina_Rect rect;
+  Eina_Position2D content;
+
+  if (!entry || !ih->data->is_multiline || !efl_ui_textbox_scrollable_get(entry))
+    return;
+
+  cur = efl_ui_textbox_cursor_create(entry);
+  if (!cur)
+    return;
+  efl_text_cursor_object_position_set(cur, pos);
+  rect = efl_text_cursor_object_cursor_geometry_get(cur, EFL_TEXT_CURSOR_TYPE_BEFORE);
+  efl_del(cur);
+
+  content = efl_ui_scrollable_content_pos_get(entry);
+  efl_ui_scrollable_content_pos_set(entry, EINA_POSITION2D(content.x, rect.y));
+}
+
 static int eflTextSetScrollToAttrib(Ihandle* ih, const char* value)
 {
   Eo* entry = iupeflGetWidget(ih);
@@ -1518,10 +1539,10 @@ static void eflTextLinkRelease(void* data, const Efl_Event* ev)
       if (ret == IUP_CLOSE)
         IupExitLoop();
       else if (ret == IUP_DEFAULT)
-        IupHelp(url);
+        iupTextOpenLink(ih, url);
     }
     else
-      IupHelp(url);
+      iupTextOpenLink(ih, url);
   }
 }
 

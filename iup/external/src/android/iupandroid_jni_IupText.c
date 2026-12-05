@@ -216,10 +216,10 @@ JNIEXPORT void JNICALL Java_io_github_gen2brain_iupgo_IupTextHelper_dispatchLink
   {
     int ret = cb(ih, (char*)utf);
     if (ret == IUP_CLOSE) IupExitLoop();
-    else if (ret == IUP_DEFAULT) IupHelp(utf);
+    else if (ret == IUP_DEFAULT) iupAndroid_TextOpenLink(ih, utf);
   }
   else
-    IupHelp(utf);
+    iupAndroid_TextOpenLink(ih, utf);
   free((char*)utf);
 }
 

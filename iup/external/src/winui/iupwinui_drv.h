@@ -407,13 +407,14 @@ struct IupWinUITextAux
   int programTextChanges;
   bool displayFrozen;
   int pendingScroll;
+  bool pendingScrollTop;
   bool scrollEndQueued;
 
   IupWinUITextAux() : beforeTextChangingToken{}, textChangingToken{}, textChangedToken{}, gotFocusToken{}, lostFocusToken{},
                        valueChangedToken{}, keyDownToken{}, tappedToken{}, selectionChangedToken{},
                        isPassword(false), isMultiline(false), isSpin(false), isFormatted(false), spinauto(true),
                        spinActualMin(0), spinStep(0), programTextChanges(0), displayFrozen(false), pendingScroll(-1),
-                       scrollEndQueued(false) {}
+                       pendingScrollTop(false), scrollEndQueued(false) {}
 };
 
 struct IupWinUIFrameAux

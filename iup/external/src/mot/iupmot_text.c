@@ -574,6 +574,14 @@ static int motTextSetScrollToAttrib(Ihandle* ih, const char* value)
   return 0;
 }
 
+IUP_SDK_API void iupdrvTextScrollToTop(Ihandle* ih, int pos)
+{
+  if (!ih->handle || !ih->data->is_multiline)
+    return;
+
+  XmTextSetTopCharacter(ih->handle, (XmTextPosition)pos);
+}
+
 static int motTextSetScrollToPosAttrib(Ihandle* ih, const char* value)
 {
   int pos = 0;

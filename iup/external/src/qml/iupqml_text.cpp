@@ -214,6 +214,23 @@ static void qmlTextEnsureVisible(Ihandle* ih, int pos)
     flick->setProperty("contentX", rect.right() - w);
 }
 
+extern "C" IUP_SDK_API void iupdrvTextScrollToTop(Ihandle* ih, int pos)
+{
+  QQuickItem* edit = qmlTextGetEdit(ih);
+  QQuickItem* flick = qmlTextGetFlickable(ih);
+  if (!edit || !flick || !ih->data->is_multiline)
+    return;
+
+  QRectF rect;
+  pos = iupqmlStrCharToUnit(qmlTextGetText(ih), pos);
+  QMetaObject::invokeMethod(edit, "positionToRectangle", Qt::DirectConnection, Q_RETURN_ARG(QRectF, rect), Q_ARG(int, pos));
+  double y = rect.top() - edit->property("topPadding").toDouble();
+  double max_y = flick->property("contentHeight").toDouble() - flick->height();
+  if (y > max_y) y = max_y;
+  if (y < 0) y = 0;
+  flick->setProperty("contentY", y);
+}
+
 static void qmlTextQueueScrollEnd(Ihandle* ih)
 {
   QQuickItem* edit = qmlTextGetEdit(ih);
@@ -510,10 +527,10 @@ static void qmlTextLinkActivated(Ihandle* ih, const QString& link)
     if (ret == IUP_CLOSE)
       IupExitLoop();
     else if (ret == IUP_DEFAULT)
-      IupHelp(bytes.constData());
+      iupTextOpenLink(ih, bytes.constData());
   }
   else
-    IupHelp(bytes.constData());
+    iupTextOpenLink(ih, bytes.constData());
 }
 
 class IupQmlTextKeyFilter : public QObject

@@ -1484,7 +1484,7 @@ static void cocoaTouchTextEditDone(Ihandle* ih, NSString* text, NSUInteger unit)
 	int rc = IUP_DEFAULT;
 	if (cb) rc = cb(_ihandle, (char*)url_c);
 	if (rc == IUP_CLOSE) IupExitLoop();
-	else if (rc == IUP_DEFAULT) IupHelp(url_c);
+	else if (rc == IUP_DEFAULT) iupTextOpenLink(_ihandle, url_c);
 }
 
 - (BOOL)gestureRecognizer:(UIGestureRecognizer*)gr shouldRecognizeSimultaneouslyWithGestureRecognizer:(UIGestureRecognizer*)other
@@ -1988,6 +1988,35 @@ static int cocoaTouchTextSetScrollToAttrib(Ihandle* ih, const char* value)
 	UITextField* f = cocoaTouchTextField(ih);
 	if (f) cocoaTouchTextFieldSetSelection(f, unit, unit);
 	return 0;
+}
+
+IUP_SDK_API void iupdrvTextScrollToTop(Ihandle* ih, int pos)
+{
+	UITextView* v = cocoaTouchTextView(ih);
+	if (!v) return;
+	NSUInteger unit = iupCocoaTouchStrCharToUnit(cocoaTouchTextGetString(ih), pos);
+	v.selectedRange = NSMakeRange(unit, 0);
+	dispatch_async(dispatch_get_main_queue(), ^{
+		UITextPosition* p = [v positionFromPosition:v.beginningOfDocument offset:(NSInteger)unit];
+		if (!p) return;
+		[v.layoutManager ensureLayoutForTextContainer:v.textContainer];
+		CGRect caret = [v caretRectForPosition:p];
+		UIScrollView* scroller = v;
+		if (!v.scrollEnabled)
+		{
+			UIView* parent = v.superview;
+			while (parent && !([parent isKindOfClass:[UIScrollView class]] && ((UIScrollView*)parent).contentSize.height > parent.bounds.size.height))
+				parent = parent.superview;
+			if (!parent) return;
+			scroller = (UIScrollView*)parent;
+			caret = [v convertRect:caret toView:scroller];
+		}
+		CGFloat max_y = scroller.contentSize.height + scroller.adjustedContentInset.bottom - scroller.bounds.size.height;
+		CGFloat y = caret.origin.y;
+		if (y > max_y) y = max_y;
+		if (y < -scroller.adjustedContentInset.top) y = -scroller.adjustedContentInset.top;
+		[scroller setContentOffset:CGPointMake(scroller.contentOffset.x, y) animated:NO];
+	});
 }
 
 static int cocoaTouchTextSetScrollToPosAttrib(Ihandle* ih, const char* value)

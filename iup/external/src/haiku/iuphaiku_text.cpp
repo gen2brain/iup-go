@@ -839,11 +839,11 @@ public:
               {
                 int ret = cb(fIhandle, url);
                 if (ret == IUP_CLOSE) IupExitLoop();
-                if (ret == IUP_DEFAULT) IupHelp(url);
+                if (ret == IUP_DEFAULT) iupTextOpenLink(fIhandle, url);
               }
               else
               {
-                IupHelp(url);
+                iupTextOpenLink(fIhandle, url);
               }
               return;
             }
@@ -1551,6 +1551,20 @@ static int haikuTextSetScrollToAttrib(Ihandle* ih, const char* value)
     tv->ScrollToOffset(byte);
   }
   return 0;
+}
+
+extern "C" IUP_SDK_API void iupdrvTextScrollToTop(Ihandle* ih, int pos)
+{
+  BTextView* tv = haikuTextGetEditor(ih);
+  if (!tv || !ih->data->is_multiline) return;
+  LooperLockGuard guard(haikuTextGetLooper(ih));
+  float height = 0;
+  BPoint point = tv->PointAt(haikuTextCharToByte(tv, pos < 0 ? 0 : pos), &height);
+  BScrollBar* sb = tv->ScrollBar(B_VERTICAL);
+  if (sb)
+    sb->SetValue(point.y);
+  else
+    tv->ScrollTo(tv->Bounds().left, point.y);
 }
 
 static int haikuTextSetScrollToPosAttrib(Ihandle* ih, const char* value)

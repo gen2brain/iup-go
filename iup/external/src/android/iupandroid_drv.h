@@ -75,6 +75,7 @@ IUP_SDK_API int   iupAndroid_CanvasScrollBy(Ihandle* ih, float move_x, float mov
 IUP_SDK_API int   iupAndroid_CanvasWheel(Ihandle* ih, float vertical, float horizontal, int x, int y, char* status);
 IUP_SDK_API void  iupAndroid_ToggleActionFromJava(Ihandle* ih, int state);
 IUP_SDK_API void  iupAndroid_TreeToggleValueChanged(Ihandle* ih, int id, int state);
+IUP_SDK_API void  iupAndroid_TextOpenLink(Ihandle* ih, const char* url);
 
 /* returns ih->data->mask without exposing the widget _IcontrolData */
 IUP_SDK_API void* iupAndroidTextGetMask(Ihandle* ih);

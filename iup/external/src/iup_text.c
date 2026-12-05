@@ -613,6 +613,19 @@ static void iTextComputeNaturalSizeMethod(Ihandle* ih, int* w, int* h, int* chil
   *h = natural_h;
 }
 
+IUP_SDK_API void iupTextOpenLink(Ihandle* ih, const char* url)
+{
+  if (url && url[0] == '#')
+  {
+    int pos = iupMarkdownFindAnchor(ih, url + 1);
+    if (pos >= 0)
+      iupdrvTextScrollToTop(ih, pos);
+    return;
+  }
+
+  IupHelp(url);
+}
+
 static void iTextDestroyMethod(Ihandle* ih)
 {
   if (ih->data->formattags)
