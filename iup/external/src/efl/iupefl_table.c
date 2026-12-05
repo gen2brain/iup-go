@@ -1895,9 +1895,16 @@ static Evas_Object* eflTableCreateCellWidget(Ihandle* ih, Evas_Object* parent, c
 
   efl_gfx_hint_align_set(entry, EVAS_HINT_FILL, EVAS_HINT_FILL);
   efl_gfx_hint_weight_set(entry, EVAS_HINT_EXPAND, EVAS_HINT_EXPAND);
+  efl_gfx_hint_margin_set(entry, CELL_PADDING, CELL_PADDING, 0, 0);
   efl_gfx_entity_visible_set(entry, EINA_TRUE);
 
   return entry;
+}
+
+static void eflTableSetCellTextMinSize(Evas_Object* txt, int width, int height)
+{
+  width -= 2 * CELL_PADDING;
+  efl_gfx_hint_size_min_set(txt, EINA_SIZE2D(width > 0 ? width : 0, height));
 }
 
 static void eflTableDeleteCells(Ihandle* ih)
@@ -2137,7 +2144,7 @@ static void eflTableBuildCells(Ihandle* ih)
     data->header_bgs[col] = bg;
 
     label = eflTableCreateCellWidget(ih, data->header_table, text, 1, 0, col + 1);
-    efl_gfx_hint_size_min_set(label, EINA_SIZE2D(col_width, data->header_height));
+    eflTableSetCellTextMinSize(label, col_width, data->header_height);
     efl_gfx_hint_weight_set(label, should_stretch ? EVAS_HINT_EXPAND : 0.0, 0.0);
     elm_table_pack(data->header_table, label, col, 0, 1, 1);
     data->header_labels[col] = label;
@@ -2240,7 +2247,7 @@ static void eflTableBuildCells(Ihandle* ih)
         }
         else
         {
-          efl_gfx_hint_size_min_set(label, EINA_SIZE2D(col_width, row_height));
+          eflTableSetCellTextMinSize(label, col_width, row_height);
           efl_gfx_hint_weight_set(label, weight_x, 0.0);
           elm_table_pack(table, label, col - 1, table_row, 1, 1);
           data->cell_labels[idx] = label;
@@ -2930,7 +2937,7 @@ IUP_SDK_API void iupdrvTableSetColWidth(Ihandle* ih, int col, int width)
   {
     /* header label + bg both drive the column width */
     if (data->header_labels && data->header_labels[col - 1])
-      efl_gfx_hint_size_min_set(data->header_labels[col - 1], EINA_SIZE2D(width, data->header_height));
+      eflTableSetCellTextMinSize(data->header_labels[col - 1], width, data->header_height);
     if (data->header_bgs && data->header_bgs[col - 1])
       efl_gfx_hint_size_min_set(data->header_bgs[col - 1], EINA_SIZE2D(width, data->header_height));
 
@@ -2939,10 +2946,10 @@ IUP_SDK_API void iupdrvTableSetColWidth(Ihandle* ih, int col, int width)
       for (lin = 1; lin <= max_lin; lin++)
       {
         int idx = (lin - 1) * ih->data->num_col + (col - 1);
-        Evas_Object* widget = (data->cell_containers && data->cell_containers[idx]) ?
-                               data->cell_containers[idx] : (data->cell_labels ? data->cell_labels[idx] : NULL);
-        if (widget)
-          efl_gfx_hint_size_min_set(widget, EINA_SIZE2D(width, data->row_height));
+        if (data->cell_containers && data->cell_containers[idx])
+          efl_gfx_hint_size_min_set(data->cell_containers[idx], EINA_SIZE2D(width, data->row_height));
+        else if (data->cell_labels && data->cell_labels[idx])
+          eflTableSetCellTextMinSize(data->cell_labels[idx], width, data->row_height);
         if (data->cell_bgs && data->cell_bgs[idx])
           efl_gfx_hint_size_min_set(data->cell_bgs[idx], EINA_SIZE2D(width, data->row_height));
       }
