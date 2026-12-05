@@ -107,7 +107,7 @@ Requires FORMATTING=YES.
 
 **LOADMARKDOWN** (write-only): loads text from a Markdown file given its filename and converts it into formatted text via the same rules as MARKDOWNVALUE.
 The attribute LOADMARKDOWNSTATUS is set to OK or FAILED after the file is loaded.
-Requires FORMATTING=YES and MULTILINE=YES. Not supported in Motif.
+Requires FORMATTING=YES and MULTILINE=YES.
 
 **MARKDOWNVALUE**: the text as a Markdown string.
 When set, headings, emphasis, lists, code blocks, blockquotes, links, images, tables, and HTML `<img>` tags are interpreted as IUP format tags.
@@ -125,15 +125,16 @@ Headings are recognized from a bold line whose font size differs from the contro
 A single monospaced line is converted to a code span, a run of them to a code block.
 Tables are written back as pipe syntax with per-column alignment.
 Inline images are converted only in Qt and QML. Blockquotes are not converted in FLTK and Haiku, code spans and code blocks not in WinUI.
-Requires FORMATTING=YES and MULTILINE=YES. Not supported in Motif.
+Requires FORMATTING=YES and MULTILINE=YES.
+In Motif, which does not support FORMATTING, MARKDOWNVALUE, APPENDMARKDOWN, LOADMARKDOWN and SAVEMARKDOWN handle the Markdown as plain text and only require MULTILINE=YES.
 
 **APPENDMARKDOWN** (write-only): appends a Markdown string to the current content using the same conversion rules as MARKDOWNVALUE, keeping the existing text and formatting.
 Honors APPENDNEWLINE and APPENDSCROLL. Effective only after the element is mapped.
-Requires FORMATTING=YES and MULTILINE=YES. Not supported in Motif.
+Requires FORMATTING=YES and MULTILINE=YES.
 
 **SAVEMARKDOWN** (write-only): saves the value of MARKDOWNVALUE to a file given its filename.
 The attribute SAVEMARKDOWNSTATUS is set to OK or FAILED after the file is saved.
-Requires FORMATTING=YES and MULTILINE=YES. Not supported in Motif.
+Requires FORMATTING=YES and MULTILINE=YES.
 
 [MASK](../attrib/iup_mask.md) (non-inheritable): Defines a mask that will filter interactive text input.
 

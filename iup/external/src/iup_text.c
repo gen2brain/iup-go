@@ -695,21 +695,53 @@ IUP_API Ihandle* IupText(void)
   return IupCreate("text");
 }
 
+static int iTextFormattingNotSupported(Ihandle* ih)
+{
+  int flags = 0;
+  iupClassRegisterGetAttribute(ih->iclass, "FORMATTING", NULL, NULL, NULL, NULL, &flags);
+  return (flags & IUPAF_NOT_SUPPORTED) ? 1 : 0;
+}
+
+static int iTextHasMarkdown(Ihandle* ih)
+{
+  return ih->data->is_multiline && (ih->data->has_formatting || iTextFormattingNotSupported(ih));
+}
+
+static void iTextMarkdownSet(Ihandle* ih, const char* value)
+{
+  if (iTextFormattingNotSupported(ih))
+    IupSetStrAttribute(ih, "VALUE", value);
+  else
+    iupMarkdownSetValue(ih, value);
+}
+
+static char* iTextMarkdownGet(Ihandle* ih)
+{
+  if (iTextFormattingNotSupported(ih))
+    return iupStrDup(IupGetAttribute(ih, "VALUE"));
+  return iupMarkdownGetValue(ih);
+}
+
 static int iTextSetMarkdownValueAttrib(Ihandle* ih, const char* value)
 {
-  if (!ih->data->has_formatting || !ih->data->is_multiline)
+  if (!iTextHasMarkdown(ih))
     return 0;
   if (value)
-    iupMarkdownSetValue(ih, value);
+    iTextMarkdownSet(ih, value);
   return 0;
 }
 
 static int iTextSetAppendMarkdownAttrib(Ihandle* ih, const char* value)
 {
-  if (!ih->data->has_formatting || !ih->data->is_multiline)
+  if (!iTextHasMarkdown(ih))
     return 0;
   if (value)
-    iupMarkdownAppendValue(ih, value);
+  {
+    if (iTextFormattingNotSupported(ih))
+      IupSetStrAttribute(ih, "APPEND", value);
+    else
+      iupMarkdownAppendValue(ih, value);
+  }
   return 0;
 }
 
@@ -719,7 +751,7 @@ static int iTextSetLoadMarkdownAttrib(Ihandle* ih, const char* value)
   long size;
   char* buf;
 
-  if (!value || !ih->data->has_formatting || !ih->data->is_multiline)
+  if (!value || !iTextHasMarkdown(ih))
   {
     iupAttribSet(ih, "LOADMARKDOWNSTATUS", "FAILED");
     return 0;
@@ -761,9 +793,9 @@ static int iTextSetLoadMarkdownAttrib(Ihandle* ih, const char* value)
   fclose(f);
 
   if (size >= 3 && (unsigned char)buf[0] == 0xEF && (unsigned char)buf[1] == 0xBB && (unsigned char)buf[2] == 0xBF)
-    iupMarkdownSetValue(ih, buf + 3);
+    iTextMarkdownSet(ih, buf + 3);
   else
-    iupMarkdownSetValue(ih, buf);
+    iTextMarkdownSet(ih, buf);
   free(buf);
 
   iupAttribSet(ih, "LOADMARKDOWNSTATUS", "OK");
@@ -775,10 +807,10 @@ static char* iTextGetMarkdownValueAttrib(Ihandle* ih)
   char* markdown;
   char* ret;
 
-  if (!ih->data->has_formatting || !ih->data->is_multiline || !ih->handle)
+  if (!iTextHasMarkdown(ih) || !ih->handle)
     return NULL;
 
-  markdown = iupMarkdownGetValue(ih);
+  markdown = iTextMarkdownGet(ih);
   if (!markdown)
     return NULL;
 
@@ -793,13 +825,13 @@ static int iTextSetSaveMarkdownAttrib(Ihandle* ih, const char* value)
   char* markdown;
   size_t size;
 
-  if (!value || !ih->data->has_formatting || !ih->data->is_multiline || !ih->handle)
+  if (!value || !iTextHasMarkdown(ih) || !ih->handle)
   {
     iupAttribSet(ih, "SAVEMARKDOWNSTATUS", "FAILED");
     return 0;
   }
 
-  markdown = iupMarkdownGetValue(ih);
+  markdown = iTextMarkdownGet(ih);
   if (!markdown)
   {
     iupAttribSet(ih, "SAVEMARKDOWNSTATUS", "FAILED");
