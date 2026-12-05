@@ -1408,6 +1408,13 @@ static bool qmlTextParseParagraphFormat(Ihandle* formattag, QTextBlockFormat* bl
   const char* format;
   bool has_format = false;
 
+  format = iupAttribGet(formattag, "WRAP");
+  if (format && !iupStrBoolean(format))
+  {
+    blockFormat->setNonBreakableLines(true);
+    has_format = true;
+  }
+
   format = iupAttribGet(formattag, "ALIGNMENT");
   if (format)
   {
@@ -1932,13 +1939,10 @@ static int qmlTextMapMethod(Ihandle* ih)
     QByteArray qml = IUPQML_IMPORTS "ScrollView { clip: true";
     int autohide = iupAttribGetBoolean(ih, "AUTOHIDE");
     qml += (ih->data->sb & IUP_SB_VERT) ? (autohide ? "; ScrollBar.vertical.policy: ScrollBar.vertical.size < 1.0 ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff" : "; ScrollBar.vertical.policy: ScrollBar.AlwaysOn") : "; ScrollBar.vertical.policy: ScrollBar.AlwaysOff";
-    qml += (ih->data->sb & IUP_SB_HORIZ) ? (autohide ? "; ScrollBar.horizontal.policy: ScrollBar.horizontal.size < 1.0 ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff" : "; ScrollBar.horizontal.policy: ScrollBar.AlwaysOn") : "; ScrollBar.horizontal.policy: ScrollBar.AlwaysOff";
+    qml += (ih->data->sb & IUP_SB_HORIZ) ? (autohide || iupAttribGetBoolean(ih, "WORDWRAP") ? "; ScrollBar.horizontal.policy: ScrollBar.horizontal.size < 1.0 ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff" : "; ScrollBar.horizontal.policy: ScrollBar.AlwaysOn") : "; ScrollBar.horizontal.policy: ScrollBar.AlwaysOff";
     qml += "\n  TextArea { objectName: \"edit\"; selectByMouse: true; persistentSelection: true";
     if (iupAttribGetBoolean(ih, "WORDWRAP"))
-    {
       qml += "; wrapMode: TextEdit.Wrap";
-      ih->data->sb &= ~IUP_SB_HORIZ;
-    }
     else
       qml += "; wrapMode: TextEdit.NoWrap";
     qml += " }\n}";

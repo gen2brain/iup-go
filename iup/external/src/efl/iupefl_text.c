@@ -1702,16 +1702,13 @@ static int eflTextMapMethod(Ihandle* ih)
         efl_canvas_textblock_newline_as_paragraph_separator_set(tb, EINA_TRUE);
 
       if (iupAttribGetBoolean(ih, "WORDWRAP"))
-      {
         efl_text_wrap_set(widget, EFL_TEXT_FORMAT_WRAP_WORD);
-        ih->data->sb &= ~IUP_SB_HORIZ;
-      }
       else
         efl_text_wrap_set(widget, EFL_TEXT_FORMAT_WRAP_NONE);
 
       {
         Efl_Ui_Scrollbar_Mode on_mode = iupAttribGetBoolean(ih, "AUTOHIDE") ? EFL_UI_SCROLLBAR_MODE_AUTO : EFL_UI_SCROLLBAR_MODE_ON;
-        Efl_Ui_Scrollbar_Mode hp = (ih->data->sb & IUP_SB_HORIZ) ? on_mode : EFL_UI_SCROLLBAR_MODE_OFF;
+        Efl_Ui_Scrollbar_Mode hp = (ih->data->sb & IUP_SB_HORIZ) ? (iupAttribGetBoolean(ih, "WORDWRAP") ? EFL_UI_SCROLLBAR_MODE_AUTO : on_mode) : EFL_UI_SCROLLBAR_MODE_OFF;
         Efl_Ui_Scrollbar_Mode vp = (ih->data->sb & IUP_SB_VERT) ? on_mode : EFL_UI_SCROLLBAR_MODE_OFF;
         Eina_Iterator* it = efl_children_iterator_new(widget);
         Eo* child;
@@ -2499,6 +2496,10 @@ static void eflTextBuildParagraphFormat(Ihandle* formattag, char* format, int fo
   int remaining;
 
 #define EFL_FMT_APPEND(s) do { remaining = format_size - pos; if (remaining > 1) pos += snprintf(format + pos, remaining, "%s", (s)); } while(0)
+
+  attr = iupAttribGet(formattag, "WRAP");
+  if (attr && !iupStrBoolean(attr))
+    EFL_FMT_APPEND("wrap=none ");
 
   attr = iupAttribGet(formattag, "ALIGNMENT");
   if (attr)

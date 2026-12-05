@@ -112,6 +112,7 @@ Requires FORMATTING=YES and MULTILINE=YES. Not supported in Motif.
 **MARKDOWNVALUE**: the text as a Markdown string.
 When set, headings, emphasis, lists, code blocks, blockquotes, links, images, tables, and HTML `<img>` tags are interpreted as IUP format tags.
 Tables use the pipe syntax, with per-column alignment taken from the delimiter row, drawn as a monospaced grid with box drawing borders.
+Table rows are formatted with WRAP=NO.
 An image in a table cell does not affect the column width.
 Task list items (`- [ ]` and `- [x]`) are drawn as ☐ and ☑, and are converted back when read.
 The code background, the blockquote text and the horizontal rule are derived from BGCOLOR and FGCOLOR.
@@ -252,6 +253,7 @@ As for SIZE, it can be set to NULL after map to use it as an initial value. Defa
 
 **WORDWRAP** (creation-only): Valid only when MULTILINE=YES.
 If enabled will force a word wrap of lines that are greater than the width of the control, and the horizontal scrollbar will be removed.
+In GTK, GTK 4, Qt, QML, EFL and WebAssembly, the horizontal scrollbar is shown only when a paragraph formatted with WRAP=NO does not fit, see [Formatting](../attrib/iup_formatting.md).
 Default: NO.
 
 **CONTEXTMENU** [macOS Only] (non-inheritable): Sets a custom context (right-click) menu for the control. The value is an IUP menu handle.

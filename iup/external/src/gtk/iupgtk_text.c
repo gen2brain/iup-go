@@ -453,6 +453,10 @@ static void gtkTextParseParagraphFormat(Ihandle* formattag, GtkTextTag* tag)
     }
   }
 
+  format = iupAttribGet(formattag, "WRAP");
+  if (format && !iupStrBoolean(format))
+    g_object_set(G_OBJECT(tag), "wrap-mode", GTK_WRAP_NONE, NULL);
+
   format = iupAttribGet(formattag, "ALIGNMENT");
   if (format)
   {
@@ -2596,10 +2600,7 @@ static int gtkTextMapMethod(Ihandle* ih)
     ih->data->has_formatting = 1;
 
     if (iupAttribGetBoolean(ih, "WORDWRAP"))
-    {
       wordwrap = 1;
-      ih->data->sb &= ~IUP_SB_HORIZ;  /* must remove the horizontal scrollbar */
-    }
 
     if (iupAttribGetBoolean(ih, "BORDER"))
       gtk_scrolled_window_set_shadow_type(scrolled_window, GTK_SHADOW_IN);
@@ -2608,7 +2609,7 @@ static int gtkTextMapMethod(Ihandle* ih)
 
     if (ih->data->sb & IUP_SB_HORIZ)
     {
-      if (iupAttribGetBoolean(ih, "AUTOHIDE"))
+      if (wordwrap || iupAttribGetBoolean(ih, "AUTOHIDE"))
         hscrollbar_policy = GTK_POLICY_AUTOMATIC;
       else
         hscrollbar_policy = GTK_POLICY_ALWAYS;

@@ -98,6 +98,10 @@ Position is the distance relative to the left margin and alignment can be LEFT, 
 When DECIMAL alignment is used, the text is aligned according to a decimal point or period in the text, it is normally used to align numbers.
 Not supported in FLTK, EFL, Android, WebAssembly and Haiku.
 
+**WRAP**: Can be "YES" or "NO". Default: "YES".
+When NO, the lines of the paragraph are not wrapped when the **IupText** has WORDWRAP=YES, and the horizontal scrollbar shows the part that does not fit.
+Not supported in Win32, WinUI, macOS, GNUstep, iOS, FLTK, Android and Haiku.
+
 #### Character Format Tag Attributes
 
 **BGCOLOR**: string containing a color in the format "rrr ggg bbb" for the background of the text.

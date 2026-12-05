@@ -2002,10 +2002,7 @@ static int qtTextMapMethod(Ihandle* ih)
 
     text->setAcceptRichText(false);
     if (iupAttribGetBoolean(ih, "WORDWRAP"))
-    {
       text->setLineWrapMode(QTextEdit::WidgetWidth);
-      ih->data->sb &= ~IUP_SB_HORIZ;
-    }
     else
       text->setLineWrapMode(QTextEdit::NoWrap);
     text->setTabStopDistance(40);
@@ -2019,7 +2016,7 @@ static int qtTextMapMethod(Ihandle* ih)
       text->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
 
     if (ih->data->sb & IUP_SB_HORIZ)
-      text->setHorizontalScrollBarPolicy(on_policy);
+      text->setHorizontalScrollBarPolicy(iupAttribGetBoolean(ih, "WORDWRAP") ? Qt::ScrollBarAsNeeded : on_policy);
     else
       text->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
 
@@ -2250,6 +2247,13 @@ static bool qtTextParseParagraphFormat(Ihandle* formattag, QTextBlockFormat* blo
   int val;
   const char* format;
   bool has_format = false;
+
+  format = iupAttribGet(formattag, "WRAP");
+  if (format && !iupStrBoolean(format))
+  {
+    blockFormat->setNonBreakableLines(true);
+    has_format = true;
+  }
 
   format = iupAttribGet(formattag, "ALIGNMENT");
   if (format)

@@ -1859,10 +1859,7 @@ static int gtk4TextMapMethod(Ihandle* ih)
     ih->data->has_formatting = 1;
 
     if (iupAttribGetBoolean(ih, "WORDWRAP"))
-    {
       wordwrap = 1;
-      ih->data->sb &= ~IUP_SB_HORIZ;
-    }
 
     if (iupAttribGetBoolean(ih, "BORDER"))
       gtk_scrolled_window_set_has_frame(scrolled_window, TRUE);
@@ -1871,7 +1868,7 @@ static int gtk4TextMapMethod(Ihandle* ih)
 
     if (ih->data->sb & IUP_SB_HORIZ)
     {
-      if (iupAttribGetBoolean(ih, "AUTOHIDE"))
+      if (wordwrap || iupAttribGetBoolean(ih, "AUTOHIDE"))
         hscrollbar_policy = GTK_POLICY_AUTOMATIC;
       else
         hscrollbar_policy = GTK_POLICY_ALWAYS;
@@ -2156,6 +2153,10 @@ static void gtk4TextParseParagraphFormat(Ihandle* formattag, GtkTextTag* tag)
       g_object_set(G_OBJECT(tag), "right-margin", irval, NULL);
     }
   }
+
+  format = iupAttribGet(formattag, "WRAP");
+  if (format && !iupStrBoolean(format))
+    g_object_set(G_OBJECT(tag), "wrap-mode", GTK_WRAP_NONE, NULL);
 
   format = iupAttribGet(formattag, "ALIGNMENT");
   if (format)

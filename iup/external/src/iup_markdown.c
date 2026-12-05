@@ -1467,6 +1467,7 @@ static int iMdParseTable(iMdState* s, const char** p_input)
     }
 
     tag = iMdCreateTag(s, start, s->text.charlen);
+    IupSetAttribute(tag, "WRAP", "NO");
     if (tabs)
     {
       char* tabsarray = iMdTableBuildTabsArray(pixels, aligns, num_col, iMdTableCellPixels(s->ih, IMD_BOX_V, 3));

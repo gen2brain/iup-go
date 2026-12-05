@@ -603,7 +603,7 @@ static void iTextComputeNaturalSizeMethod(Ihandle* ih, int* w, int* h, int* chil
   if (ih->data->is_multiline && ih->data->sb)
   {
     int sb_size = iupdrvGetScrollbarSize();
-    if (ih->data->sb & IUP_SB_HORIZ)
+    if ((ih->data->sb & IUP_SB_HORIZ) && !iupAttribGetBoolean(ih, "WORDWRAP"))
       natural_h += sb_size;  /* sb horizontal affects vertical size */
     if (ih->data->sb & IUP_SB_VERT)
       natural_w += sb_size;  /* sb vertical affects horizontal size */

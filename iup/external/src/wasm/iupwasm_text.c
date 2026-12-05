@@ -944,6 +944,9 @@ IUP_SDK_API void iupdrvTextAddFormatTag(Ihandle* ih, Ihandle* formattag, int bul
       snprintf(c, sizeof(c), "margin-bottom:%dpx;", n);
       strcat(pcss, c);
     }
+    v = iupAttribGet(formattag, "WRAP");
+    if (v && !iupStrBoolean(v))
+      strcat(pcss, "white-space:pre;");
     if (pcss[0])
     {
       if (use_pos)
