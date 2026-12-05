@@ -134,6 +134,68 @@ IUP_DRV_API void iupfltkAddToParent(Ihandle* ih)
   iupfltkNativeContainerAdd(parent, widget);
 }
 
+static void fltkTextLabelDraw(const Fl_Label* o, int X, int Y, int W, int H, Fl_Align align)
+{
+  fl_font(o->font, o->size);
+  fl_color(static_cast<Fl_Color>(o->color));
+  fl_draw(o->value, X, Y, W, H, align, o->image, 0, o->spacing);
+}
+
+static void fltkTextLabelMeasure(const Fl_Label* o, int& W, int& H)
+{
+  fl_font(o->font, o->size);
+  fl_measure(o->value, W, H, 0);
+  if (o->image)
+  {
+    int iw = o->image->w(), ih = o->image->h();
+    if (o->align_ & FL_ALIGN_IMAGE_BACKDROP)
+      return;
+    if (o->align_ & FL_ALIGN_IMAGE_NEXT_TO_TEXT)
+    {
+      W += iw + o->spacing;
+      if (ih > H) H = ih;
+    }
+    else
+    {
+      if (iw > W) W = iw;
+      H += ih + o->spacing;
+    }
+  }
+}
+
+IUP_DRV_API void iupfltkSetTextLabel(Fl_Widget* widget)
+{
+  static const Fl_Labeltype text_label = static_cast<Fl_Labeltype>(FL_FREE_LABELTYPE + 1);
+  static int registered = 0;
+
+  if (!registered)
+  {
+    Fl::set_labeltype(text_label, fltkTextLabelDraw, fltkTextLabelMeasure);
+    registered = 1;
+  }
+
+  widget->labeltype(text_label);
+}
+
+IUP_DRV_API char* iupfltkEscapeSymbols(const char* str)
+{
+  size_t len = strlen(str), count = 0;
+  for (const char* c = str; *c; c++)
+    if (*c == '@')
+      count++;
+
+  char* out = static_cast<char*>(malloc(len + count + 1));
+  char* o = out;
+  for (const char* c = str; *c; c++)
+  {
+    if (*c == '@')
+      *o++ = '@';
+    *o++ = *c;
+  }
+  *o = 0;
+  return out;
+}
+
 IUP_DRV_API void iupfltkSetPosSize(Fl_Widget* widget, int x, int y, int width, int height)
 {
   if (widget)

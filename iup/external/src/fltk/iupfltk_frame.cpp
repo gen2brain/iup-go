@@ -208,6 +208,7 @@ static int fltkFrameMapMethod(Ihandle* ih)
 
   auto* frame = new IupFltkFrame(0, 0, 10, 10, ih);
   ih->handle = reinterpret_cast<InativeHandle*>(frame);
+  iupfltkSetTextLabel(frame);
 
   if (title)
   {

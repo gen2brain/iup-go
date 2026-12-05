@@ -398,7 +398,7 @@ protected:
 
           int arrow_space = (sort_column == C + 1) ? 14 : 0;
           Fl_Align align = fltkTableGetColumnAlignment(iup_handle, C + 1);
-          fl_draw(title, X + ITABLE_CELL_PADDING, Y, W - 2 * ITABLE_CELL_PADDING - arrow_space, H, align);
+          fl_draw(title, X + ITABLE_CELL_PADDING, Y, W - 2 * ITABLE_CELL_PADDING - arrow_space, H, align, nullptr, 0);
 
           if (sort_column == C + 1)
           {

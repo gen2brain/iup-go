@@ -96,7 +96,7 @@ public:
     elided += "...";
 
     fl_color(active_r() ? labelcolor() : fl_inactive(labelcolor()));
-    fl_draw(elided.c_str(), X, Y, W, H, align());
+    fl_draw(elided.c_str(), X, Y, W, H, align(), nullptr, 0);
   }
 
   int handle(int event) override
@@ -415,6 +415,7 @@ static int fltkLabelMapMethod(Ihandle* ih)
   }
 
   auto* label = new IupFltkLabel(0, 0, 10, 10, ih);
+  iupfltkSetTextLabel(label);
 
   if (ih->data->type == IUP_LABEL_SEP_HORIZ)
   {

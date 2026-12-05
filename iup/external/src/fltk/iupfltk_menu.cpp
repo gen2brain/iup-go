@@ -36,7 +36,7 @@ extern "C" {
 
 typedef std::vector<Fl_Multi_Label*> FltkMenuLabelList;
 
-static void fltkMenuTabLabelDraw(const Fl_Label* o, int X, int Y, int W, int H, Fl_Align a)
+static void fltkMenuLabelDraw(const Fl_Label* o, int X, int Y, int W, int H, Fl_Align a)
 {
   const char* tab = strchr(o->value, '\t');
 
@@ -45,7 +45,7 @@ static void fltkMenuTabLabelDraw(const Fl_Label* o, int X, int Y, int W, int H, 
 
   if (!tab)
   {
-    fl_draw(o->value, X, Y, W, H, a);
+    fl_draw(o->value, X, Y, W, H, a, nullptr, 0);
     return;
   }
 
@@ -53,13 +53,13 @@ static void fltkMenuTabLabelDraw(const Fl_Label* o, int X, int Y, int W, int H, 
   memcpy(left, o->value, tab - o->value);
   left[tab - o->value] = 0;
 
-  fl_draw(left, X, Y, W, H, FL_ALIGN_LEFT);
-  fl_draw(tab + 1, X, Y, W, H, FL_ALIGN_RIGHT);
+  fl_draw(left, X, Y, W, H, FL_ALIGN_LEFT, nullptr, 0);
+  fl_draw(tab + 1, X, Y, W, H, FL_ALIGN_RIGHT, nullptr, 0);
 
   free(left);
 }
 
-static void fltkMenuTabLabelMeasure(const Fl_Label* o, int& W, int& H)
+static void fltkMenuLabelMeasure(const Fl_Label* o, int& W, int& H)
 {
   const char* tab = strchr(o->value, '\t');
   int w1 = 0, h1 = 0, w2 = 0, h2 = 0;
@@ -68,7 +68,7 @@ static void fltkMenuTabLabelMeasure(const Fl_Label* o, int& W, int& H)
 
   if (!tab)
   {
-    fl_measure(o->value, w1, h1);
+    fl_measure(o->value, w1, h1, 0);
     W = w1;
     H = h1;
     return;
@@ -78,20 +78,20 @@ static void fltkMenuTabLabelMeasure(const Fl_Label* o, int& W, int& H)
   memcpy(left, o->value, tab - o->value);
   left[tab - o->value] = 0;
 
-  fl_measure(left, w1, h1);
-  fl_measure(tab + 1, w2, h2);
+  fl_measure(left, w1, h1, 0);
+  fl_measure(tab + 1, w2, h2, 0);
   free(left);
 
   W = w1 + 24 + w2;
   H = h1 > h2 ? h1 : h2;
 }
 
-static void fltkMenuTabLabelRegister()
+static void fltkMenuLabelRegister()
 {
   static int registered = 0;
   if (!registered)
   {
-    Fl::set_labeltype(FL_FREE_LABELTYPE, fltkMenuTabLabelDraw, fltkMenuTabLabelMeasure);
+    Fl::set_labeltype(FL_FREE_LABELTYPE, fltkMenuLabelDraw, fltkMenuLabelMeasure);
     registered = 1;
   }
 }
@@ -184,14 +184,19 @@ static void fltkMenuApplyImage(Fl_Menu_* menuwidget, int item_idx, Ihandle* ih, 
   labels->push_back(ml);
 }
 
-static void fltkMenuApplyTabLabel(Fl_Menu_* menuwidget, int item_idx, const char* title)
+static void fltkMenuApplyLabel(Fl_Menu_* menuwidget, int item_idx, const char* title)
 {
-  if (item_idx < 0 || !title || !strchr(title, '\t'))
+  if (item_idx < 0)
     return;
 
   auto* item = const_cast<Fl_Menu_Item*>(&menuwidget->menu()[item_idx]);
-  free(const_cast<char*>(item->text));
-  item->label(FL_FREE_LABELTYPE, strdup(title));
+  if (title && strchr(title, '\t'))
+  {
+    free(const_cast<char*>(item->text));
+    item->label(FL_FREE_LABELTYPE, strdup(title));
+  }
+  else
+    item->labeltype(FL_FREE_LABELTYPE);
 }
 
 static FltkMenuLabelList* fltkMenuLabelsAttach(Ihandle* ih_menu)
@@ -268,6 +273,7 @@ static void fltkMenuAddItems(Fl_Menu_* menuwidget, Ihandle* ih_menu, const char*
       if (submenu_menu)
         fltkMenuAddItems(menuwidget, submenu_menu, path, labels);
 
+      fltkMenuApplyLabel(menuwidget, last_item_idx, nullptr);
       fltkMenuApplyImage(menuwidget, last_item_idx, child, labels);
     }
     else if (iupStrEqual(class_name, "menuitem"))
@@ -320,8 +326,7 @@ static void fltkMenuAddItems(Fl_Menu_* menuwidget, Ihandle* ih_menu, const char*
       }
 
       last_item_idx = menuwidget->add(path, shortcut, fltkMenuItemActionCb, reinterpret_cast<void*>(child), flags);
-      if (!shortcut)
-        fltkMenuApplyTabLabel(menuwidget, last_item_idx, title);
+      fltkMenuApplyLabel(menuwidget, last_item_idx, shortcut ? nullptr : title);
       fltkMenuApplyImage(menuwidget, last_item_idx, child, labels);
       if (title != raw)
         free(title);
@@ -380,7 +385,7 @@ extern "C" IUP_SDK_API int iupdrvMenuPopup(Ihandle* ih, int x, int y)
   Fl_Menu_Button popup(0, 0, 0, 0);
   FltkMenuLabelList labels;
 
-  fltkMenuTabLabelRegister();
+  fltkMenuLabelRegister();
   fltkMenuAddItems(&popup, ih, "", &labels);
 
   int ox = Fl::event_x_root() - Fl::event_x();
@@ -415,7 +420,7 @@ static int fltkMenuMapMethod(Ihandle* ih)
   if (iupMenuIsMenuBar(ih))
   {
     int bar_h = iupdrvMenuGetMenuBarSize(ih);
-    fltkMenuTabLabelRegister();
+    fltkMenuLabelRegister();
     auto* menubar = new Fl_Menu_Bar(0, 0, 100, bar_h);
     menubar->textsize(FL_NORMAL_SIZE);
     ih->handle = reinterpret_cast<InativeHandle*>(menubar);

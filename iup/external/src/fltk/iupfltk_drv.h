@@ -46,6 +46,8 @@ IUP_DRV_API int iupfltkMouseButtonEvent(Fl_Widget* widget, Ihandle* ih, int even
 
 IUP_DRV_API void iupfltkAddToParent(Ihandle* ih);
 IUP_DRV_API void iupfltkSetPosSize(Fl_Widget* widget, int x, int y, int width, int height);
+IUP_DRV_API void iupfltkSetTextLabel(Fl_Widget* widget);
+IUP_DRV_API char* iupfltkEscapeSymbols(const char* str);
 
 /****************************************************************************
  * Container Management

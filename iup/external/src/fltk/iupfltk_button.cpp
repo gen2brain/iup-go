@@ -430,6 +430,7 @@ static int fltkButtonMapMethod(Ihandle* ih)
 
   auto* button = new IupFltkButton(0, 0, 10, 10, ih);
   ih->handle = reinterpret_cast<InativeHandle*>(button);
+  iupfltkSetTextLabel(button);
 
   char* title = iupAttribGet(ih, "TITLE");
   if (title)

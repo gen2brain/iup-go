@@ -329,7 +329,7 @@ static void fltkInputDrawCue(Fl_Input* input, Ihandle* ih)
   fl_draw(cue,
           input->x() + dx + 2, input->y() + dy,
           input->w() - dw - 2, input->h() - dh,
-          (input->align() & FL_ALIGN_CENTER ? FL_ALIGN_CENTER : FL_ALIGN_LEFT) | FL_ALIGN_INSIDE | FL_ALIGN_CLIP);
+          (input->align() & FL_ALIGN_CENTER ? FL_ALIGN_CENTER : FL_ALIGN_LEFT) | FL_ALIGN_INSIDE | FL_ALIGN_CLIP, nullptr, 0);
   fl_pop_clip();
 }
 

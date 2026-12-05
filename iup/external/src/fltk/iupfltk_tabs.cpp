@@ -511,11 +511,18 @@ static int fltkTabsSetTabTitleAttrib(Ihandle* ih, int pos, const char* value)
   return 0;
 }
 
+static void fltkTabsStoreTabTip(Ihandle* child, const char* value)
+{
+  char* tip = value ? iupfltkEscapeSymbols(value) : nullptr;
+  iupAttribSetStr(child, "_IUPFLTK_TABTIP", tip);
+  free(tip);
+}
+
 static int fltkTabsSetTabTipAttrib(Ihandle* ih, int pos, const char* value)
 {
   Ihandle* child = IupGetChild(ih, pos);
   if (child)
-    iupAttribSetStr(child, "_IUPFLTK_TABTIP", value);
+    fltkTabsStoreTabTip(child, value);
   return 1;
 }
 
@@ -858,6 +865,7 @@ static void fltkTabsChildAddedMethod(Ihandle* ih, Ihandle* child)
     page->end();
     page->box(FL_NO_BOX);
     page->resizable(nullptr);
+    iupfltkSetTextLabel(page);
 
     char* tabtitle = iupAttribGet(child, "TABTITLE");
     if (!tabtitle)
@@ -904,7 +912,7 @@ static void fltkTabsChildAddedMethod(Ihandle* ih, Ihandle* child)
     char* tabtip = iupAttribGet(child, "TABTIP");
     if (!tabtip)
       tabtip = iupAttribGetId(ih, "TABTIP", pos);
-    iupAttribSetStr(child, "_IUPFLTK_TABTIP", tabtip);
+    fltkTabsStoreTabTip(child, tabtip);
 
     tabs->end();
     tabs->insert(*page, fltkTabsPosToIndex(ih, pos));

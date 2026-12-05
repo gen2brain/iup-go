@@ -606,6 +606,7 @@ static int fltkToggleMapMethod(Ihandle* ih)
   }
 
   ih->handle = reinterpret_cast<InativeHandle*>(button);
+  iupfltkSetTextLabel(button);
 
   if (ih->data->is_radio && !iupAttribGetHandleName(ih))
     iupAttribSetHandleName(ih);

@@ -113,7 +113,9 @@ extern "C" IUP_SDK_API int iupdrvBaseSetTipAttrib(Ihandle* ih, const char* value
   }
   else
   {
-    widget->copy_tooltip(value);
+    char* tip = iupfltkEscapeSymbols(value);
+    widget->copy_tooltip(tip);
+    free(tip);
     fltk_tip_owners[widget] = ih;
     iupfltkEventDispatchInstall();
   }
