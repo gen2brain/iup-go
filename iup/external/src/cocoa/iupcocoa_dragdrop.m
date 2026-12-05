@@ -24,6 +24,7 @@
 #include "iup_image.h"
 
 #include "iupcocoa_drv.h"
+#include "iupcocoa_dragtype.h"
 #import "iupcocoa_dragdrop.h"
 
 
@@ -126,6 +127,29 @@ static NSString* iupcocoaGetFontStringFromFont(NSFont* ns_font)
   {
     return [NSString stringWithFormat:@"%@, %g", family_name, point_size];
   }
+}
+
+/* AppKit rejects a type name that is not a UTI */
+static NSString* cocoaDragDropTypeName(const char* name)
+{
+  if (iupStrEqualNoCase(name, "TEXT") || iupStrEqualNoCase(name, "UTF8_STRING") || iupStrEqualNoCase(name, "text/plain"))
+    return NSPasteboardTypeString;
+  if (iupStrEqualNoCase(name, "text/uri-list"))
+    return NSPasteboardTypeFileURL;
+  if (iupStrEqualNoCase(name, "text/html"))
+    return NSPasteboardTypeHTML;
+  if (iupStrEqualNoCase(name, "image/png"))
+    return NSPasteboardTypePNG;
+  if (iupStrEqualNoCase(name, "image/tiff"))
+    return NSPasteboardTypeTIFF;
+  if (iupStrEqualNoCase(name, "image/jpeg"))
+    return @"public.jpeg";
+  if (iupStrEqualNoCase(name, "image/gif"))
+    return @"com.compuserve.gif";
+  if (iupStrEqualNoCase(name, "image/bmp"))
+    return @"com.microsoft.bmp";
+
+  return iupcocoaDragTypeToUti(name);
 }
 
 static int cocoaDropCallbackWithImage(NSImage* ns_image, IFnsViii drop_data_callback, Ihandle* ih, NSPoint drop_point_iup)
@@ -364,8 +388,9 @@ int cocoaTargetDropBasePerformDropCallback(Ihandle* ih, id<NSDraggingInfo> the_s
       {
         const void* data_buffer = [ns_data bytes];
         NSUInteger buffer_size = [ns_data length];
-        const char* c_type_str = [best_type UTF8String];
-        ret_val = drop_data_callback(ih, (char*)c_type_str, (void*)data_buffer, (int)buffer_size, (int)drop_point_iup.x, (int)drop_point_iup.y);
+        char c_type_str[256];
+        iupcocoaDragTypeFromUti(ih, "DROPTYPES", best_type, cocoaDragDropTypeName, c_type_str, sizeof(c_type_str));
+        ret_val = drop_data_callback(ih, c_type_str, (void*)data_buffer, (int)buffer_size, (int)drop_point_iup.x, (int)drop_point_iup.y);
       }
     }
 
@@ -706,12 +731,13 @@ static void cocoaSourceDragProvideDataForTypeUser(Ihandle* ih, NSPasteboard* pas
 
   if(drag_data_callback && drag_data_size_callback)
   {
-    const char* c_type_name = [type_name UTF8String];
-    int data_size = drag_data_size_callback(ih, (char*)c_type_name);
+    char c_type_name[256];
+    iupcocoaDragTypeFromUti(ih, "DRAGTYPES", type_name, cocoaDragDropTypeName, c_type_name, sizeof(c_type_name));
+    int data_size = drag_data_size_callback(ih, c_type_name);
     if(data_size > 0)
     {
       data_buffer = malloc(data_size);
-      int ret_val = drag_data_callback(ih, (char*)c_type_name, data_buffer, data_size);
+      int ret_val = drag_data_callback(ih, c_type_name, data_buffer, data_size);
 
       if(IUP_IGNORE == ret_val)
       {
@@ -1004,21 +1030,6 @@ static bool cocoaSourceDragDoDefaultFileCreate(NSFilePromiseProvider* file_promi
 }
 
 @end
-
-/* AppKit rejects a type name that is not a UTI */
-static NSString* cocoaDragDropTypeName(const char* name)
-{
-  if (iupStrEqualNoCase(name, "TEXT") || iupStrEqualNoCase(name, "UTF8_STRING") || iupStrEqualNoCase(name, "text/plain"))
-    return NSPasteboardTypeString;
-  if (iupStrEqualNoCase(name, "text/uri-list"))
-    return NSPasteboardTypeFileURL;
-  if (iupStrEqualNoCase(name, "image/png"))
-    return NSPasteboardTypePNG;
-  if (iupStrEqualNoCase(name, "image/tiff"))
-    return NSPasteboardTypeTIFF;
-
-  return iupcocoaStrToNSString(name);
-}
 
 static NSMutableArray* cocoaParseDragDropTypes(const char* value)
 {
@@ -1318,7 +1329,8 @@ static NSData* cocoaSourceDragAppData(Ihandle* ih, NSString* type_name)
   IFns cbDragDataSize = (IFns)IupGetCallback(ih, "DRAGDATASIZE_CB");
   IFnsVi cbDragData = (IFnsVi)IupGetCallback(ih, "DRAGDATA_CB");
 
-  char* c_type_name = (char*)[type_name UTF8String];
+  char c_type_name[256];
+  iupcocoaDragTypeFromUti(ih, "DRAGTYPES", type_name, cocoaDragDropTypeName, c_type_name, sizeof(c_type_name));
   int data_size = cbDragDataSize(ih, c_type_name);
   if (data_size <= 0)
     return nil;

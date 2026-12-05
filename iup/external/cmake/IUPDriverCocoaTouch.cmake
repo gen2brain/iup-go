@@ -4,6 +4,7 @@ file(GLOB _COCOATOUCH_M_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/src/cocoatouch/*.m"
 file(GLOB _COCOATOUCH_C_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/src/cocoatouch/*.c")
 
 list(APPEND _COCOATOUCH_M_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/src/cocoa/iupcocoa_location.m")
+list(APPEND _COCOATOUCH_M_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/src/cocoa/iupcocoa_dragtype.m")
 
 set_source_files_properties(${_COCOATOUCH_M_SOURCES} PROPERTIES LANGUAGE OBJC)
 

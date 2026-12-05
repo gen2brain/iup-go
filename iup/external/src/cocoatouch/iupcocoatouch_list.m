@@ -29,6 +29,7 @@
 #include "iup_focus.h"
 
 #include "iupcocoatouch_drv.h"
+#include "../cocoa/iupcocoa_dragtype.h"
 
 
 static const void* IUP_COCOATOUCH_LIST_CTRL_OBJ_KEY = "IUP_COCOATOUCH_LIST_CTRL_OBJ_KEY";
@@ -723,7 +724,7 @@ static void cocoaTouchListReorder(Ihandle* ih, int drag_id, int drop_id)
 					if (!error && data && iupObjectCheck(ih))
 					{
 						char type_cstr[128];
-						strlcpy(type_cstr, [type_copy UTF8String], sizeof(type_cstr));
+						iupcocoaDragTypeFromUti(ih, "DROPTYPES", type_copy, iupCocoaTouchDragTypeToUTI, type_cstr, sizeof(type_cstr));
 						drop_cb(ih, type_cstr, (void*)[data bytes], (int)[data length], drop_x, drop_y);
 					}
 					iupCocoaTouchDropDone(drag_context);

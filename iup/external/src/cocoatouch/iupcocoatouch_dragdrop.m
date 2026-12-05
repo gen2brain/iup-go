@@ -21,6 +21,7 @@
 #include "iup_key.h"
 
 #include "iupcocoatouch_drv.h"
+#include "../cocoa/iupcocoa_dragtype.h"
 
 
 static const void* IUPCOCOATOUCH_DRAG_SOURCE_OBJ_KEY  = "IUPCOCOATOUCH_DRAG_SOURCE_OBJ_KEY";
@@ -47,7 +48,7 @@ NSString* iupCocoaTouchDragTypeToUTI(const char* iup_type)
 	if (iupStrEqualNoCase(iup_type, "image/bmp"))     return IUPCOCOATOUCH_UTI_BMP;
 	if (iupStrEqualNoCase(iup_type, "image/gif"))     return IUPCOCOATOUCH_UTI_GIF;
 
-	return iupCocoaTouchStrToNSString(iup_type);
+	return iupcocoaDragTypeToUti(iup_type);
 }
 
 NSArray<NSString*>* iupCocoaTouchDragParseTypes(const char* csv)
@@ -135,7 +136,7 @@ IUP_DRV_API void iupCocoaTouchDragLoadData(Ihandle* ih, NSString* uti, void (^co
 			return;
 		}
 		char type_cstr[128];
-		strlcpy(type_cstr, [uti UTF8String], sizeof(type_cstr));
+		iupcocoaDragTypeFromUti(ih, "DRAGTYPES", uti, iupCocoaTouchDragTypeToUTI, type_cstr, sizeof(type_cstr));
 		int size = size_cb(ih, type_cstr);
 		if (size <= 0 || !iupObjectCheck(ih))
 		{
@@ -349,7 +350,7 @@ static BOOL cocoaTouchDropSessionWantsMove(id<UIDropSession> session)
 					if (!error && data && [data length] <= (NSUInteger)INT_MAX && iupObjectCheck(ih))
 					{
 						char type_cstr[128];
-						strlcpy(type_cstr, [type_copy UTF8String], sizeof(type_cstr));
+						iupcocoaDragTypeFromUti(ih, "DROPTYPES", type_copy, iupCocoaTouchDragTypeToUTI, type_cstr, sizeof(type_cstr));
 						drop_cb(ih, type_cstr, (void*)[data bytes], (int)[data length], drop_x, drop_y);
 					}
 					iupCocoaTouchDropDone(drag_context);

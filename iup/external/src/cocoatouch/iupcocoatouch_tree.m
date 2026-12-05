@@ -24,6 +24,7 @@
 #include "iup_tree.h"
 
 #include "iupcocoatouch_drv.h"
+#include "../cocoa/iupcocoa_dragtype.h"
 
 #define ITREE_INDENTATION_DEFAULT 20
 
@@ -1617,7 +1618,7 @@ static int cocoaTouchTreeConvertXYToPos(Ihandle* ih, int x, int y)
 					if (!error && data && iupObjectCheck(ih))
 					{
 						char type_cstr[128];
-						strlcpy(type_cstr, [type_copy UTF8String], sizeof(type_cstr));
+						iupcocoaDragTypeFromUti(ih, "DROPTYPES", type_copy, iupCocoaTouchDragTypeToUTI, type_cstr, sizeof(type_cstr));
 						drop_cb(ih, type_cstr, (void*)[data bytes], (int)[data length], drop_x, drop_y);
 					}
 					iupCocoaTouchDropDone(drag_context);
