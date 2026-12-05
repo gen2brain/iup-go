@@ -223,11 +223,37 @@ static NSMenu* cocoaTrayBuildMenuFromIhandle(Ihandle* menu_ih, Ihandle* tray_ih)
 
 static const void* IHANDLE_ASSOCIATED_OBJ_KEY = @"IHANDLE_ASSOCIATED_OBJ_KEY";
 static const void* TRAYCLICK_DELEGATE_ASSOCIATED_OBJ_KEY = @"TRAYCLICK_DELEGATE_ASSOCIATED_OBJ_KEY";
-static const void* TRAYMENU_TRAY_IHANDLE_KEY = @"TRAYMENU_TRAY_IHANDLE_KEY";
 static const void* TRAY_EVENT_MONITOR_KEY = @"TRAY_EVENT_MONITOR_KEY";
 
-static int g_tray_last_button = 1;
-static int g_tray_last_dclick = 0;
+static int cocoaTrayCallClick(Ihandle* ih, int button, int pressed, int dclick)
+{
+  IFniii cb = (IFniii)IupGetCallback(ih, "TRAYCLICK_CB");
+  int ret = IUP_DEFAULT;
+
+  if (cb)
+  {
+    ret = cb(ih, button, pressed, dclick);
+    if (ret == IUP_CLOSE)
+      IupExitLoop();
+  }
+  return ret;
+}
+
+static void cocoaTrayAttachMenu(Ihandle* ih, NSStatusItem* status_item)
+{
+  NSMenu* menu = (NSMenu*)iupAttribGet(ih, "_IUPCOCOA_TRAYMENU");
+  __block id observer;
+
+  if (!menu)
+    return;
+
+  [status_item setMenu:menu];
+  observer = [[NSNotificationCenter defaultCenter] addObserverForName:NSMenuDidEndTrackingNotification object:menu queue:nil usingBlock:^(NSNotification* note) {
+    (void)note;
+    [status_item setMenu:nil];
+    [[NSNotificationCenter defaultCenter] removeObserver:observer];
+  }];
+}
 
 @interface IupTrayClickDelegate : NSObject
 - (void) trayAction:(id)sender;
@@ -280,27 +306,12 @@ static int g_tray_last_dclick = 0;
   if (([event modifierFlags] & NSEventModifierFlagControl) && button == 1)
     button = 3;
 
-  IFniii cb = (IFniii)IupGetCallback(ih, "TRAYCLICK_CB");
-  if (cb)
-  {
-    int ret = cb(ih, button, pressed, dclick);
-    if (ret == IUP_CLOSE)
-    {
-      IupExitLoop();
-    }
-  }
+  if (button == 3 && pressed)
+    return;
+
+  cocoaTrayCallClick(ih, button, pressed, dclick);
 }
 @end
-
-IUP_DRV_API int iupcocoaTrayGetLastButton(void)
-{
-  return g_tray_last_button;
-}
-
-IUP_DRV_API int iupcocoaTrayGetLastDclick(void)
-{
-  return g_tray_last_dclick;
-}
 
 static NSStatusItem* cocoaGetStatusItem(Ihandle* ih, int create)
 {
@@ -326,33 +337,15 @@ static NSStatusItem* cocoaGetStatusItem(Ihandle* ih, int create)
     objc_setAssociatedObject(status_item, TRAYCLICK_DELEGATE_ASSOCIATED_OBJ_KEY, delegate, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     [delegate release];
 
-    id eventMonitor = [NSEvent addLocalMonitorForEventsMatchingMask:
-      NSEventMaskLeftMouseDown | NSEventMaskRightMouseDown | NSEventMaskOtherMouseDown
+    id eventMonitor = [NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskLeftMouseDown | NSEventMaskRightMouseDown
       handler:^NSEvent*(NSEvent* event) {
-        NSWindow* eventWindow = [event window];
-        NSWindow* buttonWindow = [button window];
-        if (eventWindow && buttonWindow && eventWindow == buttonWindow)
-        {
-          NSEventType event_type = [event type];
-          switch(event_type)
-          {
-            case NSEventTypeLeftMouseDown:
-              g_tray_last_button = 1;
-              break;
-            case NSEventTypeRightMouseDown:
-              g_tray_last_button = 3;
-              break;
-            case NSEventTypeOtherMouseDown:
-              g_tray_last_button = 2;
-              break;
-            default:
-              g_tray_last_button = 1;
-              break;
-          }
-          g_tray_last_dclick = ([event clickCount] >= 2) ? 1 : 0;
-          if (([event modifierFlags] & NSEventModifierFlagControl) && g_tray_last_button == 1)
-            g_tray_last_button = 3;
-        }
+        if ([event window] != [button window] || !iupObjectCheck(ih))
+          return event;
+        if ([event type] == NSEventTypeLeftMouseDown && !([event modifierFlags] & NSEventModifierFlagControl))
+          return event;
+
+        if (cocoaTrayCallClick(ih, 3, 1, [event clickCount] >= 2) != IUP_IGNORE && iupObjectCheck(ih))
+          cocoaTrayAttachMenu(ih, status_item);
         return event;
       }];
     objc_setAssociatedObject(status_item, TRAY_EVENT_MONITOR_KEY, eventMonitor, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
@@ -425,17 +418,12 @@ IUP_SDK_API int iupdrvTraySetImage(Ihandle* ih, const char* value)
 
 IUP_SDK_API int iupdrvTraySetMenu(Ihandle* ih, Ihandle* menu)
 {
-  NSStatusItem* status_item = cocoaGetStatusItem(ih, 1);
-  if (!status_item) return 0;
-
-  NSMenu* old_menu = [status_item menu];
-  if (old_menu)
-  {
-    objc_setAssociatedObject(old_menu, TRAYMENU_TRAY_IHANDLE_KEY, nil, OBJC_ASSOCIATION_ASSIGN);
 #ifdef IUPCOCOA_TRAY_USE_EXTERNAL_IMAGE
+  NSMenu* old_menu = (NSMenu*)iupAttribGet(ih, "_IUPCOCOA_TRAYMENU");
+  if (old_menu)
     [old_menu release];
 #endif
-  }
+  iupAttribSet(ih, "_IUPCOCOA_TRAYMENU", NULL);
 
   if (menu && iupObjectCheck(menu))
   {
@@ -449,12 +437,7 @@ IUP_SDK_API int iupdrvTraySetMenu(Ihandle* ih, Ihandle* menu)
     }
     NSMenu* ns_menu = (NSMenu*)menu->handle;
 #endif
-    [status_item setMenu:ns_menu];
-    objc_setAssociatedObject(ns_menu, TRAYMENU_TRAY_IHANDLE_KEY, (id)ih, OBJC_ASSOCIATION_ASSIGN);
-  }
-  else
-  {
-    [status_item setMenu:nil];
+    iupAttribSet(ih, "_IUPCOCOA_TRAYMENU", (char*)ns_menu);
   }
 
   return 1;
@@ -467,14 +450,11 @@ IUP_SDK_API void iupdrvTrayDestroy(Ihandle* ih)
   if (status_item)
   {
 #ifdef IUPCOCOA_TRAY_USE_EXTERNAL_IMAGE
-    NSMenu* menu = [status_item menu];
+    NSMenu* menu = (NSMenu*)iupAttribGet(ih, "_IUPCOCOA_TRAYMENU");
     if (menu)
-    {
-      objc_setAssociatedObject(menu, TRAYMENU_TRAY_IHANDLE_KEY, nil, OBJC_ASSOCIATION_ASSIGN);
-      [status_item setMenu:nil];
       [menu release];
-    }
 #endif
+    iupAttribSet(ih, "_IUPCOCOA_TRAYMENU", NULL);
 
     id eventMonitor = objc_getAssociatedObject(status_item, TRAY_EVENT_MONITOR_KEY);
     if (eventMonitor)

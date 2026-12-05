@@ -24,6 +24,7 @@ See also [IupImage](iup_image.md).
 
 **MENU** (non-inheritable): Context menu displayed on right-click.
 The value is a handle name associated with an [IupMenu](iup_menu.md) element.
+In macOS, Ctrl+click is also a right-click: TRAYCLICK_CB receives button 3 and the menu opens.
 In Linux, MENU support depends on the tray protocol: it is supported when using SNI (StatusNotifierItem) via the dbusmenu protocol, but not supported when using the legacy XEmbed protocol (GTK 3 and Motif built with XEmbed support).
 When MENU is not supported, use the TRAYCLICK_CB callback to detect right-clicks and call [IupPopup](../func/iup_popup.md) manually to show a context menu.
 

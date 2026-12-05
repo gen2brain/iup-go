@@ -184,9 +184,6 @@ IUP_DRV_API void iupcocoaFocusOut(Ihandle* ih);
 
 IUP_DRV_API void iupcocoaSetGlobalColors(void);
 
-IUP_DRV_API int iupcocoaTrayGetLastButton(void);
-IUP_DRV_API int iupcocoaTrayGetLastDclick(void);
-
 #ifdef __cplusplus
 }
 #endif
