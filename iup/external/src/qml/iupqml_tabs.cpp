@@ -641,21 +641,20 @@ static void qmlTabsUpdateButton(Ihandle* ih, Ihandle* child)
   button->setProperty("text", QString::fromUtf8(title ? title : ""));
   iupqmlMnemonicUpdate(button);
 
-  if (image)
+  auto* pixmap = image ? static_cast<QPixmap*>(iupImageGetImage(image, ih, 0, nullptr)) : nullptr;
+  if (pixmap)
   {
-    auto* pixmap = static_cast<QPixmap*>(iupImageGetImage(image, ih, 0, nullptr));
-    if (pixmap)
-    {
-      int img_w, img_h;
-      iupqmlPixmapGetSize(pixmap, &img_w, &img_h);
-      iupTabsScaleImageSize(ih, img_w, img_h, &img_w, &img_h);
-      iupqmlSetProperty(button, "icon.source", QUrl(iupqmlImageUrl(pixmap)));
-      iupqmlSetProperty(button, "icon.width", img_w);
-      iupqmlSetProperty(button, "icon.height", img_h);
-      return;
-    }
+    int img_w, img_h;
+    iupqmlPixmapGetSize(pixmap, &img_w, &img_h);
+    iupTabsScaleImageSize(ih, img_w, img_h, &img_w, &img_h);
+    iupqmlSetProperty(button, "icon.source", QUrl(iupqmlImageUrl(pixmap)));
+    iupqmlSetProperty(button, "icon.width", img_w);
+    iupqmlSetProperty(button, "icon.height", img_h);
   }
-  iupqmlSetProperty(button, "icon.source", QUrl());
+  else
+    iupqmlSetProperty(button, "icon.source", QUrl());
+
+  qmlTabsApplyButtonPadding(ih, child, button);
 }
 
 static int qmlTabsSetTabTitleAttrib(Ihandle* ih, int pos, const char* value)
@@ -1051,7 +1050,6 @@ static void qmlTabsChildAddedMethod(Ihandle* ih, Ihandle* child)
 
     iupqmlUpdateItemFont(ih, button);
     iupqmlUnsetArrowCursors(button);
-    qmlTabsApplyButtonPadding(ih, child, button);
     qmlTabsUpdateButton(ih, child);
     iupTabsGetTabForeColor(ih, child, pos);
     qmlTabsUpdateButtonTextColor(child);
