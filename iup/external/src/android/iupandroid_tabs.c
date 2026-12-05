@@ -84,6 +84,26 @@ IUP_SDK_API int iupdrvTabsIsTabVisible(Ihandle* child, int pos)
   return v ? 1 : 0;
 }
 
+static int androidTabsStripHeight(Ihandle* ih)
+{
+  int strip_h = 0;
+
+  if (ih->handle)
+  {
+    JNIEnv* jni_env = iupAndroid_GetEnvThreadSafe();
+    jclass java_class = androidTabsFindHelper(jni_env);
+    jmethodID method_id = (*jni_env)->GetStaticMethodID(jni_env, java_class, "getStripHeight", "(Landroid/view/View;)I");
+    strip_h = iupAndroid_PxToDp((float)(*jni_env)->CallStaticIntMethod(jni_env, java_class, method_id, (jobject)ih->handle));
+    iupAndroid_CheckException(jni_env, "IupTabsHelper.getStripHeight");
+    (*jni_env)->DeleteLocalRef(jni_env, java_class);
+  }
+
+  if (strip_h <= 0)
+    strip_h = 48;
+
+  return strip_h;
+}
+
 IUP_SDK_API void iupdrvTabsGetTabSize(Ihandle* ih, const char* tab_title, const char* tab_image, int* tab_width, int* tab_height)
 {
   int w = 0, h = 0;
@@ -98,7 +118,11 @@ IUP_SDK_API void iupdrvTabsGetTabSize(Ihandle* ih, const char* tab_title, const 
     if (ih_img > h) h = ih_img;
   }
   if (tab_width) *tab_width = w + 32;
-  if (tab_height) *tab_height = h + 16;
+  if (tab_height)
+  {
+    int strip_h = androidTabsStripHeight(ih);
+    *tab_height = (h + 16 > strip_h) ? h + 16 : strip_h;
+  }
 }
 
 static int androidTabsIconSizePx(Ihandle* ih)

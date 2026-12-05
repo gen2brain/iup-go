@@ -454,6 +454,16 @@ public final class IupTabsHelper
     }
 
     @Keep
+    public static int getStripHeight(View tabs)
+    {
+        if (!(tabs instanceof IupAndroidTabs)) return 0;
+        TabLayout tl = ((IupAndroidTabs) tabs).tabLayout;
+        int unspecified = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED);
+        tl.measure(unspecified, unspecified);
+        return tl.getMeasuredHeight();
+    }
+
+    @Keep
     public static void setTabFgColor(View tabs, int pos, boolean set, int color)
     {
         if (!(tabs instanceof IupAndroidTabs t)) return;
