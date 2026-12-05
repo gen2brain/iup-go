@@ -187,6 +187,25 @@ static int cocoaPopoverSetVisibleAttrib(Ihandle* ih, const char* value)
       int position = iupPopoverGetPosition(ih);
       NSRectEdge edge;
       NSRect positioning_rect = NSMakeRect(0, 0, anchor_rect.size.width, anchor_rect.size.height);
+      NSSize popover_size;
+
+      if (ih->firstchild)
+      {
+        int margin = COCOA_POPOVER_CORNER_MARGIN;
+
+        iupLayoutCompute(ih);
+
+        NSSize content_size = NSMakeSize(ih->currentwidth + 2 * margin, ih->currentheight + 2 * margin);
+        [popover setContentSize:content_size];
+
+        NSView* content_view = (NSView*)iupAttribGet(ih, "_IUP_COCOA_CONTENT_VIEW");
+        if (content_view)
+          [content_view setFrameSize:content_size];
+
+        iupLayoutUpdate(ih);
+      }
+
+      popover_size = [popover contentSize];
 
       switch (position)
       {
@@ -214,19 +233,19 @@ static int cocoaPopoverSetVisibleAttrib(Ihandle* ih, const char* value)
       {
       case IUP_POPOVER_BOTTOMLEFT:
       case IUP_POPOVER_TOPLEFT:
-        positioning_rect = NSMakeRect(0, 0, 1, positioning_rect.size.height);
+        positioning_rect = NSMakeRect(0, 0, popover_size.width, positioning_rect.size.height);
         break;
       case IUP_POPOVER_BOTTOMRIGHT:
       case IUP_POPOVER_TOPRIGHT:
-        positioning_rect = NSMakeRect(positioning_rect.size.width - 1, 0, 1, positioning_rect.size.height);
+        positioning_rect = NSMakeRect(positioning_rect.size.width - popover_size.width, 0, popover_size.width, positioning_rect.size.height);
         break;
       case IUP_POPOVER_LEFTTOP:
       case IUP_POPOVER_RIGHTTOP:
-        positioning_rect = NSMakeRect(0, 0, positioning_rect.size.width, 1);
+        positioning_rect = NSMakeRect(0, 0, positioning_rect.size.width, popover_size.height);
         break;
       case IUP_POPOVER_LEFTBOTTOM:
       case IUP_POPOVER_RIGHTBOTTOM:
-        positioning_rect = NSMakeRect(0, positioning_rect.size.height - 1, positioning_rect.size.width, 1);
+        positioning_rect = NSMakeRect(0, positioning_rect.size.height - popover_size.height, positioning_rect.size.width, popover_size.height);
         break;
       }
 
@@ -272,22 +291,6 @@ static int cocoaPopoverSetVisibleAttrib(Ihandle* ih, const char* value)
 
       int autohide = iupAttribGetBoolean(ih, "AUTOHIDE");
       [popover setBehavior:autohide ? NSPopoverBehaviorTransient : NSPopoverBehaviorApplicationDefined];
-
-      if (ih->firstchild)
-      {
-        int margin = COCOA_POPOVER_CORNER_MARGIN;
-
-        iupLayoutCompute(ih);
-
-        NSSize content_size = NSMakeSize(ih->currentwidth + 2 * margin, ih->currentheight + 2 * margin);
-        [popover setContentSize:content_size];
-
-        NSView* content_view = (NSView*)iupAttribGet(ih, "_IUP_COCOA_CONTENT_VIEW");
-        if (content_view)
-          [content_view setFrameSize:content_size];
-
-        iupLayoutUpdate(ih);
-      }
 
       [popover showRelativeToRect:positioning_rect ofView:positioning_view preferredEdge:edge];
     }
