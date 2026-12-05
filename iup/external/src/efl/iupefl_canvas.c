@@ -326,6 +326,19 @@ static void eflCanvasMotionCallback(void* data, const Efl_Event* ev)
     cb(ih, pos.x - canvas_pos.x, pos.y - canvas_pos.y, status);
 }
 
+static void eflCanvasFocusSync(void* data, const Efl_Event* ev)
+{
+  Ihandle* ih = (Ihandle*)data;
+  Eo* focus = (Eo*)iupAttribGet(ih, "_IUPEFL_ENTRY");
+
+  if (!focus)
+    return;
+
+  iupeflAttachToContainer(ih, focus);
+  efl_gfx_entity_geometry_set(focus, efl_gfx_entity_geometry_get(ev->object));
+  efl_gfx_entity_visible_set(focus, efl_gfx_entity_visible_get(ev->object));
+}
+
 static void eflCanvasButtonCallback(void* data, const Efl_Event* ev)
 {
   Ihandle* ih = (Ihandle*)data;
@@ -344,7 +357,11 @@ static void eflCanvasButtonCallback(void* data, const Efl_Event* ev)
   pressed = (efl_input_pointer_action_get(pointer) == EFL_POINTER_ACTION_DOWN) ? 1 : 0;
 
   if (pressed && iupAttribGetBoolean(ih, "CANFOCUS"))
-    efl_canvas_object_key_focus_set(ev->object, EINA_TRUE);
+  {
+    Eo* focus = (Eo*)iupAttribGet(ih, "_IUPEFL_ENTRY");
+    if (focus)
+      efl_ui_focus_util_focus(focus);
+  }
 
   cb = (IFniiiis)IupGetCallback(ih, "BUTTON_CB");
   if (cb)
@@ -635,6 +652,7 @@ static int eflCanvasMapMethod(Ihandle* ih)
 {
   Eo* parent;
   Eo* vg;
+  Eo* focus;
 
   parent = iupeflGetParentWidget(ih);
   if (!parent)
@@ -651,7 +669,6 @@ static int eflCanvasMapMethod(Ihandle* ih)
       evas_object_image_alpha_set(vg, EINA_TRUE);
       /* the buffer always matches the object size, so the smooth scaler is pure overhead */
       evas_object_image_smooth_scale_set(vg, EINA_FALSE);
-      efl_canvas_object_key_focus_set(vg, EINA_TRUE);
     }
   }
 
@@ -660,8 +677,16 @@ static int eflCanvasMapMethod(Ihandle* ih)
 
   efl_canvas_object_pass_events_set(vg, EINA_FALSE);
   efl_canvas_object_repeat_events_set(vg, EINA_FALSE);
+  efl_canvas_object_propagate_events_set(vg, EINA_FALSE);
 
   ih->handle = (InativeHandle*)vg;
+
+  focus = efl_add(iupefl_fixed_class_get(), parent);
+  if (focus)
+  {
+    efl_ui_widget_focus_allow_set(focus, iupAttribGetBoolean(ih, "CANFOCUS") ? EINA_TRUE : EINA_FALSE);
+    iupAttribSet(ih, "_IUPEFL_ENTRY", (char*)focus);
+  }
 
   evas_event_callback_add(evas_object_evas_get(vg), EVAS_CALLBACK_RENDER_PRE, eflCanvasRenderPreCallback, ih);
 
@@ -705,11 +730,16 @@ static int eflCanvasMapMethod(Ihandle* ih)
   efl_event_callback_add(vg, EFL_EVENT_POINTER_DOWN, eflCanvasButtonCallback, ih);
   efl_event_callback_add(vg, EFL_EVENT_POINTER_UP, eflCanvasButtonCallback, ih);
   efl_event_callback_add(vg, EFL_EVENT_POINTER_WHEEL, eflCanvasWheelCallback, ih);
-  iupeflKeySetTarget(vg, ih);
-  efl_event_callback_add(vg, EFL_EVENT_KEY_DOWN, iupeflKeyDownEvent, ih);
-  efl_event_callback_add(vg, EFL_EVENT_KEY_UP, iupeflKeyUpEvent, ih);
-  efl_event_callback_add(vg, EFL_EVENT_FOCUS_IN, iupeflFocusInEvent, ih);
-  efl_event_callback_add(vg, EFL_EVENT_FOCUS_OUT, iupeflFocusOutEvent, ih);
+  efl_event_callback_add(vg, EFL_GFX_ENTITY_EVENT_POSITION_CHANGED, eflCanvasFocusSync, ih);
+  efl_event_callback_add(vg, EFL_GFX_ENTITY_EVENT_SIZE_CHANGED, eflCanvasFocusSync, ih);
+  efl_event_callback_add(vg, EFL_GFX_ENTITY_EVENT_VISIBILITY_CHANGED, eflCanvasFocusSync, ih);
+  if (focus)
+  {
+    iupeflKeySetTarget(focus, ih);
+    efl_event_callback_add(focus, EFL_EVENT_KEY_DOWN, iupeflKeyDownEvent, ih);
+    efl_event_callback_add(focus, EFL_EVENT_KEY_UP, iupeflKeyUpEvent, ih);
+    efl_event_callback_add(focus, EFL_UI_FOCUS_OBJECT_EVENT_FOCUS_CHANGED, iupeflFocusChangedEvent, ih);
+  }
   efl_event_callback_add(vg, EFL_EVENT_POINTER_IN, iupeflPointerInEvent, ih);
   efl_event_callback_add(vg, EFL_EVENT_POINTER_OUT, iupeflPointerOutEvent, ih);
 
@@ -734,6 +764,7 @@ static void eflCanvasUnMapMethod(Ihandle* ih)
 {
   Eo* vg = iupeflGetWidget(ih);
   Eo* wrap = (Eo*)iupAttribGet(ih, "_IUP_EXTRAPARENT");
+  Eo* focus = (Eo*)iupAttribGet(ih, "_IUPEFL_ENTRY");
   Ecore_Job* job = (Ecore_Job*)iupAttribGet(ih, "_IUP_EFL_LAYOUT_JOB");
 
   if (job)
@@ -803,12 +834,21 @@ static void eflCanvasUnMapMethod(Ihandle* ih)
     efl_event_callback_del(vg, EFL_EVENT_POINTER_DOWN, eflCanvasButtonCallback, ih);
     efl_event_callback_del(vg, EFL_EVENT_POINTER_UP, eflCanvasButtonCallback, ih);
     efl_event_callback_del(vg, EFL_EVENT_POINTER_WHEEL, eflCanvasWheelCallback, ih);
-    efl_event_callback_del(vg, EFL_EVENT_KEY_DOWN, iupeflKeyDownEvent, ih);
-    efl_event_callback_del(vg, EFL_EVENT_KEY_UP, iupeflKeyUpEvent, ih);
-    efl_event_callback_del(vg, EFL_EVENT_FOCUS_IN, iupeflFocusInEvent, ih);
-    efl_event_callback_del(vg, EFL_EVENT_FOCUS_OUT, iupeflFocusOutEvent, ih);
+    efl_event_callback_del(vg, EFL_GFX_ENTITY_EVENT_POSITION_CHANGED, eflCanvasFocusSync, ih);
+    efl_event_callback_del(vg, EFL_GFX_ENTITY_EVENT_SIZE_CHANGED, eflCanvasFocusSync, ih);
+    efl_event_callback_del(vg, EFL_GFX_ENTITY_EVENT_VISIBILITY_CHANGED, eflCanvasFocusSync, ih);
 
     efl_del(vg);
+  }
+
+  if (focus)
+  {
+    efl_event_callback_del(focus, EFL_EVENT_KEY_DOWN, iupeflKeyDownEvent, ih);
+    efl_event_callback_del(focus, EFL_EVENT_KEY_UP, iupeflKeyUpEvent, ih);
+    efl_event_callback_del(focus, EFL_UI_FOCUS_OBJECT_EVENT_FOCUS_CHANGED, iupeflFocusChangedEvent, ih);
+    iupeflKeyImfDestroy(ih);
+    efl_del(focus);
+    iupAttribSet(ih, "_IUPEFL_ENTRY", NULL);
   }
 
   {

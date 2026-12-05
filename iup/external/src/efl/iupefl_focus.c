@@ -69,18 +69,6 @@ static void eflFocusReport(Ihandle* ih, int focused)
     iupCallKillFocusCb(ih);
 }
 
-IUP_DRV_API void iupeflFocusInEvent(void* data, const Efl_Event* ev)
-{
-  (void)ev;
-  eflFocusReport((Ihandle*)data, 1);
-}
-
-IUP_DRV_API void iupeflFocusOutEvent(void* data, const Efl_Event* ev)
-{
-  (void)ev;
-  eflFocusReport((Ihandle*)data, 0);
-}
-
 IUP_DRV_API void iupeflFocusChangedEvent(void* data, const Efl_Event* ev)
 {
   eflFocusReport((Ihandle*)data, efl_ui_focus_object_focus_get(ev->object));
