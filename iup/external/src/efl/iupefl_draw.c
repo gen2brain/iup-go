@@ -1703,7 +1703,18 @@ IUP_SDK_API int iupdrvDrawBitmap(IdrawCanvas* dc, const unsigned char* data, int
   }
   dst_stride = evas_object_image_stride_get(img);
   for (yy = 0; yy < height; yy++)
-    memcpy(dst + (size_t)yy * dst_stride, data + (size_t)yy * stride, (size_t)width * 4);
+  {
+    const unsigned char* sp = data + (size_t)yy * stride;
+    unsigned char* dp = dst + (size_t)yy * dst_stride;
+    int xx;
+    for (xx = 0; xx < width; xx++, sp += 4, dp += 4)
+    {
+      dp[0] = sp[0];
+      dp[1] = sp[1];
+      dp[2] = sp[2];
+      dp[3] = 0xFF;
+    }
+  }
   evas_object_image_data_set(img, dst);
   evas_object_image_data_update_add(img, 0, 0, width, height);
 
