@@ -129,10 +129,32 @@ extern "C" IUP_SDK_API void iupdrvToggleAddSwitch(Ihandle* ih, int* x, int* y, c
     (*x) += spacing;
 }
 
+static int qmlToggleMeasureWidth(Ihandle* ih, int is_radio, const char* str)
+{
+  QByteArray key = QByteArray(IupGetAttribute(ih, "FONT")) + (is_radio ? "\tR\t" : "\tC\t") + str;
+  char* cached = iupAttribGet(ih, "_IUPQML_MEASURE_KEY");
+  if (cached && key == cached)
+    return iupAttribGetInt(ih, "_IUPQML_MEASURE_WIDTH");
+
+  std::unique_ptr<QQuickItem> item(iupqmlCreateItem(is_radio ? IUPQML_IMPORTS "RadioButton { }" : IUPQML_IMPORTS "CheckBox { }"));
+  if (!item)
+    return 0;
+
+  item->setProperty("text", QString::fromUtf8(str).replace('&', "&&"));
+  iupqmlUpdateItemFont(ih, item.get());
+  iupqmlMeasureItem(item.get());
+
+  int width = static_cast<int>(std::ceil(item->implicitWidth()));
+  iupAttribSetStr(ih, "_IUPQML_MEASURE_KEY", key.constData());
+  iupAttribSetInt(ih, "_IUPQML_MEASURE_WIDTH", width);
+  return width;
+}
+
 extern "C" IUP_SDK_API void iupdrvToggleAddCheckBox(Ihandle* ih, int* x, int* y, const char* str)
 {
+  int is_radio = iupRadioFindToggleParent(ih) != nullptr;
   QQuickItem* cb;
-  if (iupRadioFindToggleParent(ih))
+  if (is_radio)
     cb = iupqmlTemplateItem(IUPQML_IMPORTS "RadioButton { text: \"X\" }");
   else
     cb = iupqmlTemplateItem(IUPQML_IMPORTS "CheckBox { text: \"X\" }");
@@ -156,6 +178,13 @@ extern "C" IUP_SDK_API void iupdrvToggleAddCheckBox(Ihandle* ih, int* x, int* y,
   {
     int user_spacing = iupAttribGetInt(ih, "SPACING");
     (*x) += user_spacing > 0 ? user_spacing : spacing;
+
+    if (!iupAttribGetBoolean(ih, "MARKUP"))
+    {
+      int width = qmlToggleMeasureWidth(ih, is_radio, str);
+      if (*x < width)
+        *x = width;
+    }
   }
 }
 
