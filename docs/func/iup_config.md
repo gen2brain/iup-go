@@ -157,7 +157,8 @@ The default size, at the first time ever the dialog is shown, is maximized.
 The dialog size is set only if RESIZE=YES.
 
 The position is saved in the variables "X" and "Y" of the given group name.
-The size is saved in the variables "Width" and "Height" of the given group name.
+The size is saved in the variables "Width" and "Height" of the given group name, as the client size of the dialog.
+When the dialog is closed maximized or minimized, only "Maximized" is updated; "X", "Y", "Width" and "Height" keep the last normal values.
 
 To ignore the last size of a resizable dialog, reset the "Width" and "Height" variables before calling **IupConfigDialogShow**.
 

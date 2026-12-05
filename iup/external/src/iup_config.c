@@ -18,6 +18,7 @@
 #include "iup_attrib.h"
 #include "iup_assert.h"
 #include "iup_drvinfo.h"
+#include "iup_dialog.h"
 
 
 #define GROUPKEYSIZE 100
@@ -601,6 +602,7 @@ IUP_API void IupConfigDialogShow(Ihandle* ih, Ihandle* dialog, const char* name)
 {
   int shown = 0;
   int set_size = 0;
+  int maximized;
 
   /* does nothing if already visible */
   if (IupGetInt(dialog, "VISIBLE"))
@@ -624,52 +626,55 @@ IUP_API void IupConfigDialogShow(Ihandle* ih, Ihandle* dialog, const char* name)
       if (height == 0)
         height = screen_height;
 
-#ifdef WIN32
-      IupSetfAttribute(dialog, "RASTERSIZE", "%dx%d", width, height);
-#else
       IupMap(dialog);
       IupSetfAttribute(dialog, "CLIENTSIZE", "%dx%d", width, height);
-#endif
       set_size = 1;
     }
   }
 
-  if (IupConfigGetVariableIntDef(ih, name, "Maximized", 1) && IupGetInt(dialog, "RESIZE"))
+  maximized = IupConfigGetVariableIntDef(ih, name, "Maximized", 1) && IupGetInt(dialog, "RESIZE");
+
+  /* dialog position from Config */
+  if (IupConfigGetVariableStr(ih, name, "X"))
   {
-    IupSetAttribute(dialog, "PLACEMENT", "MAXIMIZED");
-  }
-  else
-  {
-    /* dialog position from Config */
-    if (IupConfigGetVariableStr(ih, name, "X"))
+    int x = IupConfigGetVariableInt(ih, name, "X");
+    int y = IupConfigGetVariableInt(ih, name, "Y");
+    int virtual_x, virtual_y, virtual_w, virtual_h;
+    int monitors_count = IupGetInt(NULL, "MONITORSCOUNT");
+    if (monitors_count > 1)
     {
-      int x = IupConfigGetVariableInt(ih, name, "X");
-      int y = IupConfigGetVariableInt(ih, name, "Y");
-      int virtual_x, virtual_y, virtual_w, virtual_h;
-      int monitors_count = IupGetInt(NULL, "MONITORSCOUNT");
-      if (monitors_count > 1)
-      {
-        char* virtual_screen = IupGetGlobal("VIRTUALSCREEN");
-        virtual_x = virtual_y = virtual_w = virtual_h = 0;
-        if (virtual_screen)
-          iupStrToRect(virtual_screen, &virtual_x, &virtual_y, &virtual_w, &virtual_h);
-      }
-      else
-      {
-        virtual_x = 0;
-        virtual_y = 0;
-        IupGetIntInt(NULL, "SCREENSIZE", &virtual_w, &virtual_h);
-      }
+      char* virtual_screen = IupGetGlobal("VIRTUALSCREEN");
+      virtual_x = virtual_y = virtual_w = virtual_h = 0;
+      if (virtual_screen)
+        iupStrToRect(virtual_screen, &virtual_x, &virtual_y, &virtual_w, &virtual_h);
+    }
+    else
+    {
+      virtual_x = 0;
+      virtual_y = 0;
+      IupGetIntInt(NULL, "SCREENSIZE", &virtual_w, &virtual_h);
+    }
 
-      if (x < virtual_x) x = virtual_x;
-      if (y < virtual_y) y = virtual_y;
-      if (x > virtual_x + virtual_w) x = virtual_x;
-      if (y > virtual_y + virtual_h) y = virtual_y;
+    if (x < virtual_x) x = virtual_x;
+    if (y < virtual_y) y = virtual_y;
+    if (x > virtual_x + virtual_w) x = virtual_x;
+    if (y > virtual_y + virtual_h) y = virtual_y;
 
+    if (maximized)
+    {
+      IupMap(dialog);
+      iupdrvAddScreenOffset(&x, &y, 1);
+      iupdrvDialogSetPosition(dialog, x, y);
+    }
+    else
+    {
       IupShowXY(dialog, x, y);
       shown = 1;
     }
   }
+
+  if (maximized)
+    IupSetAttribute(dialog, "PLACEMENT", "MAXIMIZED");
 
   if (!shown)
     IupShow(dialog);
@@ -680,37 +685,27 @@ IUP_API void IupConfigDialogShow(Ihandle* ih, Ihandle* dialog, const char* name)
 
 IUP_API void IupConfigDialogClosed(Ihandle* ih, Ihandle* dialog, const char* name)
 {
-  int x = 0, y = 0;
+  int maximized = IupGetInt(dialog, "MAXIMIZED");
+
+  if (IupGetInt(dialog, "RESIZE"))
+    IupConfigSetVariableInt(ih, name, "Maximized", maximized);
+
+  if (maximized || IupGetInt(dialog, "MINIMIZED"))
+    return;
 
   if (dialog->handle)
   {
+    int x = 0, y = 0;
     IupGetIntInt(dialog, "SCREENPOSITION", &x, &y);
     IupConfigSetVariableInt(ih, name, "X", x);
     IupConfigSetVariableInt(ih, name, "Y", y);
   }
 
-  /* save size only if dialog is resizable */
   if (IupGetInt(dialog, "RESIZE"))
   {
-    int width, height;
-    int maximized;
-    int screen_width = 0, screen_height = 0;
-
-#ifdef WIN32
-    IupGetIntInt(dialog, "RASTERSIZE", &width, &height);
-#else
+    int width = 0, height = 0;
     IupGetIntInt(dialog, "CLIENTSIZE", &width, &height);
-#endif
     IupConfigSetVariableInt(ih, name, "Width", width);
     IupConfigSetVariableInt(ih, name, "Height", height);
-
-    maximized = IupGetInt(dialog, "MAXIMIZED"); /* Windows Only */
-    IupGetIntInt(NULL, "SCREENSIZE", &screen_width, &screen_height);
-    if (maximized ||
-        ((x < 0 && (2 * x + width == screen_width)) &&    /* Works only for the main screen */
-        (y < 0 && (2 * y + height == screen_height))))
-        IupConfigSetVariableInt(ih, name, "Maximized", 1);
-    else
-      IupConfigSetVariableInt(ih, name, "Maximized", 0);
   }
 }
