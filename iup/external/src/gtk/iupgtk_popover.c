@@ -413,8 +413,6 @@ static int gtkPopoverSetVisibleAttrib(Ihandle* ih, const char* value)
       gtk_popover_set_modal(popover, autohide);
     }
 
-    gtk_popover_set_constrain_to(popover, GTK_POPOVER_CONSTRAINT_NONE);
-
     gtk_popover_popup(popover);
 
     iupAttribSetInt(ih, "_IUPGTK_POPOVER_SHOWN", 1);
