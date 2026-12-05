@@ -129,7 +129,28 @@ JNIEXPORT jint JNICALL Java_io_github_gen2brain_iupgo_IupTreeHelper_dispatchShow
   if (!cb) return 0;
   int ret = cb(ih, (int)id);
   if (ret == IUP_CLOSE) IupExitLoop();
-  return (ret == IUP_IGNORE) ? 1 : 0;
+  if (ret == IUP_IGNORE)
+  {
+    iupAttribSet(ih, "RENAMETEXT", NULL);
+    return 1;
+  }
+  return 0;
+}
+
+JNIEXPORT jstring JNICALL Java_io_github_gen2brain_iupgo_IupTreeHelper_dispatchRenameText(
+    JNIEnv* env, jclass cls, jlong ihandle_ptr)
+{
+  (void)cls;
+  Ihandle* ih = (Ihandle*)ihandle_ptr;
+  jstring text;
+  char* value;
+  if (!ih) return NULL;
+
+  value = iupAttribGet(ih, "RENAMETEXT");
+  if (!value) return NULL;
+  text = iupAndroid_NewStringUTF(env, value);
+  iupAttribSet(ih, "RENAMETEXT", NULL);
+  return text;
 }
 
 JNIEXPORT jint JNICALL Java_io_github_gen2brain_iupgo_IupTreeHelper_dispatchRename(

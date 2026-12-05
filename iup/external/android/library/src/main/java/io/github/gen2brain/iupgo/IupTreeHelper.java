@@ -1059,7 +1059,8 @@ public final class IupTreeHelper
         if (activity == null) return;
 
         final EditText input = new EditText(activity);
-        String current = n.title != null ? n.title : "";
+        String current = dispatchRenameText(t.ihandlePtr);
+        if (current == null) current = n.title != null ? n.title : "";
         input.setText(current);
         input.setSelection(current.length());
         input.setSingleLine(true);
@@ -1669,6 +1670,7 @@ public final class IupTreeHelper
     public static native void dispatchReportMarks(long ihandlePtr, int report);
     public static native int  dispatchRightClick(long ihandlePtr, int id);
     public static native int  dispatchShowRename(long ihandlePtr, int id);
+    public static native String dispatchRenameText(long ihandlePtr);
     public static native int  dispatchRename(long ihandlePtr, int id, String title);
     public static native void dispatchDragDrop(long ihandlePtr, int dragId, int dropId, int isShift, int isControl);
     public static native void dispatchToggleValue(long ihandlePtr, int id, int state);

@@ -316,6 +316,10 @@ Same as the CARET attribute for [IupText](../elem/iup_text.md), but here is used
 **RENAMESELECTION** (write-only): the selection interval of the text box when in-place renaming.
 Same as the SELECTION attribute for [IupText](../elem/iup_text.md), but here is used only once after SHOWRENAME_CB is called and before the text box is shown.
 
+**RENAMETEXT** (write-only): the initial text of the text box when in-place renaming, instead of the node title.
+Used only once after SHOWRENAME_CB is called and before the text box is shown.
+RENAMECARET and RENAMESELECTION apply to this text.
+
 **SHOWRENAME** (non-inheritable): Allows the in place rename of a node.
 Can be "YES" (clicking twice the node, F2 and RENAME start the rename), "KEY" (only F2 and RENAME start the rename) or "NO".
 Default: "NO".

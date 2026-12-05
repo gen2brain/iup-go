@@ -673,10 +673,14 @@ static void wasmTreeStartRename(Ihandle* ih, int treeId, InodeHandle* node)
   id = iupTreeFindNodeId(ih, node);
   show_cb = (IFni)IupGetCallback(ih, "SHOWRENAME_CB");
   if (show_cb && show_cb(ih, id) == IUP_IGNORE)
+  {
+    iupAttribSet(ih, "RENAMETEXT", NULL);
     return;
+  }
 
   iupAttribSetStrId(ih, "_IUPWASM_RENAMEOLD", (int)(intptr_t)node, wasmTreeGetTitleAttrib(ih, id));
-  iupwasmJsTreeStartRename(treeId, (int)(intptr_t)node, NULL);
+  iupwasmJsTreeStartRename(treeId, (int)(intptr_t)node, iupAttribGet(ih, "RENAMETEXT"));
+  iupAttribSet(ih, "RENAMETEXT", NULL);
 }
 
 static int wasmTreeSetRenameAttrib(Ihandle* ih, const char* value)

@@ -2244,6 +2244,7 @@ static void gtkTreeCellTextEditingStarted(GtkCellRenderer* cell, GtkCellEditable
   cbShowRename = (IFni)IupGetCallback(ih, "SHOWRENAME_CB");
   if (cbShowRename && cbShowRename(ih, gtkTreeFindNodeId(ih, &iterItem))==IUP_IGNORE)
   {
+    iupAttribSet(ih, "RENAMETEXT", NULL);
     gtk_editable_set_editable(GTK_EDITABLE(editable), FALSE);
     return;
   }
@@ -2257,6 +2258,14 @@ static void gtkTreeCellTextEditingStarted(GtkCellRenderer* cell, GtkCellEditable
     g_signal_connect(editable, "key-press-event", G_CALLBACK(gtkTreeRenameKeyPress), ih);
     g_signal_connect(editable, "focus-out-event", G_CALLBACK(gtkTreeRenameFocusOut), ih);
     g_signal_connect(editable, "populate-popup", G_CALLBACK(gtkTreeRenamePopulatePopup), ih);
+  }
+
+  value = iupAttribGet(ih, "RENAMETEXT");
+  if (value)
+  {
+    if (GTK_IS_ENTRY(editable))
+      gtk_entry_set_text(GTK_ENTRY(editable), value);
+    iupAttribSet(ih, "RENAMETEXT", NULL);
   }
 
   value = iupAttribGetStr(ih, "RENAMECARET");

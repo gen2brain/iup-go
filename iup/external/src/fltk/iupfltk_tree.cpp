@@ -236,7 +236,10 @@ static void fltkTreeStartRenameEdit(Ihandle* ih, Fl_Tree_Item* item)
 
   IFni cbShowRename = reinterpret_cast<IFni>(IupGetCallback(ih, "SHOWRENAME_CB"));
   if (cbShowRename && cbShowRename(ih, id) == IUP_IGNORE)
+  {
+    iupAttribSet(ih, "RENAMETEXT", nullptr);
     return;
+  }
 
   int lx = item->label_x();
   int ly = item->label_y();
@@ -255,6 +258,12 @@ static void fltkTreeStartRenameEdit(Ihandle* ih, Fl_Tree_Item* item)
   win->end();
 
   edit->value(item->label());
+  char* rename_text = iupAttribGet(ih, "RENAMETEXT");
+  if (rename_text)
+  {
+    edit->value(rename_text);
+    iupAttribSet(ih, "RENAMETEXT", nullptr);
+  }
   edit->textfont(item->labelfont());
   edit->textsize(item->labelsize());
 
@@ -264,7 +273,7 @@ static void fltkTreeStartRenameEdit(Ihandle* ih, Fl_Tree_Item* item)
 
   edit->show();
   edit->take_focus();
-  edit->insert_position(0, static_cast<int>(strlen(item->label())));
+  edit->insert_position(0, edit->size());
   edit->active = 1;
 }
 

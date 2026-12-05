@@ -1768,7 +1768,10 @@ static int winuiTreeSetRenameAttrib(Ihandle* ih, const char* value)
 
   IFni cbShow = reinterpret_cast<IFni>(IupGetCallback(ih, "SHOWRENAME_CB"));
   if (cbShow && cbShow(ih, id) == IUP_IGNORE)
+  {
+    iupAttribSet(ih, "RENAMETEXT", nullptr);
     return 0;
+  }
 
   Panel titlePanel{nullptr};
   TextBlock titleBlock{nullptr};
@@ -1789,7 +1792,9 @@ static int winuiTreeSetRenameAttrib(Ihandle* ih, const char* value)
   iupAttribSet(ih, "_IUPWINUI_TREE_RENAME_TEXTBLOCK", static_cast<char*>(tbPtr));
 
   TextBox editBox;
-  editBox.Text(iupwinuiStringToHString(currentTitle ? currentTitle : ""));
+  char* renameText = iupAttribGet(ih, "RENAMETEXT");
+  editBox.Text(iupwinuiStringToHString(renameText ? renameText : (currentTitle ? currentTitle : "")));
+  iupAttribSet(ih, "RENAMETEXT", nullptr);
   iupwinuiUpdateControlFont(ih, editBox);
   editBox.MinWidth(titleBlock.ActualWidth() + 20);
 

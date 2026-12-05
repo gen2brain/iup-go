@@ -733,7 +733,10 @@ static void eflTreeStartRenameEdit(Ihandle* ih, Elm_Object_Item* item)
 
   cbShowRename = (IFni)IupGetCallback(ih, "SHOWRENAME_CB");
   if (cbShowRename && cbShowRename(ih, id) == IUP_IGNORE)
+  {
+    iupAttribSet(ih, "RENAMETEXT", NULL);
     return;
+  }
 
   track_obj = elm_object_item_track(item);
   if (!track_obj)
@@ -774,7 +777,9 @@ static void eflTreeStartRenameEdit(Ihandle* ih, Elm_Object_Item* item)
 
   {
     const char* saved_title = iupAttribGet(ih, "_IUP_EFL_ORIGINAL_TITLE");
-    elm_object_text_set(entry, saved_title ? saved_title : "");
+    const char* rename_text = iupAttribGet(ih, "RENAMETEXT");
+    elm_object_text_set(entry, rename_text ? rename_text : (saved_title ? saved_title : ""));
+    iupAttribSet(ih, "RENAMETEXT", NULL);
   }
 
   efl_gfx_entity_position_set(entry, EINA_POSITION2D(text_x, y));

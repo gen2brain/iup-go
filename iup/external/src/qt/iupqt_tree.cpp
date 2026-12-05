@@ -130,7 +130,10 @@ public:
 
     IFni cbShowRename = reinterpret_cast<IFni>(IupGetCallback(ih, "SHOWRENAME_CB"));
     if (cbShowRename && cbShowRename(ih, id) == IUP_IGNORE)
+    {
+      iupAttribSet(ih, "RENAMETEXT", nullptr);
       return nullptr;
+    }
 
     const_cast<IupQtTreeDelegate*>(this)->old_text = item->text(0);
     const_cast<IupQtTreeDelegate*>(this)->edit_item = item;
@@ -149,7 +152,14 @@ public:
     if (!lineEdit || !ih)
       return;
 
-    char* value = iupAttribGetStr(ih, "RENAMECARET");
+    char* value = iupAttribGet(ih, "RENAMETEXT");
+    if (value)
+    {
+      lineEdit->setText(QString::fromUtf8(value));
+      iupAttribSet(ih, "RENAMETEXT", nullptr);
+    }
+
+    value = iupAttribGetStr(ih, "RENAMECARET");
     int pos = 1;
     bool has_caret = value && iupStrToInt(value, &pos);
 

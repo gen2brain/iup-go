@@ -531,9 +531,7 @@ public:
           int id = item ? iupTreeFindNodeId(fIhandle, reinterpret_cast<InodeHandle*>(item)) : -1;
           if (id >= 0)
           {
-            IFni cb = reinterpret_cast<IFni>(IupGetCallback(fIhandle, "SHOWRENAME_CB"));
-            int ret = cb ? cb(fIhandle, id) : IUP_DEFAULT;
-            if (ret != IUP_IGNORE) StartRename(id);
+            StartRename(id);
           }
         }
         return;
@@ -588,6 +586,14 @@ void IupHaikuTreeView::StartRename(int id)
   /* RENAME_CB inside EndRename may have destroyed the tree, freeing `this`. */
   if (!iupObjectCheck(ih)) return;
 
+  IFni cb = reinterpret_cast<IFni>(IupGetCallback(ih, "SHOWRENAME_CB"));
+  if (cb && cb(ih, id) == IUP_IGNORE)
+  {
+    iupAttribSet(ih, "RENAMETEXT", nullptr);
+    return;
+  }
+  if (!iupObjectCheck(ih)) return;
+
   auto* item = reinterpret_cast<IupHaikuTreeItem*>(id < ih->data->node_count ? ih->data->node_cache[id].node_handle : nullptr);
   if (!item) return;
 
@@ -598,7 +604,9 @@ void IupHaikuTreeView::StartRename(int id)
   frame.left = LatchRect(frame, item->OutlineLevel()).right + 2;
   BBitmap* img = item->Image();
   if (img) frame.left += img->Bounds().Width() + 1 + 4;
-  fEditor = new IupHaikuTreeEditor(frame, this, id, item->Title());
+  char* rename_text = iupAttribGet(ih, "RENAMETEXT");
+  fEditor = new IupHaikuTreeEditor(frame, this, id, rename_text ? rename_text : item->Title());
+  iupAttribSet(ih, "RENAMETEXT", nullptr);
   AddChild(fEditor);
   fEditor->MakeFocus(true);
 }

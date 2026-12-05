@@ -2082,7 +2082,10 @@ static void motTreeShowEditField(Ihandle* ih, Widget wItem)
 
   IFni cbShowRename = (IFni)IupGetCallback(ih, "SHOWRENAME_CB");
   if (cbShowRename && cbShowRename(ih, iupTreeFindNodeId(ih, wItem))==IUP_IGNORE)
+  {
+    iupAttribSet(ih, "RENAMETEXT", NULL);
     return;
+  }
 
   XtVaGetValues(wItem, XmNx, &x,
                        XmNy, &y,
@@ -2131,6 +2134,13 @@ static void motTreeShowEditField(Ihandle* ih, Widget wItem)
   iupAttribSet(ih, "_IUPTREE_EDITFIELD", (char*)cbEdit);
 
   XmProcessTraversal(cbEdit, XmTRAVERSE_CURRENT);
+
+  value = iupAttribGet(ih, "RENAMETEXT");
+  if (value)
+  {
+    XmTextSetString(cbEdit, value);
+    iupAttribSet(ih, "RENAMETEXT", NULL);
+  }
 
   XmTextSetSelection(cbEdit, (XmTextPosition)0, XmTextGetLastPosition(cbEdit), CurrentTime);
 

@@ -2862,6 +2862,7 @@ static int winTreeWmNotify(Ihandle* ih, NMHDR* msg_info, int* result)
     cbShowRename = (IFni)IupGetCallback(ih, "SHOWRENAME_CB");
     if (cbShowRename && cbShowRename(ih, iupTreeFindNodeId(ih, info->item.hItem))==IUP_IGNORE)
     {
+      iupAttribSet(ih, "RENAMETEXT", NULL);
       *result = TRUE;  /* prevent the change */
       return 1;
     }
@@ -2879,6 +2880,14 @@ static int winTreeWmNotify(Ihandle* ih, NMHDR* msg_info, int* result)
     /* subclass the edit box. */
     IupSetCallback(ih, "_IUPWIN_EDITOLDWNDPROC_CB", (Icallback)GetWindowLongPtr(hEdit, GWLP_WNDPROC));
     SetWindowLongPtr(hEdit, GWLP_WNDPROC, (LONG_PTR)winTreeEditWndProc);
+
+    value = iupAttribGet(ih, "RENAMETEXT");
+    if (value)
+    {
+      SetWindowText(hEdit, iupwinStrToSystem(value));
+      SendMessage(hEdit, EM_SETSEL, 0, -1);
+      iupAttribSet(ih, "RENAMETEXT", NULL);
+    }
 
     value = iupAttribGetStr(ih, "RENAMECARET");
     if (value)

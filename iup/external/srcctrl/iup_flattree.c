@@ -1563,7 +1563,13 @@ static int iFlatTreeRenameNode(Ihandle* ih, int x)
       IupSetStrAttribute(text, "FONT", nodeFocus->font? nodeFocus->font: font);
       IupSetAttribute(text, "VISIBLE", "YES");
       IupSetAttribute(text, "ACTIVE", "YES");
-      if (!nodeFocus->title || *(nodeFocus->title) == 0)
+      value = iupAttribGet(ih, "RENAMETEXT");
+      if (value)
+      {
+        IupSetStrAttribute(text, "VALUE", value);
+        iupAttribSet(ih, "RENAMETEXT", NULL);
+      }
+      else if (!nodeFocus->title || *(nodeFocus->title) == 0)
         IupSetAttribute(text, "VALUE", "");
       else
         IupSetStrAttribute(text, "VALUE", nodeFocus->title);
@@ -1676,7 +1682,10 @@ static int iFlatTreeKF2_CB(Ihandle* ih)
   if (cb)
   {
     if (cb(ih, ih->data->focus_id) == IUP_IGNORE)
+    {
+      iupAttribSet(ih, "RENAMETEXT", NULL);
       return IUP_DEFAULT;
+    }
   }
 
   iFlatTreeRenameNode(ih, 0);
@@ -2232,7 +2241,10 @@ static int iFlatTreeButton_CB(Ihandle* ih, int button, int pressed, int x, int y
             if (cb)
             {
               if (cb(ih, id) == IUP_IGNORE)
+              {
+                iupAttribSet(ih, "RENAMETEXT", NULL);
                 return IUP_DEFAULT;
+              }
             }
 
             return iFlatTreeRenameNode(ih, x - (xmin + img_w + ih->data->icon_spacing));
@@ -4324,6 +4336,7 @@ Iclass* iupFlatTreeNewClass(void)
   iupClassRegisterAttribute(ic, "SHOWRENAME", iFlatTreeGetShowRenameAttrib, iFlatTreeSetShowRenameAttrib, NULL, NULL, IUPAF_NOT_MAPPED | IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "RENAME", NULL, iFlatTreeSetRenameAttrib, NULL, NULL, IUPAF_NOT_MAPPED | IUPAF_WRITEONLY | IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "RENAMECARET", NULL, NULL, NULL, NULL, IUPAF_NO_INHERIT);
+  iupClassRegisterAttribute(ic, "RENAMETEXT", NULL, NULL, NULL, NULL, IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "RENAMESELECTION", NULL, NULL, NULL, NULL, IUPAF_NO_INHERIT);
 
   /* Nodes */

@@ -734,10 +734,21 @@ static void cocoaTreeSetFocus(Ihandle* ih, int id);
 
   if (cb && row >= 0 && cb(ih, iupTreeFindNodeId(ih, (InodeHandle*)[outline_view itemAtRow:row])) == IUP_IGNORE)
   {
+    iupAttribSet(ih, "RENAMETEXT", NULL);
     dispatch_async(dispatch_get_main_queue(), ^{
       [[outline_view window] makeFirstResponder:outline_view];
     });
     return NO;
+  }
+
+  if (ih && row >= 0)
+  {
+    char* value = iupAttribGet(ih, "RENAMETEXT");
+    if (value)
+    {
+      [self setStringValue:[NSString stringWithUTF8String:value]];
+      iupAttribSet(ih, "RENAMETEXT", NULL);
+    }
   }
 
   return [super becomeFirstResponder];

@@ -736,6 +736,7 @@ iupgtk4TreeStartRenameEditing(GtkListItem* list_item)
   IFni cbShowRename = (IFni)IupGetCallback(ih, "SHOWRENAME_CB");
   if (cbShowRename && cbShowRename(ih, id) == IUP_IGNORE)
   {
+    iupAttribSet(ih, "RENAMETEXT", NULL);
     g_object_unref(item);
     return;
   }
@@ -764,6 +765,13 @@ iupgtk4TreeStartRenameEditing(GtkListItem* list_item)
   gtk_overlay_add_overlay(GTK_OVERLAY(widgets->label), entry);
 
   iupAttribSet(ih, "_IUPTREE_EDITING_ENTRY", (char*)entry);
+
+  const char* rename_text = iupAttribGet(ih, "RENAMETEXT");
+  if (rename_text)
+  {
+    gtk_editable_set_text(GTK_EDITABLE(entry), rename_text);
+    iupAttribSet(ih, "RENAMETEXT", NULL);
+  }
 
   const char* caret = iupAttribGetStr(ih, "RENAMECARET");
   if (caret)

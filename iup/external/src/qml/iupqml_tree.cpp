@@ -1575,7 +1575,10 @@ static void qmlTreeStartRename(Ihandle* ih)
   int id = qmlTreeFindNodeId(ih, node);
   IFni cbShowRename = reinterpret_cast<IFni>(IupGetCallback(ih, "SHOWRENAME_CB"));
   if (cbShowRename && cbShowRename(ih, id) == IUP_IGNORE)
+  {
+    iupAttribSet(ih, "RENAMETEXT", nullptr);
     return;
+  }
 
   QModelIndex index = data->model->indexOf(node);
   QMetaObject::invokeMethod(data->view, "edit", Qt::DirectConnection, Q_ARG(QModelIndex, index));
@@ -2020,7 +2023,14 @@ static void qmlTreeRenameStarted(Ihandle* ih, QObject* editor, int row)
     editor->installEventFilter(new IupQmlTreeRenameFilter(editor, ih, row));
   }, Qt::QueuedConnection);
 
-  char* value = iupAttribGetStr(ih, "RENAMECARET");
+  char* value = iupAttribGet(ih, "RENAMETEXT");
+  if (value)
+  {
+    editor->setProperty("text", QString::fromUtf8(value));
+    iupAttribSet(ih, "RENAMETEXT", nullptr);
+  }
+
+  value = iupAttribGetStr(ih, "RENAMECARET");
   int pos = 1;
   if (value && iupStrToInt(value, &pos))
     editor->setProperty("cursorPosition", pos < 1 ? 0 : pos - 1);

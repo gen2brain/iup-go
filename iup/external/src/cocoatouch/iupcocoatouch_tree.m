@@ -1455,9 +1455,16 @@ static int cocoaTouchTreeSetRenameAttrib(Ihandle* ih, const char* value)
 	if (!node) return 0;
 
 	IFni show_cb = (IFni)IupGetCallback(ih, "SHOWRENAME_CB");
-	if (show_cb && show_cb(ih, id_) == IUP_IGNORE) return 0;
+	if (show_cb && show_cb(ih, id_) == IUP_IGNORE)
+	{
+		iupAttribSet(ih, "RENAMETEXT", NULL);
+		return 0;
+	}
 
-	cocoaTouchTreePresentRename(ih, id_, node.title ? node.title : @"");
+	char* rename_text = iupAttribGet(ih, "RENAMETEXT");
+	NSString* initial = rename_text ? [NSString stringWithUTF8String:rename_text] : (node.title ? node.title : @"");
+	iupAttribSet(ih, "RENAMETEXT", NULL);
+	cocoaTouchTreePresentRename(ih, id_, initial);
 	return 0;
 }
 
