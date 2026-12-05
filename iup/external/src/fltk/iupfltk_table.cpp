@@ -32,6 +32,8 @@ extern "C" {
 
 #include "iupfltk_drv.h"
 
+#define ITABLE_CELL_PADDING 4
+
 
 static Fl_Align fltkTableGetColumnAlignment(Ihandle* ih, int col)
 {
@@ -396,7 +398,7 @@ protected:
 
           int arrow_space = (sort_column == C + 1) ? 14 : 0;
           Fl_Align align = fltkTableGetColumnAlignment(iup_handle, C + 1);
-          fl_draw(title, X + 2, Y, W - 4 - arrow_space, H, align);
+          fl_draw(title, X + ITABLE_CELL_PADDING, Y, W - 2 * ITABLE_CELL_PADDING - arrow_space, H, align);
 
           if (sort_column == C + 1)
           {
@@ -545,7 +547,7 @@ protected:
                 }
 
                 int iy = Y + (H - draw_img->h()) / 2;
-                draw_img->draw(X + 2, iy);
+                draw_img->draw(X + ITABLE_CELL_PADDING, iy);
                 img_w = draw_img->w() + 4;
 
                 if (draw_img != img)
@@ -558,8 +560,8 @@ protected:
           fl_measure(text, tw, th, 0);
           Fl_Align align = fltkTableGetColumnAlignment(iup_handle, iup_col);
 
-          int cell_x = X + 2 + img_w;
-          int cell_w = W - 4 - img_w;
+          int cell_x = X + ITABLE_CELL_PADDING + img_w;
+          int cell_w = W - 2 * ITABLE_CELL_PADDING - img_w;
 
           int tx = cell_x;
           if (align & FL_ALIGN_RIGHT)
