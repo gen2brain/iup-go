@@ -6,6 +6,7 @@
 
 #include <stdlib.h>
 #include <stdio.h>
+#include <string.h>
 
 #include <Xm/Xm.h>
 
@@ -45,6 +46,7 @@ typedef struct _ImotFont
 } ImotFont;
 
 static Iarray* mot_fonts = NULL;
+static Iarray* mot_missing_fonts = NULL;
 
 static int motGetFontSize(const char* font_name)
 {
@@ -456,9 +458,40 @@ IUP_DRV_API XmFontList iupmotGetFontList(const char* foundry, const char* value)
     return motfont->fontlist;
 }
 
+static ImotFont* motFindFontOrDefault(const char* font)
+{
+  ImotFont* motfont = NULL;
+
+  if (font && font[0])
+  {
+    int i, count = iupArrayCount(mot_missing_fonts);
+    char (*missing)[256] = (char (*)[256])iupArrayGetData(mot_missing_fonts);
+
+    for (i = 0; i < count; i++)
+    {
+      if (iupStrEqualNoCase(font, missing[i]))
+        break;
+    }
+
+    if (i == count)
+    {
+      motfont = motFindFont(NULL, font);
+      if (!motfont && strlen(font) < 256)
+      {
+        missing = (char (*)[256])iupArrayInc(mot_missing_fonts);
+        strcpy(missing[count], font);
+      }
+    }
+  }
+
+  if (!motfont)
+    motfont = motFindFont(NULL, IupGetGlobal("DEFAULTFONT"));
+  return motfont;
+}
+
 IUP_DRV_API XFontStruct* iupmotGetFontStruct(const char* value)
 {
-  ImotFont* motfont = motFindFont(NULL, value);
+  ImotFont* motfont = motFindFontOrDefault(value);
   if (!motfont)
     return NULL;
   else
@@ -468,7 +501,7 @@ IUP_DRV_API XFontStruct* iupmotGetFontStruct(const char* value)
 #ifdef IUP_USE_XFT
 IUP_DRV_API void* iupmotGetXftFont(const char* value)
 {
-  ImotFont* motfont = motFindFont(NULL, value);
+  ImotFont* motfont = motFindFontOrDefault(value);
   if (!motfont)
     return NULL;
   if (motfont->is_xft)
@@ -996,14 +1029,14 @@ IUP_SDK_API void iupdrvFontGetMultiLineStringSize(Ihandle* ih, const char* str, 
 
 IUP_SDK_API void iupdrvFontGetTextSize(const char* font, const char* str, int len, int* w, int* h)
 {
-  ImotFont* motfont = motFindFont(NULL, font);
+  ImotFont* motfont = motFindFontOrDefault(font);
   if (motfont)
     motFontGetTextSize(motfont, str, len, w, h);
 }
 
 IUP_SDK_API void iupdrvFontGetFontDim(const char* font, int* max_width, int* line_height, int* ascent, int* descent)
 {
-  ImotFont* motfont = motFindFont(NULL, font);
+  ImotFont* motfont = motFindFontOrDefault(font);
   if (motfont)
   {
 #ifdef IUP_USE_XFT
@@ -1223,6 +1256,7 @@ IUP_SDK_API int iupdrvFontGetFamilyList(char*** list)
 IUP_SDK_API void iupdrvFontInit(void)
 {
   mot_fonts = iupArrayCreate(50, sizeof(ImotFont));
+  mot_missing_fonts = iupArrayCreate(10, 256);
 }
 
 IUP_SDK_API void iupdrvFontFinish(void)
@@ -1246,6 +1280,8 @@ IUP_SDK_API void iupdrvFontFinish(void)
     }
   }
   iupArrayDestroy(mot_fonts);
+  iupArrayDestroy(mot_missing_fonts);
+  mot_missing_fonts = NULL;
 #ifdef IUP_USE_XFT
   if (mot_xft_fallbacks)
   {
