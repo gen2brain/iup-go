@@ -43,6 +43,8 @@
 
 
 static int efl_open_count = 0;
+static char* efl_user_palette = NULL;
+static int efl_user_palette_saved = 0;
 static Eo* iupefl_main_loop = NULL;
 static int iupefl_backend_x11 = -1;
 static int iupefl_backend_wayland = -1;
@@ -249,20 +251,28 @@ static void eflSetGlobalAttrib(void)
 
 IUP_SDK_API void iupdrvSetAppearance(int appearance)
 {
-  int dark, forced;
+  int theme_dark, dark;
 
-  iupeflSetGlobalColors();
+  if (!efl_user_palette_saved)
+  {
+    const char* palette = elm_config_palette_get();
+    efl_user_palette = iupStrDup(palette ? palette : "default");
+    efl_user_palette_saved = 1;
+  }
+  else
+    elm_config_palette_set(efl_user_palette);
+
+  theme_dark = iupdrvIsSystemDarkMode();
 
   if (appearance == IUP_APPEARANCE_SYSTEM)
-    dark = iupUnixPortalGetDarkMode(iupdrvIsSystemDarkMode());
+    dark = iupUnixPortalGetDarkMode(theme_dark);
   else
     dark = (appearance == IUP_APPEARANCE_DARK)? 1: 0;
 
-  forced = (iupdrvIsSystemDarkMode() != dark);
-  iupGlobalSetPaletteForced(forced);
+  if (dark != theme_dark)
+    elm_config_palette_set(dark ? "default" : "light");
 
-  if (forced)
-    iupGlobalSetAppearanceColors(dark);
+  iupeflSetGlobalColors();
 }
 
 IUP_DRV_API void iupeflSetGlobalColors(void)
@@ -513,6 +523,10 @@ IUP_SDK_API void iupdrvClose(void)
     efl_portal_handler = NULL;
   }
   iupUnixPortalSettingsClose();
+
+  free(efl_user_palette);
+  efl_user_palette = NULL;
+  efl_user_palette_saved = 0;
 
   iupeflLoopCleanup();
 
