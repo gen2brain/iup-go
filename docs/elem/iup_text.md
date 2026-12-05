@@ -118,7 +118,7 @@ A link to "#anchor" scrolls the text so that heading is at the top.
 An image in a table cell does not affect the column width.
 Task list items (`- [ ]` and `- [x]`) are drawn as ☐ and ☑, and are converted back when read.
 The code background, the blockquote text and the horizontal rule are derived from BGCOLOR and FGCOLOR.
-Images are not rendered in FLTK. The horizontal rule is not centered in FLTK. Heading spacing is not supported in Android and EFL.
+Images are not rendered in FLTK. The horizontal rule is not centered in FLTK. In FLTK, every line takes the height of the largest heading font. Heading spacing is not supported in Android and EFL.
 When read, returns the current text converted to Markdown.
 Emphasis, strikeout, code spans, code blocks, links, headings, blockquotes, lists, tables and horizontal rules are converted; UNDERLINE, colors, ALIGNMENT, RISE and SMALLCAPS are lost.
 Headings are recognized from a bold line whose font size differs from the control font, code from a monospaced font, lists from the line text, tables from their column layout.

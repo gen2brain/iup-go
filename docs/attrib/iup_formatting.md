@@ -117,6 +117,7 @@ The following values are also accepted: "XX-SMALL" (0.58), "X-SMALL" (0.64), "SM
 **FONTFACE**: the face name of the font.
 
 **FONTSIZE**: the size of the font in pixels or points. Pixel size uses negative values.
+In FLTK, every line takes the height of the largest font in the text, also with FONTSCALE.
 
 **IMAGE**: name of an image to be displayed in place of the selected text. See [IupImage](../elem/iup_image.md).
 Use WIDTH and HEIGHT to set the display size in pixels, both default to the natural size of the image.
