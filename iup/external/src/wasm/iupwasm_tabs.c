@@ -5,6 +5,7 @@
  */
 
 #include <stdint.h>
+#include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -227,9 +228,9 @@ static void wasmTabsChildAddedMethod(Ihandle* ih, Ihandle* child)
     if (title)
       iupAttribSetStr(child, "TABTITLE", title);
   }
-  if (!title) title = "";
-
+  title = iupwasmStripMnemonic(title);
   pageId = iupwasmJsTabsAddPage(tabsId, title);
+  free(title);
   iupAttribSet(child, "_IUPTAB_CONTAINER", (char*)(intptr_t)pageId);
 
   count = 0;
@@ -304,7 +305,11 @@ static int wasmTabsSetTabTitleAttrib(Ihandle* ih, int pos, const char* value)
   if (child)
     iupAttribSetStr(child, "TABTITLE", value);
   if (id)
-    iupwasmJsTabsSetTitle(id, pos, value ? value : "");
+  {
+    char* title = iupwasmStripMnemonic(value);
+    iupwasmJsTabsSetTitle(id, pos, title);
+    free(title);
+  }
   return 0;
 }
 

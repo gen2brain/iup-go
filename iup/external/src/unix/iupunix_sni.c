@@ -374,6 +374,28 @@ static Ihandle* sniFindMenuItemById(IupUnixSNI* sni, int id)
  * dbusmenu: Build menu layout
  ****************************************************************************/
 
+static char* sniMenuLabel(const char* title)
+{
+  char c = '_';
+  char* escaped = (char*)malloc(2 * strlen(title) + 1);
+  char* label;
+  char* q = escaped;
+  const char* p;
+
+  for (p = title; *p; p++)
+  {
+    *q++ = *p;
+    if (*p == '_')
+      *q++ = '_';
+  }
+  *q = 0;
+
+  label = iupStrProcessMnemonic(escaped, &c, 1);
+  if (label != escaped)
+    free(escaped);
+  return label;
+}
+
 static void sniAppendMenuItemProperties(DBusMessageIter* dict_iter, Ihandle* item, int is_submenu)
 {
   DBusMessageIter dict_entry_iter, variant_iter;
@@ -398,19 +420,11 @@ static void sniAppendMenuItemProperties(DBusMessageIter* dict_iter, Ihandle* ite
     return;
   }
 
-  /* dbusmenu marks the mnemonic with _ */
   title = IupGetAttribute(item, "TITLE");
   if (title && title[0])
   {
     const char* prop_name = "label";
-    char* label = iupStrDup(title);
-    char* p = label;
-    while (*p)
-    {
-      if (*p == '&')
-        *p = '_';
-      p++;
-    }
+    char* label = sniMenuLabel(title);
 
     dbus_message_iter_open_container(dict_iter, DBUS_TYPE_DICT_ENTRY, NULL, &dict_entry_iter);
     dbus_message_iter_append_basic(&dict_entry_iter, DBUS_TYPE_STRING, &prop_name);

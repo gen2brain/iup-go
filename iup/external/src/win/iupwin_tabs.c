@@ -1306,7 +1306,7 @@ static void winTabsDrawTab(Ihandle* ih, HDC hDC, int p, int width, int height, C
   TCITEM tci;
   HIMAGELIST image_list = (HIMAGELIST)SendMessage(ih->handle, TCM_GETIMAGELIST, 0, 0);
   int imgW = 0, imgH = 0, txtW = 0, txtH = 0,
-    bpp, style = 0, x = 0, y = 0, border = 4;
+    bpp, style = DT_NOPREFIX, x = 0, y = 0, border = 4;
   char* str = NULL, *value = NULL;
   int high_p, press_p;
 
