@@ -255,7 +255,7 @@ public:
       return;
 
     int left, top;
-    if (iupAttribGet(iup_handle, "_IUPFLTK_PLACEX") && fltkDialogReadFrameExtents(this, &left, &top))
+    if (iupAttribGet(iup_handle, "_IUPFLTK_PLACEX") && !maximize_active() && fltkDialogReadFrameExtents(this, &left, &top))
     {
       int dx, dy;
       int place_x = iupAttribGetInt(iup_handle, "_IUPFLTK_PLACEX");
@@ -264,7 +264,10 @@ public:
       iupAttribSet(iup_handle, "_IUPFLTK_PLACEX", nullptr);
       if (dx != iupAttribGetInt(iup_handle, "_IUPFLTK_PLACEDX") || dy != iupAttribGetInt(iup_handle, "_IUPFLTK_PLACEDY"))
       {
+        int laid_out = iupAttribGet(iup_handle, "_IUPFLTK_FIRSTLAYOUT") != nullptr;
         placeAt(place_x + dx, place_y + dy);
+        if (laid_out && (w != old_w || h != old_h))
+          relayout(w, h);
         return;
       }
     }
