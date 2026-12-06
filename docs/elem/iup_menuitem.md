@@ -12,6 +12,10 @@ Creates an item of the menu interface element. When selected, it generates an ac
 
 ### Attributes
 
+**APPMENU** [macOS Only] (non-inheritable): moves the item to the application menu.
+Can be "ABOUT" (replaces the standard About item) or "PREFERENCES" (after About, Command+, when the item has no shortcut). Default: NULL.
+Not supported in GNUstep.
+
 **AUTOTOGGLE** (non-inheritable): enables the automatic toggle of VALUE state when the item is activated.
 Default: "NO".
 

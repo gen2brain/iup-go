@@ -32,6 +32,10 @@ static const void* MENUITEM_TARGET_ASSOCIATED_OBJ_KEY = &MENUITEM_TARGET_ASSOCIA
 static const void* MENU_DELEGATE_ASSOCIATED_OBJ_KEY = &MENU_DELEGATE_ASSOCIATED_OBJ_KEY;
 /* Used when an IupMenuItem is placed directly on the menu bar, which requires wrapping it in a submenu on macOS. */
 static const void* MENUBAR_ITEM_WRAPPER_KEY = &MENUBAR_ITEM_WRAPPER_KEY;
+#ifndef GNUSTEP
+static const void* APPMENU_PROXY_KEY = &APPMENU_PROXY_KEY;
+#define COCOA_APPMENU_PREFS_TAG 0x49505246
+#endif
 
 static void cocoaMenuUpdateImage(Ihandle* ih);
 static void cocoaMenuItemUpdateRadioGroup(Ihandle* ih);
@@ -780,6 +784,138 @@ IUP_DRV_API void iupcocoaMenuCleanupApplicationMenu(void)
   }
 }
 
+#ifndef GNUSTEP
+static void cocoaMenuSyncAppMenuProxy(NSMenuItem* item)
+{
+  NSMenuItem* proxy = (NSMenuItem*)objc_getAssociatedObject(item, APPMENU_PROXY_KEY);
+  if (!proxy)
+    return;
+
+  [proxy setTitle:[item title]];
+  [proxy setEnabled:[item isEnabled]];
+  if ([[item keyEquivalent] length] > 0)
+  {
+    [proxy setKeyEquivalent:[item keyEquivalent]];
+    [proxy setKeyEquivalentModifierMask:[item keyEquivalentModifierMask]];
+  }
+  else if ([proxy tag] == COCOA_APPMENU_PREFS_TAG)
+  {
+    [proxy setKeyEquivalent:@","];
+    [proxy setKeyEquivalentModifierMask:NSEventModifierFlagCommand];
+  }
+  else
+    [proxy setKeyEquivalent:@""];
+}
+
+static void cocoaMenuRestoreStandardAbout(NSMenuItem* about)
+{
+  [about setTitle:[NSString stringWithFormat:@"About %@", cocoaMenuAppName()]];
+  [about setTarget:nil];
+  [about setAction:@selector(orderFrontStandardAboutPanel:)];
+  [about setKeyEquivalent:@""];
+  [about setEnabled:YES];
+}
+
+static void cocoaMenuRemovePrefsProxy(NSMenu* app_menu)
+{
+  NSInteger index = [app_menu indexOfItemWithTag:COCOA_APPMENU_PREFS_TAG];
+  if (index >= 0)
+    [app_menu removeItemAtIndex:index];
+  index = [app_menu indexOfItemWithTag:COCOA_APPMENU_PREFS_TAG + 1];
+  if (index >= 0)
+    [app_menu removeItemAtIndex:index];
+}
+
+static void cocoaMenuDetachAppMenuProxy(NSMenuItem* item)
+{
+  NSMenuItem* proxy = (NSMenuItem*)objc_getAssociatedObject(item, APPMENU_PROXY_KEY);
+  if (!proxy)
+    return;
+
+  objc_setAssociatedObject(item, APPMENU_PROXY_KEY, nil, OBJC_ASSOCIATION_ASSIGN);
+  [item setHidden:NO];
+
+  if ([proxy tag] == COCOA_APPMENU_PREFS_TAG)
+  {
+    NSMenu* app_menu = [proxy menu];
+    [proxy setTarget:nil];
+    if (app_menu)
+      cocoaMenuRemovePrefsProxy(app_menu);
+  }
+  else
+    cocoaMenuRestoreStandardAbout(proxy);
+}
+
+static Ihandle* cocoaMenuFindAppMenuRole(Ihandle* ih, const char* role)
+{
+  Ihandle* child;
+  for (child = ih->firstchild; child; child = child->brother)
+  {
+    Ihandle* found;
+    if (iupStrEqualNoCase(iupAttribGet(child, "APPMENU"), role) && child->handle)
+      return child;
+    found = cocoaMenuFindAppMenuRole(child, role);
+    if (found)
+      return found;
+  }
+  return NULL;
+}
+
+static void cocoaMenuApplyAppMenuRoles(Ihandle* menubar)
+{
+  NSMenu* bar = (NSMenu*)menubar->handle;
+  NSMenu* app_menu = ([bar numberOfItems] > 0) ? [[bar itemAtIndex:0] submenu] : nil;
+  Ihandle* about;
+  Ihandle* prefs;
+  NSMenuItem* std_about;
+  NSInteger prefs_index;
+
+  if (!app_menu || [app_menu numberOfItems] == 0)
+    return;
+
+  about = cocoaMenuFindAppMenuRole(menubar, "ABOUT");
+  prefs = cocoaMenuFindAppMenuRole(menubar, "PREFERENCES");
+  std_about = [app_menu itemAtIndex:0];
+
+  if (about)
+  {
+    NSMenuItem* item = (NSMenuItem*)about->handle;
+    [std_about setTarget:[item target]];
+    [std_about setAction:@selector(onMenuItemAction:)];
+    [item setHidden:YES];
+    objc_setAssociatedObject(item, APPMENU_PROXY_KEY, std_about, OBJC_ASSOCIATION_ASSIGN);
+    cocoaMenuSyncAppMenuProxy(item);
+  }
+  else
+    cocoaMenuRestoreStandardAbout(std_about);
+
+  prefs_index = [app_menu indexOfItemWithTag:COCOA_APPMENU_PREFS_TAG];
+  if (prefs)
+  {
+    NSMenuItem* item = (NSMenuItem*)prefs->handle;
+    NSMenuItem* proxy;
+    if (prefs_index < 0)
+    {
+      NSMenuItem* separator = [NSMenuItem separatorItem];
+      [separator setTag:COCOA_APPMENU_PREFS_TAG + 1];
+      [app_menu insertItem:separator atIndex:1];
+      proxy = [[NSMenuItem alloc] initWithTitle:@"" action:@selector(onMenuItemAction:) keyEquivalent:@""];
+      [proxy setTag:COCOA_APPMENU_PREFS_TAG];
+      [app_menu insertItem:proxy atIndex:2];
+      [proxy release];
+    }
+    else
+      proxy = [app_menu itemAtIndex:prefs_index];
+    [proxy setTarget:[item target]];
+    [item setHidden:YES];
+    objc_setAssociatedObject(item, APPMENU_PROXY_KEY, proxy, OBJC_ASSOCIATION_ASSIGN);
+    cocoaMenuSyncAppMenuProxy(item);
+  }
+  else if (prefs_index >= 0)
+    cocoaMenuRemovePrefsProxy(app_menu);
+}
+#endif
+
 IUP_DRV_API void iupcocoaMenuSetApplicationMenu(Ihandle* ih)
 {
   if (ih && s_currentIupApplicationMenu == ih) {
@@ -823,6 +959,9 @@ IUP_DRV_API void iupcocoaMenuSetApplicationMenu(Ihandle* ih)
     }
 
     cocoaMenuSynchronizeStandardMenus(menu);
+#ifndef GNUSTEP
+    cocoaMenuApplyAppMenuRoles(ih);
+#endif
 
 #ifdef GNUSTEP
     NSMenu* old_menu = [[NSApplication sharedApplication] mainMenu];
@@ -1068,6 +1207,9 @@ static int cocoaMenuItemSetTitleAttrib(Ihandle* ih, const char* value)
     free(title_part);
 
     cocoaMenuItemSetShortcut(item, IupGetDialog(ih) ? iupMenuGetAccel(value) : 0);
+#ifndef GNUSTEP
+    cocoaMenuSyncAppMenuProxy(item);
+#endif
 
     return 1;
 }
@@ -1109,10 +1251,31 @@ static int cocoaMenuItemSetActiveAttrib(Ihandle* ih, const char* value)
 
   BOOL enabled = (BOOL)iupStrBoolean(value);
   [item setEnabled:enabled];
+#ifndef GNUSTEP
+  cocoaMenuSyncAppMenuProxy(item);
+#endif
 
   cocoaMenuUpdateImage(ih);
   return 1;
 }
+
+#ifndef GNUSTEP
+static int cocoaMenuItemSetAppMenuAttrib(Ihandle* ih, const char* value)
+{
+  Ihandle* menubar = ih->parent;
+  if (iupAttribGet(ih, "APPMENU") != value)
+    iupAttribSetStr(ih, "APPMENU", value);
+
+  if (!value)
+    cocoaMenuDetachAppMenuProxy((NSMenuItem*)ih->handle);
+
+  while (menubar && menubar->parent && menubar->parent->iclass->nativetype != IUP_TYPEDIALOG)
+    menubar = menubar->parent;
+  if (menubar && menubar == s_currentIupApplicationMenu)
+    cocoaMenuApplyAppMenuRoles(menubar);
+  return 1;
+}
+#endif
 
 static char* cocoaMenuItemGetActiveAttrib(Ihandle* ih)
 {
@@ -1188,6 +1351,10 @@ static void cocoaMenuItemUnMapMethod(Ihandle* ih)
   NSMenuItem* item = (NSMenuItem*)ih->handle;
   if (!item) return;
 
+#ifndef GNUSTEP
+  cocoaMenuDetachAppMenuProxy(item);
+#endif
+
   NSMenuItem* menuBarWrapperItem = (NSMenuItem*)objc_getAssociatedObject(item, MENUBAR_ITEM_WRAPPER_KEY);
   if (menuBarWrapperItem)
   {
@@ -1221,6 +1388,11 @@ IUP_SDK_API void iupdrvMenuItemInitClass(Iclass* ic)
   iupClassRegisterAttribute(ic, "TITLEIMAGE", NULL, cocoaMenuItemSetImageAttrib, NULL, NULL, IUPAF_IHANDLENAME|IUPAF_NO_DEFAULTVALUE|IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "HIDEMARK", NULL, cocoaMenuItemSetHideMarkAttrib, NULL, NULL, IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "AUTOTOGGLE", NULL, NULL, NULL, NULL, IUPAF_NO_INHERIT);
+#ifndef GNUSTEP
+  iupClassRegisterAttribute(ic, "APPMENU", NULL, cocoaMenuItemSetAppMenuAttrib, NULL, NULL, IUPAF_NO_INHERIT);
+#else
+  iupClassRegisterAttribute(ic, "APPMENU", NULL, NULL, NULL, NULL, IUPAF_NOT_SUPPORTED|IUPAF_NO_INHERIT);
+#endif
 }
 
 /*******************************************************************************************/
