@@ -26,6 +26,7 @@
 IUPJNI_DECLARE_CLASS_STATIC(IupImageHelper);
 IUPJNI_DECLARE_METHOD_ID_STATIC(IupImageHelper_createBitmap);
 IUPJNI_DECLARE_METHOD_ID_STATIC(IupImageHelper_loadBitmap);
+IUPJNI_DECLARE_METHOD_ID_STATIC(IupImageHelper_loadBitmapFromBuffer);
 IUPJNI_DECLARE_METHOD_ID_STATIC(IupImageHelper_saveBitmap);
 IUPJNI_DECLARE_METHOD_ID_STATIC(IupImageHelper_saveBitmapToBuffer);
 
@@ -348,6 +349,36 @@ IUP_SDK_API void* iupdrvImageLoad(const char* name, int type)
     return return_bitmap;
   }
   return NULL;
+}
+
+IUP_SDK_API void* iupdrvImageLoadFromBuffer(const unsigned char* data, int size)
+{
+  JNIEnv* jni_env = iupAndroid_GetEnvThreadSafe();
+  jclass java_class = IUPJNI_FindClass(IupImageHelper, jni_env, "io/github/gen2brain/iupgo/IupImageHelper");
+  jmethodID method_id = IUPJNI_GetStaticMethodID(IupImageHelper_loadBitmapFromBuffer, jni_env, java_class, "loadBitmapFromBuffer", "([B)Landroid/graphics/Bitmap;");
+  jobject java_bitmap, return_bitmap;
+
+  jbyteArray j_data = (*jni_env)->NewByteArray(jni_env, size);
+  if (!j_data)
+  {
+    iupAndroid_CheckException(jni_env, "NewByteArray");
+    (*jni_env)->DeleteLocalRef(jni_env, java_class);
+    return NULL;
+  }
+  (*jni_env)->SetByteArrayRegion(jni_env, j_data, 0, size, (const jbyte*)data);
+
+  java_bitmap = (*jni_env)->CallStaticObjectMethod(jni_env, java_class, method_id, j_data);
+  iupAndroid_CheckException(jni_env, "IupImageHelper.loadBitmapFromBuffer");
+  (*jni_env)->DeleteLocalRef(jni_env, j_data);
+  (*jni_env)->DeleteLocalRef(jni_env, java_class);
+
+  if (!java_bitmap)
+    return NULL;
+
+  java_bitmap = androidImageToRGBA8888(jni_env, java_bitmap);
+  return_bitmap = (*jni_env)->NewGlobalRef(jni_env, java_bitmap);
+  (*jni_env)->DeleteLocalRef(jni_env, java_bitmap);
+  return return_bitmap;
 }
 
 IUP_SDK_API int iupdrvImageGetInfo(void* handle, int* w, int* h, int* bpp)

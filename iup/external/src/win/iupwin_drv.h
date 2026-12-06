@@ -69,6 +69,7 @@ IUP_DRV_API void iupwinDestroyDragDrop(Ihandle* ih);
 
 /* image */
 IUP_DRV_API HBITMAP iupwinWdlLoadImageFile(const TCHAR* filename);
+IUP_DRV_API HBITMAP iupwinWdlLoadImageBuffer(const unsigned char* data, int size);
 IUP_DRV_API void iupwinWdlImageDestroy(void* handle);
 
 /* menu */

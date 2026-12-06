@@ -40,7 +40,7 @@ static Iarray* efl_fonts = NULL;
 static Eo* efl_font_measure_tb = NULL;
 static Ecore_Evas* efl_font_buffer_ee = NULL;
 
-static Evas* eflFontGetMeasureEvas(void)
+IUP_DRV_API Evas* iupeflGetOffscreenEvas(void)
 {
   if (efl_font_buffer_ee)
     return ecore_evas_get(efl_font_buffer_ee);
@@ -166,7 +166,7 @@ static Eo* eflFontGetMeasureTextblock(void)
   if (efl_font_measure_tb)
     return efl_font_measure_tb;
 
-  evas = eflFontGetMeasureEvas();
+  evas = iupeflGetOffscreenEvas();
   if (!evas)
     return NULL;
 
@@ -521,7 +521,7 @@ IUP_SDK_API int iupdrvFontGetFamilyList(char*** list)
   int capacity = 256, count = 0;
   char** temp;
 
-  evas = eflFontGetMeasureEvas();
+  evas = iupeflGetOffscreenEvas();
   if (!evas)
   {
     *list = NULL;

@@ -7,6 +7,9 @@
 #include <FL/Fl.H>
 #include <FL/Fl_Shared_Image.H>
 #include <FL/Fl_PNG_Image.H>
+#include <FL/Fl_JPEG_Image.H>
+#include <FL/Fl_BMP_Image.H>
+#include <FL/Fl_GIF_Image.H>
 
 #include <cstdio>
 #include <cstdlib>
@@ -201,6 +204,46 @@ extern "C" IUP_SDK_API void* iupdrvImageCreateCursor(Ihandle* ih)
  * Image Loading
  ****************************************************************************/
 
+static Fl_RGB_Image* fltkImageCopyRGB(const Fl_Image* image)
+{
+  int w = image->data_w();
+  int h = image->data_h();
+  int d = image->d();
+  int out_d = (d == 2 || d == 4) ? 4 : 3;
+
+  if (d < 1 || d > 4 || !image->data() || !image->data()[0])
+    return nullptr;
+
+  const auto* src = reinterpret_cast<const unsigned char*>(image->data()[0]);
+  int ld = image->ld();
+  if (ld == 0) ld = w * d;
+
+  auto* data = new (std::nothrow) unsigned char[static_cast<size_t>(w) * h * out_d];
+  if (!data)
+    return nullptr;
+
+  for (int y = 0; y < h; y++)
+  {
+    const unsigned char* line = src + y * ld;
+    unsigned char* dst = data + static_cast<size_t>(y) * w * out_d;
+    if (d >= 3)
+      memcpy(dst, line, static_cast<size_t>(w) * d);
+    else
+    {
+      for (int x = 0; x < w; x++, dst += out_d, line += d)
+      {
+        dst[0] = dst[1] = dst[2] = line[0];
+        if (d == 2)
+          dst[3] = line[1];
+      }
+    }
+  }
+
+  auto* result = new Fl_RGB_Image(data, w, h, out_d);
+  result->alloc_array = 1;
+  return result;
+}
+
 extern "C" IUP_SDK_API void* iupdrvImageLoad(const char* name, int type)
 {
   if (!name)
@@ -214,41 +257,43 @@ extern "C" IUP_SDK_API void* iupdrvImageLoad(const char* name, int type)
   if (!shared)
     return nullptr;
 
-  auto* rgb = reinterpret_cast<Fl_RGB_Image*>(shared);
-
-  int w = rgb->data_w();
-  int h = rgb->data_h();
-  int d = rgb->d();
-
-  if (d < 3 || !rgb->data() || !rgb->data()[0])
-  {
-    shared->release();
-    return nullptr;
-  }
-
-  const auto* src = reinterpret_cast<const unsigned char*>(rgb->data()[0]);
-  int ld = rgb->ld();
-  if (ld == 0) ld = w * d;
-
-  auto* data = new (std::nothrow) unsigned char[static_cast<size_t>(w) * h * d];
-  if (!data)
-  {
-    shared->release();
-    return nullptr;
-  }
-
-  for (int y = 0; y < h; y++)
-    memcpy(data + y * w * d, src + y * ld, w * d);
-
+  Fl_RGB_Image* result = shared->d() >= 3 ? fltkImageCopyRGB(shared) : nullptr;
   shared->release();
-
-  auto* result = new Fl_RGB_Image(data, w, h, d);
-  result->alloc_array = 1;
+  if (!result)
+    return nullptr;
 
   IFvs cb = reinterpret_cast<IFvs>(IupGetFunction("IMAGECREATE_CB"));
   if (cb)
     cb(result, const_cast<char*>("Fl_RGB_Image"));
 
+  return result;
+}
+
+extern "C" IUP_SDK_API void* iupdrvImageLoadFromBuffer(const unsigned char* data, int size)
+{
+  Fl_Image* image = nullptr;
+
+  if (size >= 8 && memcmp(data, "\x89PNG", 4) == 0)
+    image = new Fl_PNG_Image(nullptr, data, size);
+  else if (size >= 3 && data[0] == 0xFF && data[1] == 0xD8 && data[2] == 0xFF)
+    image = new Fl_JPEG_Image(nullptr, data, size);
+  else if (size >= 2 && data[0] == 'B' && data[1] == 'M')
+    image = new Fl_BMP_Image(nullptr, data, size);
+  else if (size >= 6 && memcmp(data, "GIF8", 4) == 0)
+  {
+    auto* gif = new Fl_GIF_Image(nullptr, data, static_cast<size_t>(size));
+    if (!gif->fail())
+      image = new Fl_RGB_Image(gif);
+    delete gif;
+  }
+
+  if (!image)
+    return nullptr;
+
+  Fl_RGB_Image* result = nullptr;
+  if (!image->fail())
+    result = fltkImageCopyRGB(image);
+  delete image;
   return result;
 }
 

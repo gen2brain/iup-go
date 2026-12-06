@@ -50,6 +50,16 @@ func ImageFromNative(handle uintptr) Ihandle {
 	return ccallHandle("IupImageFromNative", []interface{}{"number"}, []interface{}{int(handle)})
 }
 
+func ImageFromBuffer(data []byte) Ihandle {
+	if len(data) == 0 {
+		return 0
+	}
+	ptr := wasmMalloc(len(data))
+	defer wasmFree(ptr)
+	wasmWriteBytes(ptr, data)
+	return ccallHandle("IupImageFromBuffer", []interface{}{"number", "number"}, []interface{}{ptr, len(data)})
+}
+
 func ImageSave(ih Ihandle, filename, format string) bool {
 	return ccall("IupImageSave", "number", []interface{}{"number", "string", "string"}, []interface{}{int(ih), filename, format}).Int() != 0
 }

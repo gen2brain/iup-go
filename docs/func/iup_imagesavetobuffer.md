@@ -22,4 +22,4 @@ See [IupImageSave](iup_imagesave.md) for the per-driver supported formats, JPEG 
 
 ### See Also
 
-[IupImageSave](iup_imagesave.md), [IupImageGetHandle](iup_imagegethandle.md), [IupImage](../elem/iup_image.md), [IupDrawGetImage](iup_draw.md)
+[IupImageSave](iup_imagesave.md), [IupImageFromBuffer](iup_imagefrombuffer.md), [IupImageGetHandle](iup_imagegethandle.md), [IupImage](../elem/iup_image.md), [IupDrawGetImage](iup_draw.md)

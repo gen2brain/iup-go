@@ -27,6 +27,7 @@ IUP_SDK_API void* iupdrvImageCreateIcon(Ihandle* ih);
 IUP_SDK_API void* iupdrvImageCreateCursor(Ihandle* ih);
 IUP_SDK_API void* iupdrvImageCreateImage(Ihandle* ih, const char* bgcolor, int make_inactive);
 IUP_SDK_API void* iupdrvImageLoad(const char* name, int type);
+IUP_SDK_API void* iupdrvImageLoadFromBuffer(const unsigned char* data, int size);
 IUP_SDK_API void  iupdrvImageDestroy(void* handle, int type);
 IUP_SDK_API int   iupdrvImageGetInfo(void* handle, int* w, int* h, int* bpp);
 IUP_SDK_API void  iupdrvImageGetData(void* handle, unsigned char* imgdata);

@@ -230,6 +230,12 @@ extern "C" IUP_SDK_API void* iupdrvImageLoad(const char* name, int type)
   return bm;
 }
 
+extern "C" IUP_SDK_API void* iupdrvImageLoadFromBuffer(const unsigned char* data, int size)
+{
+  BMemoryIO io(data, (size_t)size);
+  return BTranslationUtils::GetBitmap(&io);
+}
+
 static uint32 haikuFormatId(const char* format)
 {
   if (!format) return 0;

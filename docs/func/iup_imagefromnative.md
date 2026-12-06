@@ -18,4 +18,4 @@ The pixel data is copied into the returned **IupImage**; the source handle is on
 
 ### See Also
 
-[IupImageGetHandle](iup_imagegethandle.md), [IupImage](../elem/iup_image.md), [IupClipboard](../elem/iup_clipboard.md)
+[IupImageGetHandle](iup_imagegethandle.md), [IupImageFromBuffer](iup_imagefrombuffer.md), [IupImage](../elem/iup_image.md), [IupClipboard](../elem/iup_clipboard.md)

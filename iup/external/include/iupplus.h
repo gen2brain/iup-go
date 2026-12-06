@@ -328,6 +328,7 @@ namespace Iup
     static Image RGB(int width, int height, const unsigned char* pixels) { return Image(IupImageRGB(width, height, pixels)); }
     static Image RGBA(int width, int height, const unsigned char* pixels) { return Image(IupImageRGBA(width, height, pixels)); }
     static Image FromNative(void* handle) { return Image(IupImageFromNative(handle)); }
+    static Image FromBuffer(const unsigned char* data, int size) { return Image(IupImageFromBuffer(data, size)); }
 
     int Save(const char* filename, const char* format) { return IupImageSave(ih, filename, format); }
     unsigned char* SaveToBuffer(const char* format, int* size) { return IupImageSaveToBuffer(ih, format, size); }

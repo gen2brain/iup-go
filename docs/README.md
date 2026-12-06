@@ -215,8 +215,9 @@ API reference for IUP (Portable User Interface).
 |-------------------------------------------------------|------------------------------------------------------------|
 | [IupImage](elem/iup_image.md)                         | In-memory bitmap image (also IupImageRGB and IupImageRGBA) |
 | [IupDraw](func/iup_draw.md)                           | Drawing API on IupCanvas, painted from the ACTION callback |
-| [IupImageGetHandle](func/iup_imagegethandle.md)       | Decodes raw image data into an IupImage                    |
+| [IupImageGetHandle](func/iup_imagegethandle.md)       | Loads an IupImage from a name or a file                    |
 | [IupImageFromNative](func/iup_imagefromnative.md)     | Creates an IupImage from a native image handle             |
+| [IupImageFromBuffer](func/iup_imagefrombuffer.md)     | Decodes image data in memory into an IupImage              |
 | [IupImageSave](func/iup_imagesave.md)                 | Writes an IupImage to a file                               |
 | [IupImageSaveToBuffer](func/iup_imagesavetobuffer.md) | Writes an IupImage to memory                               |
 

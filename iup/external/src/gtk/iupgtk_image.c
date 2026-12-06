@@ -475,6 +475,23 @@ IUP_SDK_API void* iupdrvImageLoad(const char* name, int type)
   }
 }
 
+IUP_SDK_API void* iupdrvImageLoadFromBuffer(const unsigned char* data, int size)
+{
+  GdkPixbuf* pixbuf = NULL;
+  GdkPixbufLoader* loader = gdk_pixbuf_loader_new();
+  gboolean written = gdk_pixbuf_loader_write(loader, data, (gsize)size, NULL);
+
+  if (gdk_pixbuf_loader_close(loader, NULL) && written)
+  {
+    pixbuf = gdk_pixbuf_loader_get_pixbuf(loader);
+    if (pixbuf)
+      g_object_ref(pixbuf);
+  }
+
+  g_object_unref(loader);
+  return pixbuf;
+}
+
 IUP_SDK_API int iupdrvImageGetInfo(void* handle, int* w, int* h, int* bpp)
 {
   GdkPixbuf* pixbuf = (GdkPixbuf*)handle;

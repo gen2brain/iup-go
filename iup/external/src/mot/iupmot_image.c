@@ -384,6 +384,13 @@ IUP_SDK_API void* iupdrvImageLoad(const char* name, int type)
   }
 }
 
+IUP_SDK_API void* iupdrvImageLoadFromBuffer(const unsigned char* data, int size)
+{
+  (void)data;
+  (void)size;
+  return NULL;
+}
+
 IUP_SDK_API int iupdrvImageGetInfo(void* handle, int* w, int* h, int* bpp)
 {
   Pixmap pixmap = (Pixmap)handle;

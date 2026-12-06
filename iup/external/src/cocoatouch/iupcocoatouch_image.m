@@ -124,6 +124,12 @@ static unsigned char* cocoaTouchImageReadBackRGBA(CGImageRef cg_image, int* out_
 }
 
 
+static int cocoaTouchImageHasAlpha(CGImageRef cg)
+{
+	CGImageAlphaInfo alpha = CGImageGetAlphaInfo(cg);
+	return alpha != kCGImageAlphaNone && alpha != kCGImageAlphaNoneSkipFirst && alpha != kCGImageAlphaNoneSkipLast;
+}
+
 static void cocoaTouchImageGetData(void* handle, unsigned char* imgdata)
 {
 	/* interleaved RGBA, or RGB if no alpha */
@@ -134,14 +140,8 @@ static void cocoaTouchImageGetData(void* handle, unsigned char* imgdata)
 	unsigned char* rgba = cocoaTouchImageReadBackRGBA(cg, &w, &h);
 	if (!rgba) return;
 
-	int bpp = iupImageNormBpp((int)CGImageGetBitsPerPixel(cg));
 	size_t pixels = (size_t)w * (size_t)h;
-	if (bpp == 8)
-	{
-		free(rgba);
-		return;
-	}
-	if (bpp == 32)
+	if (cocoaTouchImageHasAlpha(cg))
 	{
 		memcpy(imgdata, rgba, pixels * 4);
 	}
@@ -264,6 +264,14 @@ IUP_SDK_API void* iupdrvImageLoad(const char* name, int type)
 	}
 }
 
+IUP_SDK_API void* iupdrvImageLoadFromBuffer(const unsigned char* data, int size)
+{
+	@autoreleasepool
+	{
+		return [[UIImage alloc] initWithData:[NSData dataWithBytes:data length:(NSUInteger)size]];
+	}
+}
+
 static int cocoaTouchImageGetInfo(void* handle, int* w, int* h, int* bpp)
 {
 	UIImage* ui_image = (UIImage*)handle;
@@ -272,7 +280,7 @@ static int cocoaTouchImageGetInfo(void* handle, int* w, int* h, int* bpp)
 	if (!cg_image) return 0;
 	if (w)   *w   = (int)CGImageGetWidth(cg_image);
 	if (h)   *h   = (int)CGImageGetHeight(cg_image);
-	if (bpp) *bpp = iupImageNormBpp((int)CGImageGetBitsPerPixel(cg_image));
+	if (bpp) *bpp = cocoaTouchImageHasAlpha(cg_image) ? 32 : 24;
 	return 1;
 }
 

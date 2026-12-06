@@ -334,6 +334,17 @@ extern "C" IUP_SDK_API void* iupdrvImageLoad(const char* name, int type)
   return qtImageLoadResult(pixmap, type);
 }
 
+extern "C" IUP_SDK_API void* iupdrvImageLoadFromBuffer(const unsigned char* data, int size)
+{
+  auto* pixmap = new QPixmap();
+  if (!pixmap->loadFromData(data, static_cast<uint>(size)))
+  {
+    delete pixmap;
+    return nullptr;
+  }
+  return pixmap;
+}
+
 /****************************************************************************
  * Image Information
  ****************************************************************************/

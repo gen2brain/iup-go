@@ -46,4 +46,4 @@ In all cases, the function returns a new image handle and associates the name wi
 
 ### See Also
 
-[IupImage](../elem/iup_image.md), [IupImageFromNative](iup_imagefromnative.md), [IupImageSave](iup_imagesave.md), [IupImageSaveToBuffer](iup_imagesavetobuffer.md)
+[IupImage](../elem/iup_image.md), [IupImageFromNative](iup_imagefromnative.md), [IupImageFromBuffer](iup_imagefrombuffer.md), [IupImageSave](iup_imagesave.md), [IupImageSaveToBuffer](iup_imagesavetobuffer.md)

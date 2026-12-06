@@ -291,17 +291,10 @@ static WICBitmapTransformOptions winuiImageExifTransform(IWICBitmapFrameDecode* 
   return options;
 }
 
-static void* winuiLoadImageFile(const char* name)
+static void* winuiLoadImageDecoder(IWICImagingFactory* factory, IWICBitmapDecoder* decoder)
 {
-  IWICImagingFactory* factory = iWinUIGetWicFactory();
-  if (!factory)
-    return nullptr;
-
-  std::wstring wname = iupwinuiStringToWString(name);
-  com_ptr<IWICBitmapDecoder> decoder;
   com_ptr<IWICBitmapFrameDecode> frame;
-  if (FAILED(factory->CreateDecoderFromFilename(wname.c_str(), nullptr, GENERIC_READ, WICDecodeMetadataCacheOnLoad, decoder.put())) ||
-      FAILED(decoder->GetFrame(0, frame.put())))
+  if (FAILED(decoder->GetFrame(0, frame.put())))
     return nullptr;
 
   com_ptr<IWICBitmapSource> source = frame.as<IWICBitmapSource>();
@@ -330,6 +323,36 @@ static void* winuiLoadImageFile(const char* name)
   void* handle = nullptr;
   winrt::copy_to_abi(bitmap, handle);
   return handle;
+}
+
+static void* winuiLoadImageFile(const char* name)
+{
+  IWICImagingFactory* factory = iWinUIGetWicFactory();
+  if (!factory)
+    return nullptr;
+
+  std::wstring wname = iupwinuiStringToWString(name);
+  com_ptr<IWICBitmapDecoder> decoder;
+  if (FAILED(factory->CreateDecoderFromFilename(wname.c_str(), nullptr, GENERIC_READ, WICDecodeMetadataCacheOnLoad, decoder.put())))
+    return nullptr;
+
+  return winuiLoadImageDecoder(factory, decoder.get());
+}
+
+extern "C" IUP_SDK_API void* iupdrvImageLoadFromBuffer(const unsigned char* data, int size)
+{
+  IWICImagingFactory* factory = iWinUIGetWicFactory();
+  if (!factory)
+    return nullptr;
+
+  com_ptr<IWICStream> stream;
+  com_ptr<IWICBitmapDecoder> decoder;
+  if (FAILED(factory->CreateStream(stream.put())) ||
+      FAILED(stream->InitializeFromMemory(const_cast<BYTE*>(data), static_cast<DWORD>(size))) ||
+      FAILED(factory->CreateDecoderFromStream(stream.get(), nullptr, WICDecodeMetadataCacheOnLoad, decoder.put())))
+    return nullptr;
+
+  return winuiLoadImageDecoder(factory, decoder.get());
 }
 
 extern "C" IUP_SDK_API void* iupdrvImageLoad(const char* name, int type)

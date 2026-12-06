@@ -361,6 +361,14 @@ IUP_SDK_API void* iupdrvImageLoad(const char* name, int type)
   }
 }
 
+IUP_SDK_API void* iupdrvImageLoadFromBuffer(const unsigned char* data, int size)
+{
+  GBytes* bytes = g_bytes_new(data, (gsize)size);
+  GdkTexture* texture = gdk_texture_new_from_bytes(bytes, NULL);
+  g_bytes_unref(bytes);
+  return texture;
+}
+
 IUP_SDK_API int iupdrvImageGetInfo(void* handle, int* w, int* h, int* bpp)
 {
   GdkTexture* texture = (GdkTexture*)handle;

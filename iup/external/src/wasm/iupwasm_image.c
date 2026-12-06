@@ -162,6 +162,30 @@ IUP_SDK_API void* iupdrvImageLoad(const char* name, int type)
   return handle;
 }
 
+EM_JS(int, iupwasmJsImageDecode, (const unsigned char* data, int size, int* w, int* h), {
+  if (typeof document !== 'undefined') return 0;
+  var wh = globalThis.__iupReadSync({ op: 'imagedecode', bytes: HEAPU8.slice(data, data + size) });
+  if (!wh || !wh[0] || !wh[1]) return 0;
+  var n = wh[0] * wh[1] * 4, ptr = _malloc(n);
+  if (!ptr) return 0;
+  globalThis.__iupReadResult(n, HEAPU8, ptr);
+  HEAP32[w >> 2] = wh[0];
+  HEAP32[h >> 2] = wh[1];
+  return ptr;
+})
+
+IUP_SDK_API void* iupdrvImageLoadFromBuffer(const unsigned char* data, int size)
+{
+  int w = 0, h = 0;
+  void* handle;
+  unsigned char* rgba = (unsigned char*)(intptr_t)iupwasmJsImageDecode(data, size, &w, &h);
+  if (!rgba)
+    return NULL;
+  handle = wasmImageCreateRGBA(w, h, 32, NULL, rgba, 1.0);
+  free(rgba);
+  return handle;
+}
+
 IUP_SDK_API void iupdrvImageDestroy(void* handle, int type)
 {
   int id = (int)(intptr_t)handle;

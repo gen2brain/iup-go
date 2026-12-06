@@ -37,6 +37,17 @@ public final class IupImageHelper
     }
 
     @Keep
+    public static Bitmap loadBitmapFromBuffer(byte[] data)
+    {
+        if (null == data)
+        {
+            return null;
+        }
+
+        return BitmapFactory.decodeByteArray(data, 0, data.length);
+    }
+
+    @Keep
     public static boolean saveBitmap(Bitmap bitmap, String fileName, String format, int quality)
     {
         Bitmap.CompressFormat fmt = pickCompressFormat(format);

@@ -114,6 +114,17 @@ func ImageFromNative(handle uintptr) Ihandle {
 	return mkih(C.IupImageFromNative(unsafe.Pointer(cih(Ihandle(handle)))))
 }
 
+// ImageFromBuffer creates an IUP image from encoded image data (PNG, JPEG, ...), decoded by the native toolkit.
+// Returns 0 if the data cannot be decoded.
+//
+// https://gen2brain.github.io/iup-go/func/iup_imagefrombuffer.html
+func ImageFromBuffer(data []byte) Ihandle {
+	if len(data) == 0 {
+		return 0
+	}
+	return mkih(C.IupImageFromBuffer((*C.uchar)(unsafe.Pointer(&data[0])), C.int(len(data))))
+}
+
 // ImageSave saves an IUP image to a file in the specified format.
 // Format can be "PNG", "JPEG", or "BMP". If empty, the format is detected from the filename extension.
 // Returns true on success.

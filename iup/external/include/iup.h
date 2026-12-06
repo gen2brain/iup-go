@@ -364,6 +364,7 @@ IUP_API void      IupTreeSetAttributeHandle(Ihandle* ih, const char* name, int i
 IUP_API Ihandle*       IupImageGetHandle(const char* name);
 IUP_API int            IupImageSave(Ihandle* ih, const char* filename, const char* format);
 IUP_API unsigned char* IupImageSaveToBuffer(Ihandle* ih, const char* format, int* size);
+IUP_API Ihandle*       IupImageFromBuffer(const unsigned char* data, int size);
 /** @} */
 
 

@@ -116,6 +116,17 @@
         }).catch(function () { writeResult(0); });
       }
 
+      // IupImageFromBuffer: the browser decoder is async; the RGBA is left in pendingResult for resultchunk.
+      function doImageDecode(req) {
+        createImageBitmap(new Blob([req.bytes]), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }).then(function (bmp) {
+          var cv = new OffscreenCanvas(bmp.width, bmp.height), ctx = cv.getContext('2d');
+          ctx.drawImage(bmp, 0, 0);
+          pendingResult = new Uint8Array(ctx.getImageData(0, 0, bmp.width, bmp.height).data.buffer);
+          writeResult([bmp.width, bmp.height]);
+          bmp.close();
+        }).catch(function () { writeResult(null); });
+      }
+
       function fileChunk(req) {
         var bytes = (globalThis.__iupOpenFile && globalThis.__iupOpenFile.bytes) || new Uint8Array(0);
         var slice = bytes.subarray(req.off, req.off + req.len);
@@ -129,6 +140,7 @@
         else if (m.__iupRead) {
           if (m.req.op === 'fileopen') doFileOpen(m.req);
           else if (m.req.op === 'clipimageavailable') doClipRead();
+          else if (m.req.op === 'imagedecode') doImageDecode(m.req);
           else if (m.req.op === 'fileopenchunk') fileChunk(m.req);
           else if (m.req.op === 'resultchunk') resultChunk(m.req);
           else {

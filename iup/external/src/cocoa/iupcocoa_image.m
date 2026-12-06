@@ -483,6 +483,20 @@ IUP_SDK_API void* iupdrvImageCreateCursor(Ihandle* ih)
   }
 }
 
+static void cocoaImageSetPixelSize(NSImage* image)
+{
+  if ([[image representations] count] > 0)
+  {
+    id rep = [[image representations] objectAtIndex:0];
+    if ([rep isKindOfClass:[NSBitmapImageRep class]])
+    {
+      NSBitmapImageRep* bitmap_rep = (NSBitmapImageRep*)rep;
+      NSSize image_size = NSMakeSize([bitmap_rep pixelsWide], [bitmap_rep pixelsHigh]);
+      [image setSize:image_size];
+    }
+  }
+}
+
 static void* cocoaImageLoad(const char* name, int type)
 {
   if (!name || (name[0] == '\0'))
@@ -508,16 +522,7 @@ static void* cocoaImageLoad(const char* name, int type)
     return NULL;
   }
 
-  if ([[the_image representations] count] > 0)
-  {
-    id rep = [[the_image representations] objectAtIndex:0];
-    if ([rep isKindOfClass:[NSBitmapImageRep class]])
-    {
-      NSBitmapImageRep* bitmap_rep = (NSBitmapImageRep*)rep;
-      NSSize image_size = NSMakeSize([bitmap_rep pixelsWide], [bitmap_rep pixelsHigh]);
-      [the_image setSize:image_size];
-    }
-  }
+  cocoaImageSetPixelSize(the_image);
 
   IFvs cb = (IFvs)IupGetFunction("IMAGECREATE_CB");
   if (cb)
@@ -534,6 +539,16 @@ IUP_SDK_API void* iupdrvImageLoad(const char* name, int type)
 {
   @autoreleasepool {
     return cocoaImageLoad(name, type);
+  }
+}
+
+IUP_SDK_API void* iupdrvImageLoadFromBuffer(const unsigned char* data, int size)
+{
+  @autoreleasepool {
+    NSImage* image = [[NSImage alloc] initWithData:[NSData dataWithBytes:data length:(NSUInteger)size]];
+    if (image)
+      cocoaImageSetPixelSize(image);
+    return (void*)image;
   }
 }
 

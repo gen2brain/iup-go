@@ -348,12 +348,45 @@ IUP_SDK_API void* iupdrvImageLoad(const char* name, int type)
 
   if (efl_file_set(img, name) || efl_file_load(img))
   {
+    efl_parent_set(img, NULL);
     efl_unref(img);
     return NULL;
   }
 
   evas_object_image_filled_set(img, EINA_TRUE);
   efl_gfx_entity_visible_set(img, EINA_FALSE);
+
+  return img;
+}
+
+IUP_SDK_API void* iupdrvImageLoadFromBuffer(const unsigned char* data, int size)
+{
+  Eo* img;
+  Eina_File* file;
+  Eo* parent = iupeflGetMainWindow();
+  if (!parent)
+    parent = iupeflGetOffscreenEvas();
+  if (!parent)
+    return NULL;
+
+  file = eina_file_virtualize(NULL, data, (unsigned long long)size, EINA_TRUE);
+  if (!file)
+    return NULL;
+
+  img = efl_add_ref(EFL_CANVAS_IMAGE_CLASS, parent);
+  if (img && (efl_file_mmap_set(img, file) || efl_file_load(img)))
+  {
+    efl_parent_set(img, NULL);
+    efl_unref(img);
+    img = NULL;
+  }
+  eina_file_close(file);
+
+  if (img)
+  {
+    evas_object_image_filled_set(img, EINA_TRUE);
+    efl_gfx_entity_visible_set(img, EINA_FALSE);
+  }
 
   return img;
 }

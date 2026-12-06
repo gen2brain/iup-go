@@ -751,6 +751,11 @@ IUP_SDK_API void* iupdrvImageLoad(const char* name, int type)
   return hImage;
 }
 
+IUP_SDK_API void* iupdrvImageLoadFromBuffer(const unsigned char* data, int size)
+{
+  return iupwinWdlLoadImageBuffer(data, size);
+}
+
 IUP_SDK_API int iupdrvImageGetInfo(void* handle, int* w, int* h, int* bpp)
 {
   BITMAP bm;

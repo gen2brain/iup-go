@@ -190,6 +190,7 @@ var (
 	iupImageRGBA       func(w, h int32, pix []byte) uintptr
 	iupImageGetHandle  func(name string) uintptr
 	iupImageFromNative func(handle uintptr) uintptr
+	iupImageFromBuffer func(data []byte, size int32) uintptr
 	iupMenuv           func(children []uintptr) uintptr
 	iupMenuItem        func(title *byte) uintptr
 	iupMenuSeparator   func() uintptr
@@ -546,6 +547,7 @@ func ensureBase() {
 		reg(&iupImageRGBA, "IupImageRGBA")
 		reg(&iupImageGetHandle, "IupImageGetHandle")
 		reg(&iupImageFromNative, "IupImageFromNative")
+		reg(&iupImageFromBuffer, "IupImageFromBuffer")
 		reg(&iupMenuv, "IupMenuv")
 		reg(&iupMenuItem, "IupMenuItem")
 		reg(&iupMenuSeparator, "IupMenuSeparator")

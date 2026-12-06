@@ -48,9 +48,8 @@ globalThis.__iupReadSync = function (req) {
   if (tag === 1) { var n = i32[2], a = []; for (var k = 0; k < n; k++) a.push(i32[3 + k]); return a; }
   if (tag === 3) return null;
   if (tag === 4) {
-    var total = i32[2], cap = u8.length - 16 - 8, all = new Uint8Array(total);
-    for (var off = 0; off < total; off += cap)
-      globalThis.__iupReadBytes({ op: 'resultchunk', off: off, len: Math.min(cap, total - off) }, all, off);
+    var all = new Uint8Array(i32[2]);
+    globalThis.__iupReadResult(all.length, all, 0);
     return new TextDecoder().decode(all);
   }
   return new TextDecoder().decode(u8.slice(16, 16 + i32[2]));
@@ -64,6 +63,13 @@ globalThis.__iupReadBytes = function (req, destArr, destOff) {
   var len = i32[2];
   destArr.set(u8.subarray(16, 16 + len), destOff);
   return len;
+};
+
+// Pull bytes main left in pendingResult, in SAB-sized chunks.
+globalThis.__iupReadResult = function (total, destArr, destOff) {
+  var cap = u8.length - 16 - 8;
+  for (var off = 0; off < total; off += cap)
+    globalThis.__iupReadBytes({ op: 'resultchunk', off: off, len: Math.min(cap, total - off) }, destArr, destOff + off);
 };
 
 // Block until IupExitLoop pops this level; events come over the SAB since a blocked

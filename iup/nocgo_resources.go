@@ -83,6 +83,17 @@ func ImageFromNative(handle uintptr) Ihandle {
 	return mkih(iupImageFromNative(handle))
 }
 
+// ImageFromBuffer creates an IUP image from encoded image data (PNG, JPEG, ...), decoded by the native toolkit.
+// Returns 0 if the data cannot be decoded.
+//
+// https://gen2brain.github.io/iup-go/func/iup_imagefrombuffer.html
+func ImageFromBuffer(data []byte) Ihandle {
+	if len(data) == 0 {
+		return 0
+	}
+	return mkih(iupImageFromBuffer(data, int32(len(data))))
+}
+
 func Menu(children ...Ihandle) Ihandle {
 	return mkih(iupMenuv(childrenArray(children)))
 }

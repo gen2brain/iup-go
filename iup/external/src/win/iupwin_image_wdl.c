@@ -443,15 +443,13 @@ IUP_DRV_API WD_HIMAGE iupwinWdlImageGetImageTint(const char* name, Ihandle* ih_p
   return handle;
 }
 
-IUP_DRV_API HBITMAP iupwinWdlLoadImageFile(const TCHAR* filename)
+static HBITMAP winWdlImageToBitmap(WD_HIMAGE hImage)
 {
-  WD_HIMAGE hImage;
   HBITMAP hBitmap = NULL;
   UINT width, height;
   BITMAPINFO bmi;
   BYTE* bits;
 
-  hImage = wdLoadImageFromFile(filename);
   if (!hImage)
     return NULL;
 
@@ -511,6 +509,41 @@ IUP_DRV_API HBITMAP iupwinWdlLoadImageFile(const TCHAR* filename)
   }
 
   wdDestroyImage(hImage);
+  return hBitmap;
+}
+
+IUP_DRV_API HBITMAP iupwinWdlLoadImageFile(const TCHAR* filename)
+{
+  return winWdlImageToBitmap(wdLoadImageFromFile(filename));
+}
+
+IUP_DRV_API HBITMAP iupwinWdlLoadImageBuffer(const unsigned char* data, int size)
+{
+  HBITMAP hBitmap;
+  IStream* stream;
+  HGLOBAL hGlobal = GlobalAlloc(GMEM_MOVEABLE, (SIZE_T)size);
+  void* ptr;
+
+  if (!hGlobal)
+    return NULL;
+
+  ptr = GlobalLock(hGlobal);
+  if (!ptr)
+  {
+    GlobalFree(hGlobal);
+    return NULL;
+  }
+  memcpy(ptr, data, (size_t)size);
+  GlobalUnlock(hGlobal);
+
+  if (FAILED(CreateStreamOnHGlobal(hGlobal, TRUE, &stream)))
+  {
+    GlobalFree(hGlobal);
+    return NULL;
+  }
+
+  hBitmap = winWdlImageToBitmap(wdLoadImageFromIStream(stream));
+  IStream_Release(stream);
   return hBitmap;
 }
 

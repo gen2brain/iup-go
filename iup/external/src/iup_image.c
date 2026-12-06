@@ -950,6 +950,8 @@ static Ihandle* iImageGetHandleFromImage(void* handle)
       ih = IupImageRGB(w, h, NULL);
     else
       ih = IupImage(w, h, NULL);
+    if (!ih)
+      return NULL;
 
     if (bpp <= 8 && colors_count)
     {
@@ -971,6 +973,166 @@ IUP_API Ihandle* IupImageFromNative(void* handle)
   if (!handle)
     return NULL;
   return iImageGetHandleFromImage(handle);
+}
+
+static unsigned int iBmpReadU16(const unsigned char* p)
+{
+  return (unsigned int)p[0] | ((unsigned int)p[1] << 8);
+}
+
+static unsigned int iBmpReadU32(const unsigned char* p)
+{
+  return (unsigned int)p[0] | ((unsigned int)p[1] << 8) | ((unsigned int)p[2] << 16) | ((unsigned int)p[3] << 24);
+}
+
+static unsigned char iBmpMaskValue(unsigned int pixel, unsigned int mask)
+{
+  unsigned int shift = 0, max;
+  if (!mask)
+    return 0;
+  while (!(mask & 1))
+  {
+    mask >>= 1;
+    shift++;
+  }
+  max = mask;
+  return (unsigned char)((((uint64_t)((pixel >> shift) & mask)) * 255 + max / 2) / max);
+}
+
+static Ihandle* iImageReadBMP(const unsigned char* data, int size)
+{
+  unsigned int data_offset, header_size, compression, colors_count = 0, uheight;
+  unsigned int masks[4] = { 0x00FF0000, 0x0000FF00, 0x000000FF, 0 };
+  int width, height, bpp, top_down = 0, row_bytes, has_alpha = 0, x, y, channels;
+  unsigned char* imgdata;
+  Ihandle* ih;
+
+  if (size < 54 || data[0] != 'B' || data[1] != 'M')
+    return NULL;
+
+  data_offset = iBmpReadU32(data + 10);
+  header_size = iBmpReadU32(data + 14);
+  if (header_size < 40 || header_size > (unsigned int)size - 14)
+    return NULL;
+
+  width = (int)iBmpReadU32(data + 18);
+  uheight = iBmpReadU32(data + 22);
+  bpp = (int)iBmpReadU16(data + 28);
+  compression = iBmpReadU32(data + 30);
+  if (uheight & 0x80000000u)
+  {
+    uheight = 0u - uheight;
+    top_down = 1;
+  }
+  if (width <= 0 || width > 32767 || uheight == 0 || uheight > 32767)
+    return NULL;
+  height = (int)uheight;
+
+  if (bpp == 8 && compression == 0)
+  {
+    colors_count = iBmpReadU32(data + 46);
+    if (colors_count == 0 || colors_count > 256)
+      colors_count = 256;
+    if (14 + header_size + colors_count * 4 > (unsigned int)size)
+      return NULL;
+  }
+  else if (bpp == 32 && (compression == 3 || compression == 6))
+  {
+    int mask_count = (compression == 6 || header_size >= 56) ? 4 : 3;
+    if (54 + mask_count * 4 > size)
+      return NULL;
+    for (x = 0; x < mask_count; x++)
+      masks[x] = iBmpReadU32(data + 54 + x * 4);
+    has_alpha = masks[3] != 0;
+  }
+  else if (!((bpp == 24 || bpp == 32) && compression == 0))
+    return NULL;
+
+  row_bytes = ((width * bpp + 31) / 32) * 4;
+  if (data_offset > (unsigned int)size || (unsigned int)row_bytes > ((unsigned int)size - data_offset) / (unsigned int)height)
+    return NULL;
+
+  if (bpp == 32 && compression == 0)
+  {
+    for (y = 0; y < height && !has_alpha; y++)
+    {
+      const unsigned char* line = data + data_offset + (size_t)y * row_bytes;
+      for (x = 0; x < width; x++)
+      {
+        if (line[x * 4 + 3])
+        {
+          has_alpha = 1;
+          break;
+        }
+      }
+    }
+    masks[3] = has_alpha ? 0xFF000000 : 0;
+  }
+
+  if (bpp == 8)
+    ih = IupImage(width, height, NULL);
+  else if (has_alpha)
+    ih = IupImageRGBA(width, height, NULL);
+  else
+    ih = IupImageRGB(width, height, NULL);
+  if (!ih)
+    return NULL;
+
+  if (bpp == 8)
+  {
+    const unsigned char* pal = data + 14 + header_size;
+    for (x = 0; x < (int)colors_count; x++)
+      IupSetRGBId(ih, "", x, pal[x * 4 + 2], pal[x * 4 + 1], pal[x * 4]);
+  }
+
+  imgdata = (unsigned char*)iupAttribGet(ih, "WID");
+  channels = bpp == 8 ? 1 : (has_alpha ? 4 : 3);
+  for (y = 0; y < height; y++)
+  {
+    const unsigned char* line = data + data_offset + (size_t)(top_down ? y : height - 1 - y) * row_bytes;
+    unsigned char* dst = imgdata + (size_t)y * width * channels;
+    for (x = 0; x < width; x++, dst += channels)
+    {
+      if (bpp == 8)
+        dst[0] = line[x];
+      else if (bpp == 24)
+      {
+        dst[0] = line[x * 3 + 2];
+        dst[1] = line[x * 3 + 1];
+        dst[2] = line[x * 3];
+      }
+      else
+      {
+        unsigned int pixel = iBmpReadU32(line + x * 4);
+        dst[0] = iBmpMaskValue(pixel, masks[0]);
+        dst[1] = iBmpMaskValue(pixel, masks[1]);
+        dst[2] = iBmpMaskValue(pixel, masks[2]);
+        if (has_alpha)
+          dst[3] = iBmpMaskValue(pixel, masks[3]);
+      }
+    }
+  }
+
+  return ih;
+}
+
+IUP_API Ihandle* IupImageFromBuffer(const unsigned char* data, int size)
+{
+  Ihandle* ih;
+  void* handle;
+
+  if (!data || size <= 0)
+    return NULL;
+
+  handle = iupdrvImageLoadFromBuffer(data, size);
+  if (!handle)
+    return iImageReadBMP(data, size);
+
+  ih = iImageGetHandleFromImage(handle);
+  iupdrvImageDestroy(handle, IUPIMAGE_IMAGE);
+  if (!ih)
+    ih = iImageReadBMP(data, size);
+  return ih;
 }
 
 IUP_API Ihandle* IupImageGetHandle(const char* name)
