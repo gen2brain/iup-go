@@ -82,7 +82,7 @@ static int qmlPopoverSetVisibleAttrib(Ihandle* ih, const char* value)
     int total_h = ih->currentheight + 2 * padding;
 
     QPointF anchor_pos = anchor_item->mapToGlobal(QPointF(ax, ay));
-    if (!is_area)
+    if (!is_area && !iupAttribGet(ih, "ANCHORRECT"))
     {
       aw = static_cast<int>(anchor_item->width());
       ah = static_cast<int>(anchor_item->height());

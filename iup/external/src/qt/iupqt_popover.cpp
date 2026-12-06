@@ -160,7 +160,7 @@ static int qtPopoverSetVisibleAttrib(Ihandle* ih, const char* value)
       }
     }
     anchor_pos = anchor_widget->mapToGlobal(QPoint(ax, ay));
-    if (anchor_widget == reinterpret_cast<QWidget*>(anchor->handle))
+    if (anchor_widget == reinterpret_cast<QWidget*>(anchor->handle) && !iupAttribGet(ih, "ANCHORRECT"))
       anchor_size = anchor_widget->size();
     else
       anchor_size = QSize(aw, ah);

@@ -19,6 +19,12 @@ Use [IupSetAttributeHandle](../func/iup_setattributehandle.md) to associate the 
 It can also be a container without a native element, such as [IupVbox](../elem/iup_vbox.md) or
 [IupSplit](../elem/iup_split.md); the popover then points at the area the container occupies.
 
+**ANCHORRECT** (non-inheritable): A rectangle inside the anchor element used instead of the whole anchor area.
+PLACEMENT, OFFSETX, OFFSETY, ARROW and AUTOFLIP apply to this rectangle.
+Format: "%d %d %d %d"="x1 y1 x2 y2", in pixels relative to the top-left corner of the anchor.
+When x1=x2 and y1=y2 it is a point.
+Default: NULL (the whole anchor area).
+
 **ARROW** (non-inheritable): Shows an arrow pointing to the anchor element.
 Can be "YES" or "NO". Default: "YES".
 Only supported in GTK 3, GTK 4 and WebAssembly. In macOS, the arrow is always shown. In other systems, the popover is displayed without an arrow.

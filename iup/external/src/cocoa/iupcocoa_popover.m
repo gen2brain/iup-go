@@ -179,7 +179,17 @@ static int cocoaPopoverSetVisibleAttrib(Ihandle* ih, const char* value)
       if (!anchor_view)
         anchor_view = iupcocoaGetRootView(anchor);
       if (anchor_view)
+      {
         anchor_rect = [anchor_view bounds];
+        if (iupAttribGet(ih, "ANCHORRECT"))
+        {
+          int rw = aw > 0 ? aw : 1, rh = ah > 0 ? ah : 1;
+          if ([anchor_view isFlipped])
+            anchor_rect = NSMakeRect(ax, ay, rw, rh);
+          else
+            anchor_rect = NSMakeRect(ax, anchor_rect.size.height - ay - rh, rw, rh);
+        }
+      }
     }
 
     if (anchor_view)

@@ -176,7 +176,7 @@ static int motPopoverSetVisibleAttrib(Ihandle* ih, const char* value)
     width = ih->currentwidth > 0 ? ih->currentwidth : 100;
     height = ih->currentheight > 0 ? ih->currentheight : 50;
 
-    if (anchor_widget == (Widget)anchor->handle)
+    if (anchor_widget == (Widget)anchor->handle && !iupAttribGet(ih, "ANCHORRECT"))
     {
       Dimension dw, dh;
       XtVaGetValues(anchor_widget, XmNwidth, &dw, XmNheight, &dh, NULL);

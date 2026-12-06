@@ -66,6 +66,7 @@ static int winuiPopoverSetVisibleAttrib(Ihandle* ih, const char* value)
     if (!area_handle)
       return 0;
     bool is_area = area_handle != anchor->handle;
+    bool use_rect = is_area || iupAttribGet(ih, "ANCHORRECT") != nullptr;
 
     if (!ih->handle)
     {
@@ -109,13 +110,13 @@ static int winuiPopoverSetVisibleAttrib(Ihandle* ih, const char* value)
       int offsetx = iupAttribGetInt(ih, "OFFSETX");
       int offsety = iupAttribGetInt(ih, "OFFSETY");
 
-      if (offsetx != 0 || offsety != 0 || is_area)
+      if (offsetx != 0 || offsety != 0 || use_rect)
       {
         double scale = iupwinuiGetScale(ih);
-        double aw = is_area ? aw_px / scale : anchorElem.ActualWidth();
-        double ah = is_area ? ah_px / scale : anchorElem.ActualHeight();
-        double bx = is_area ? ax / scale : 0;
-        double by = is_area ? ay / scale : 0;
+        double aw = use_rect ? aw_px / scale : anchorElem.ActualWidth();
+        double ah = use_rect ? ah_px / scale : anchorElem.ActualHeight();
+        double bx = use_rect ? ax / scale : 0;
+        double by = use_rect ? ay / scale : 0;
         double px, py;
 
         switch (placement)

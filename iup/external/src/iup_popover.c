@@ -213,9 +213,22 @@ IUP_API void iupPopoverCalcPosition(Ihandle* ih,
 |* Methods                                                                   *|
 \*****************************************************************************/
 
+static void iPopoverApplyAnchorRect(Ihandle* ih, int* x, int* y, int* w, int* h)
+{
+  int x1, y1, x2, y2;
+  if (!iupStrToRect(iupAttribGet(ih, "ANCHORRECT"), &x1, &y1, &x2, &y2))
+    return;
+
+  *x += x1;
+  *y += y1;
+  *w = x2 > x1 ? x2 - x1 : 0;
+  *h = y2 > y1 ? y2 - y1 : 0;
+}
+
 IUP_SDK_API InativeHandle* iupPopoverGetAnchorHandle(Ihandle* ih, int* x, int* y, int* w, int* h)
 {
   Ihandle* anchor = (Ihandle*)iupAttribGet(ih, "_IUP_POPOVER_ANCHOR");
+  InativeHandle* handle;
   if (!anchor || !anchor->handle)
     return NULL;
 
@@ -226,12 +239,17 @@ IUP_SDK_API InativeHandle* iupPopoverGetAnchorHandle(Ihandle* ih, int* x, int* y
   {
     *x = 0;
     *y = 0;
-    return anchor->handle;
+    handle = anchor->handle;
+  }
+  else
+  {
+    *x = anchor->x;
+    *y = anchor->y;
+    handle = iupChildTreeGetNativeParentHandle(anchor);
   }
 
-  *x = anchor->x;
-  *y = anchor->y;
-  return iupChildTreeGetNativeParentHandle(anchor);
+  iPopoverApplyAnchorRect(ih, x, y, w, h);
+  return handle;
 }
 
 static int iPopoverSetAnchorAttrib(Ihandle* ih, const char* value)
@@ -351,6 +369,7 @@ Iclass* iupPopoverNewClass(void)
   iupClassRegisterAttribute(ic, "OFFSETX", NULL, NULL, IUPAF_SAMEASSYSTEM, "0", IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "OFFSETY", NULL, NULL, IUPAF_SAMEASSYSTEM, "0", IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "AUTOFLIP", NULL, NULL, IUPAF_SAMEASSYSTEM, "YES", IUPAF_NO_INHERIT);
+  iupClassRegisterAttribute(ic, "ANCHORRECT", NULL, NULL, NULL, NULL, IUPAF_NO_INHERIT);
 
   return ic;
 }

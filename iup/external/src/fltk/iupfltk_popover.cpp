@@ -146,7 +146,7 @@ static int fltkPopoverSetVisibleAttrib(Ihandle* ih, const char* value)
       ay = (win ? win->y_root() : 0) + anchor_widget->y() + ry;
     }
 
-    if (!is_area)
+    if (!is_area && !iupAttribGet(ih, "ANCHORRECT"))
     {
       aw = anchor_widget->w();
       ah = anchor_widget->h();

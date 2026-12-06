@@ -132,7 +132,7 @@ static int gtk4PopoverSetVisibleAttrib(Ihandle* ih, const char* value)
         int offsetx = iupAttribGetInt(ih, "OFFSETX");
         int offsety = iupAttribGetInt(ih, "OFFSETY");
 
-        int is_area = (anchor_widget != (GtkWidget*)anchor->handle);
+        int is_area = (anchor_widget != (GtkWidget*)anchor->handle) || iupAttribGet(ih, "ANCHORRECT") != NULL;
 
         if (offsetx != 0 || offsety != 0 || is_area)
         {

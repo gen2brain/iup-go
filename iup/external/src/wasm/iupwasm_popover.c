@@ -111,7 +111,7 @@ static int wasmPopoverSetVisibleAttrib(Ihandle* ih, const char* value)
 
     anchor_id = (int)(intptr_t)anchor_handle;
     iupwasmJsElemRect(anchor_id, (int)(intptr_t)rect);
-    if (anchor_handle != anchor->handle)
+    if (anchor_handle != anchor->handle || iupAttribGet(ih, "ANCHORRECT"))
     {
       rect[0] += ax;
       rect[1] += ay;

@@ -127,7 +127,7 @@ static UIView* cocoaTouchPopoverAnchorView(Ihandle* ih, CGRect* bounds)
 	if ([h isKindOfClass:[UIView class]]) view = (UIView*)h;
 	else if ([h isKindOfClass:[UIViewController class]]) view = [(UIViewController*)h view];
 	if (!view) return nil;
-	if (h == (id)anchor_ih->handle)
+	if (h == (id)anchor_ih->handle && !iupAttribGet(ih, "ANCHORRECT"))
 		*bounds = [view bounds];
 	else
 		*bounds = CGRectMake(ax, ay, aw, ah);

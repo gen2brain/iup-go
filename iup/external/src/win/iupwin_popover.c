@@ -205,7 +205,10 @@ static int winPopoverSetVisibleAttrib(Ihandle* ih, const char* value)
     hwnd = (HWND)ih->handle;
 
     if (anchor_hwnd == (HWND)anchor->handle)
+    {
       GetWindowRect(anchor_hwnd, &anchor_rect);
+      SetRect(&anchor_rect, anchor_rect.left + ax, anchor_rect.top + ay, anchor_rect.left + ax + aw, anchor_rect.top + ay + ah);
+    }
     else
     {
       POINT origin;

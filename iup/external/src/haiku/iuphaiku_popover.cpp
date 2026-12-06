@@ -204,7 +204,7 @@ static void haikuPopoverSetVisible(Ihandle* ih, int visible)
   {
     LooperLockGuard guard(av->Looper());
     BPoint origin = av->ConvertToScreen(BPoint(ax, ay));
-    if (av == reinterpret_cast<BView*>(anchor->handle))
+    if (av == reinterpret_cast<BView*>(anchor->handle) && !iupAttribGet(ih, "ANCHORRECT"))
     {
       BRect bounds = av->Bounds();
       aw = static_cast<int>(bounds.Width() + 1);

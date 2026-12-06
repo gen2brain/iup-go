@@ -35,6 +35,13 @@ static Eo* eflPopoverGetAnchorGeometry(Ihandle* ih, Eina_Rect* geom)
     if (!widget)
       return NULL;
     *geom = efl_gfx_entity_geometry_get(widget);
+    if (iupAttribGet(ih, "ANCHORRECT"))
+    {
+      geom->x += ax;
+      geom->y += ay;
+      geom->w = aw;
+      geom->h = ah;
+    }
   }
   else
   {
