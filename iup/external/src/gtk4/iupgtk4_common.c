@@ -652,28 +652,60 @@ IUP_SDK_API int iupdrvIsActive(Ihandle* ih)
   return gtk_widget_is_sensitive(ih->handle);
 }
 
-static void gtk4UnsetFocusInside(GtkWidget* widget)
+static void gtk4UnsetFocusInside(GtkWidget* widget, int save)
 {
   GtkRoot* root = gtk_widget_get_root(widget);
   GtkWidget* focus = root ? gtk_root_get_focus(root) : NULL;
 
   if (focus && (focus == widget || gtk_widget_is_ancestor(focus, widget)))
+  {
+    if (save)
+      g_object_set_data_full(G_OBJECT(root), "iup-inactive-focus", g_object_ref(focus), g_object_unref);
     gtk_root_set_focus(root, NULL);
+  }
+}
+
+static void gtk4RestoreFocus(GtkWidget* widget)
+{
+  GtkRoot* root = gtk_widget_get_root(widget);
+  GtkWidget* focus;
+
+  if (!root)
+    return;
+
+  focus = (GtkWidget*)g_object_steal_data(G_OBJECT(root), "iup-inactive-focus");
+  if (!focus)
+    return;
+
+  if (!gtk_root_get_focus(root) && gtk_widget_get_root(focus) == root &&
+      gtk_widget_is_sensitive(focus) && gtk_widget_get_visible(focus))
+  {
+    if (GTK_IS_TEXT(focus))
+      gtk_text_grab_focus_without_selecting(GTK_TEXT(focus));
+    else
+      gtk_widget_grab_focus(focus);
+  }
+
+  g_object_unref(focus);
 }
 
 IUP_SDK_API void iupdrvSetActive(Ihandle* ih, int enable)
 {
   GtkWidget* container = (GtkWidget*)iupAttribGet(ih, "_IUP_EXTRAPARENT");
+  int is_dialog = ih->iclass->nativetype == IUP_TYPEDIALOG;
 
   if (!ih->handle || !GTK_IS_WIDGET(ih->handle))
     return;
 
   if (!enable)
-    gtk4UnsetFocusInside(container && GTK_IS_WIDGET(container) ? container : ih->handle);
+    gtk4UnsetFocusInside(container && GTK_IS_WIDGET(container) ? container : ih->handle, is_dialog);
 
   if (container && GTK_IS_WIDGET(container))
     gtk_widget_set_sensitive(container, enable);
   gtk_widget_set_sensitive(ih->handle, enable);
+
+  if (enable && is_dialog)
+    gtk4RestoreFocus(ih->handle);
 }
 
 IUP_DRV_API void iupgtk4ColorSetRGB(GdkRGBA* color, unsigned char r, unsigned char g, unsigned char b)

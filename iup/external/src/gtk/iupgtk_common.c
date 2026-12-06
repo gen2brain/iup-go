@@ -476,7 +476,7 @@ IUP_SDK_API int iupdrvIsActive(Ihandle* ih)
   return gtk_widget_is_sensitive(ih->handle);
 }
 
-static void gtkUnsetFocusInside(GtkWidget* widget)
+static void gtkUnsetFocusInside(GtkWidget* widget, int save)
 {
   GtkWidget* window = gtk_widget_get_toplevel(widget);
   GtkWidget* focus;
@@ -486,16 +486,43 @@ static void gtkUnsetFocusInside(GtkWidget* widget)
 
   focus = gtk_window_get_focus(GTK_WINDOW(window));
   if (focus && (focus == widget || gtk_widget_is_ancestor(focus, widget)))
+  {
+    if (save)
+      g_object_set_data_full(G_OBJECT(window), "iup-inactive-focus", g_object_ref(focus), g_object_unref);
     gtk_window_set_focus(GTK_WINDOW(window), NULL);
+  }
+}
+
+static void gtkRestoreFocus(GtkWidget* window)
+{
+  GtkWidget* focus = (GtkWidget*)g_object_steal_data(G_OBJECT(window), "iup-inactive-focus");
+  if (!focus)
+    return;
+
+  if (GTK_IS_WINDOW(window) && !gtk_window_get_focus(GTK_WINDOW(window)) &&
+      gtk_widget_get_toplevel(focus) == window && gtk_widget_is_sensitive(focus) && gtk_widget_get_visible(focus))
+  {
+#if GTK_CHECK_VERSION(3, 16, 0)
+    if (GTK_IS_ENTRY(focus))
+      gtk_entry_grab_focus_without_selecting(GTK_ENTRY(focus));
+    else
+#endif
+      gtk_widget_grab_focus(focus);
+  }
+
+  g_object_unref(focus);
 }
 
 IUP_SDK_API void iupdrvSetActive(Ihandle* ih, int enable)
 {
   GtkWidget* container = (GtkWidget*)iupAttribGet(ih, "_IUP_EXTRAPARENT");
+  int is_dialog = ih->iclass->nativetype == IUP_TYPEDIALOG;
   if (!enable)
-    gtkUnsetFocusInside(container ? container : ih->handle);
+    gtkUnsetFocusInside(container ? container : ih->handle, is_dialog);
   if (container) gtk_widget_set_sensitive(container, enable);
   gtk_widget_set_sensitive(ih->handle, enable);
+  if (enable && is_dialog)
+    gtkRestoreFocus(ih->handle);
 }
 
 #if GTK_CHECK_VERSION(3, 0, 0)
