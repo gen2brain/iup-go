@@ -1305,7 +1305,7 @@ static void winTabsDrawTab(Ihandle* ih, HDC hDC, int p, int width, int height, C
   TCITEM tci;
   HIMAGELIST image_list = (HIMAGELIST)SendMessage(ih->handle, TCM_GETIMAGELIST, 0, 0);
   int imgW = 0, imgH = 0, txtW = 0, txtH = 0,
-    bpp, style = DT_NOPREFIX, x = 0, y = 0, border = 4;
+    bpp, style = DT_NOPREFIX, x = 0, y = 0, border = 4, close_space, content;
   char* str = NULL, *value = NULL;
   int high_p, press_p;
 
@@ -1347,10 +1347,13 @@ static void winTabsDrawTab(Ihandle* ih, HDC hDC, int p, int width, int height, C
     iupdrvImageGetInfo(hBitmapClose, NULL, NULL, &bpp);
   }
 
+  close_space = ih->data->show_close ? ITABS_CLOSE_SIZE + border : 0;
+  content = (tci.iImage != -1 ? imgW : 0) + (tci.iImage != -1 && title[0] ? border : 0) + (title[0] ? txtW : 0);
+
   /* Draw image tab, title tab and close image */
   if (ih->data->type == ITABS_BOTTOM || ih->data->type == ITABS_TOP)
   {
-    x = border;
+    x = iupMAX(border, (width - close_space - content) / 2);
 
     if (tci.iImage != -1)
     {
@@ -1370,19 +1373,19 @@ static void winTabsDrawTab(Ihandle* ih, HDC hDC, int p, int width, int height, C
   }
   else if(ih->data->type == ITABS_LEFT)
   {
-    y = height;
+    y = height - iupMAX(border, (height - close_space - content) / 2);
 
     if (tci.iImage != -1)
     {
       x = (width - imgW) / 2;
-      y -= border + imgH;
+      y -= imgH;
       ImageList_Draw(image_list, tci.iImage, hDC, x, y, ILD_NORMAL);  /* Tab image is already rotated into the list! */
+      y -= border;
     }
 
     if (title[0])
     {
       x = (width - txtH) / 2;  /* text is rotated switch W/H */
-      y -= border;
       winTabsDrawRotateText(hDC, str, x, y, hFont, fgcolor, 1);
     }
 
@@ -1391,7 +1394,7 @@ static void winTabsDrawTab(Ihandle* ih, HDC hDC, int p, int width, int height, C
   }
   else  /* ITABS_RIGHT */
   {
-    y = border;
+    y = iupMAX(border, (height - close_space - content) / 2);
 
     if (tci.iImage != -1)
     {
