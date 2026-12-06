@@ -1824,12 +1824,15 @@ static void eflTreeDelNodeRec(Ihandle* ih, Elm_Object_Item* item, IFns cb)
 static int eflTreeSetDelNodeAttrib(Ihandle* ih, int id, const char* value)
 {
   Eo* tree = iupeflGetWidget(ih);
+  Evas* evas;
   IFns cb;
 
   if (!tree)
     return 0;
 
   cb = (IFns)IupGetCallback(ih, "NODEREMOVED_CB");
+  evas = evas_object_evas_get(tree);
+  evas_event_freeze(evas);
 
   if (iupStrEqualNoCase(value, "ALL"))
   {
@@ -1937,6 +1940,8 @@ static int eflTreeSetDelNodeAttrib(Ihandle* ih, int id, const char* value)
     }
   }
 
+  evas_event_thaw(evas);
+  evas_event_thaw_eval(evas);
   return 0;
 }
 

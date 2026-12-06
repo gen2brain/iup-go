@@ -140,6 +140,10 @@ Nodes and branches can be inserted on demand when the parent branch is opened, a
 When the parent branch is closed, the subtree can be removed.
 The subtree must have at least 1 node, so the branch can be opened and closed, empty branches cannot be opened.
 
+To filter the nodes, remove them with DELNODEid=CHILDREN and add the matching nodes again in order, each one after
+the last added node. In Windows, set AUTOREDRAW=NO during the changes.
+For a large tree, [IupFlatTree](../ctrl/iup_flattree.md) with AUTOREDRAW=NO is faster.
+
 #### User Data
 
 The node id does not always correspond to the same node as the tree is modified.

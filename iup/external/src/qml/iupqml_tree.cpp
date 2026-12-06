@@ -304,6 +304,19 @@ public:
     endRemoveRows();
   }
 
+  QList<IupQmlTreeNode*> takeChildren(IupQmlTreeNode* node)
+  {
+    QList<IupQmlTreeNode*> taken;
+    if (node->children.isEmpty())
+      return taken;
+    beginRemoveRows(indexOf(node), 0, static_cast<int>(node->children.size()) - 1);
+    taken.swap(node->children);
+    for (IupQmlTreeNode* child : taken)
+      child->parent = nullptr;
+    endRemoveRows();
+    return taken;
+  }
+
   void reset()
   {
     beginResetModel();
@@ -1614,6 +1627,19 @@ static void qmlTreeCallNodeRemoved(Ihandle* ih, IFns cb, IupQmlTreeNode* node)
     cb(ih, static_cast<char*>(ih->data->node_cache[id].userdata));
 }
 
+static void qmlTreeCallNodeRemovedRec(Ihandle* ih, IFns cb, IupQmlTreeNode* node, int* id)
+{
+  int node_id = *id;
+
+  for (IupQmlTreeNode* child : node->children)
+  {
+    (*id)++;
+    qmlTreeCallNodeRemovedRec(ih, cb, child, id);
+  }
+
+  cb(ih, static_cast<char*>(ih->data->node_cache[node_id].userdata));
+}
+
 static void qmlTreeRemoveNode(Ihandle* ih, IupQmlTreeData* data, IupQmlTreeNode* node)
 {
   int id = qmlTreeFindNodeId(ih, node);
@@ -1675,8 +1701,26 @@ static int qmlTreeSetDelNodeAttrib(Ihandle* ih, int id, const char* value)
     IupQmlTreeNode* node = qmlTreeFindNode(ih, id);
     if (node)
     {
-      while (!node->children.isEmpty())
-        qmlTreeRemoveNode(ih, data, node->children.first());
+      int count = node->totalChildCount();
+      IFns cb = reinterpret_cast<IFns>(IupGetCallback(ih, "NODEREMOVED_CB"));
+      if (cb)
+      {
+        int child_id = id;
+        for (IupQmlTreeNode* child : node->children)
+        {
+          child_id++;
+          qmlTreeCallNodeRemovedRec(ih, cb, child, &child_id);
+        }
+      }
+
+      if (data->mark_start && data->mark_start != node && qmlTreeIsAncestorOf(node, data->mark_start))
+        data->mark_start = nullptr;
+
+      for (IupQmlTreeNode* child : data->model->takeChildren(node))
+        delete child;
+      ih->data->node_count -= count;
+      iupTreeDelFromCache(ih, id + 1, count);
+
       qmlTreeRebuildEntireCache(ih);
       data->model->refresh(node);
     }
