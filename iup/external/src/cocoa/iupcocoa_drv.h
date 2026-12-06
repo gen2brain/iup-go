@@ -83,7 +83,6 @@ IUP_DRV_API void iupcocoaTipsDestroy(Ihandle* ih);
 
 IUP_DRV_API int iupcocoaMenuIsApplicationBar(Ihandle* ih);
 IUP_DRV_API void iupcocoaMenuSetApplicationMenu(Ihandle* ih);
-IUP_DRV_API Ihandle* iupcocoaMenuGetApplicationMenu(void);
 IUP_DRV_API void iupcocoaMenuCleanupApplicationMenu(void);
 IUP_DRV_API void iupcocoaEnsureDefaultApplicationMenu(void);
 

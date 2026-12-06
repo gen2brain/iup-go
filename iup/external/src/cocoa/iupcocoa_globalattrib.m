@@ -294,22 +294,6 @@ static int cocoaSetGlobal(const char* name, const char* value)
       utf8autoconvert = 0;
     return 0;
   }
-  if (iupStrEqual(name, "MENU"))
-  {
-    Ihandle* ih = (Ihandle*)value;
-    if (ih && iupObjectCheck(ih))
-    {
-      if (!ih->handle)
-        IupMap(ih);
-
-      iupcocoaMenuSetApplicationMenu(ih);
-    }
-    else
-    {
-      iupcocoaMenuSetApplicationMenu(NULL);
-    }
-    return 1;
-  }
 #ifdef GNUSTEP
   if (iupStrEqual(name, "GNUSTEPTHEME"))
   {
@@ -407,10 +391,6 @@ static char * cocoaGetGlobal(const char* name)
   if (iupStrEqual(name, "UTF8AUTOCONVERT"))
   {
     return iupStrReturnBoolean(utf8autoconvert);
-  }
-  if (iupStrEqual(name, "MENU"))
-  {
-    return (char*)iupcocoaMenuGetApplicationMenu();
   }
   if (iupStrEqual(name, "ACTIVATIONPOLICY"))
   {

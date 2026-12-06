@@ -758,11 +758,6 @@ IUP_DRV_API void iupcocoaEnsureDefaultApplicationMenu(void)
   }
 }
 
-IUP_DRV_API Ihandle* iupcocoaMenuGetApplicationMenu(void)
-{
-  return s_currentIupApplicationMenu;
-}
-
 IUP_DRV_API int iupcocoaMenuIsApplicationBar(Ihandle* ih)
 {
   int result = (ih != NULL && ih == s_currentIupApplicationMenu);

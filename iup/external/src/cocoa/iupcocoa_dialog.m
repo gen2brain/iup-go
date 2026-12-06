@@ -627,15 +627,7 @@ static void cocoaDialogChildDestroyNotification(NSNotification* notification)
 
   iupcocoaFocusIn(ih);
 
-  if (ih->data->menu)
-  {
-    iupcocoaMenuSetApplicationMenu(ih->data->menu);
-  }
-  else
-  {
-    Ihandle* global_menu = (Ihandle*)IupGetGlobal("MENU");
-    iupcocoaMenuSetApplicationMenu(global_menu);
-  }
+  iupcocoaMenuSetApplicationMenu(ih->data->menu);
 
   cocoaDialogCustomFrameActivate(ih, 1);
 }
