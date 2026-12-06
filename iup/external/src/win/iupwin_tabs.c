@@ -1190,24 +1190,6 @@ static int winTabsWmNotify(Ihandle* ih, NMHDR* msg_info, int* result)
     int pos = iupdrvTabsGetCurrentTab(ih);
     int prev_pos = iupAttribGetInt(ih, "_IUPWINTABS_PREV_CHILD_POS");
 
-    /* Call the callback first, before showing/hiding windows */
-    if (cb)
-    {
-      Ihandle* child = IupGetChild(ih, pos);
-      Ihandle* prev_child = (Ihandle*)iupAttribGet(ih, "_IUPWINTABS_PREV_CHILD");
-      iupAttribSet(ih, "_IUPWINTABS_PREV_CHILD", NULL);
-
-      /* avoid duplicate calls when a Tab is inside another Tab. */
-      if (prev_child)
-        cb(ih, child, prev_child);
-    }
-    else
-    {
-      IFnii cb2 = (IFnii)IupGetCallback(ih, "TABCHANGEPOS_CB");
-      if (cb2)
-        cb2(ih, pos, prev_pos);
-    }
-
     RECT rect;
     winTabGetPageWindowRect(ih, &rect);
 
@@ -1230,6 +1212,23 @@ static int winTabsWmNotify(Ihandle* ih, NMHDR* msg_info, int* result)
           ShowWindow(page, SW_HIDE);
         }
       }
+    }
+
+    if (cb)
+    {
+      Ihandle* new_child = IupGetChild(ih, pos);
+      Ihandle* prev_child = (Ihandle*)iupAttribGet(ih, "_IUPWINTABS_PREV_CHILD");
+      iupAttribSet(ih, "_IUPWINTABS_PREV_CHILD", NULL);
+
+      /* avoid duplicate calls when a Tab is inside another Tab. */
+      if (prev_child)
+        cb(ih, new_child, prev_child);
+    }
+    else
+    {
+      IFnii cb2 = (IFnii)IupGetCallback(ih, "TABCHANGEPOS_CB");
+      if (cb2)
+        cb2(ih, pos, prev_pos);
     }
 
     return 0;

@@ -506,9 +506,32 @@ static Ihandle* gtk4TabsGetPageChild(Ihandle* ih, GtkWidget* page)
   return NULL;
 }
 
+static gboolean gtk4TabsChangeIdle(gpointer data)
+{
+  Ihandle* ih = (Ihandle*)data;
+  IFnnn cb = (IFnnn)IupGetCallback(ih, "TABCHANGE_CB");
+  int prev_pos = iupAttribGetInt(ih, "_IUPGTK4_TABCHANGE_PREV");
+  int pos = iupdrvTabsGetCurrentTab(ih);
+
+  iupAttribSet(ih, "_IUPGTK4_TABCHANGE_ID", NULL);
+
+  if (pos == prev_pos)
+    return G_SOURCE_REMOVE;
+
+  if (cb)
+    cb(ih, IupGetChild(ih, pos), IupGetChild(ih, prev_pos));
+  else
+  {
+    IFnii cb2 = (IFnii)IupGetCallback(ih, "TABCHANGEPOS_CB");
+    if (cb2)
+      cb2(ih, pos, prev_pos);
+  }
+
+  return G_SOURCE_REMOVE;
+}
+
 static void gtk4TabsSwitchPage(GtkNotebook* notebook, GtkWidget* page, guint page_num, Ihandle* ih)
 {
-  IFnnn cb = (IFnnn)IupGetCallback(ih, "TABCHANGE_CB");
   int prev_pos = iupdrvTabsGetCurrentTab(ih);
 
   Ihandle* child = gtk4TabsGetPageChild(ih, page);
@@ -528,17 +551,17 @@ static void gtk4TabsSwitchPage(GtkNotebook* notebook, GtkWidget* page, guint pag
   if (iupAttribGet(ih, "_IUPGTK4_IGNORE_CHANGE"))
     return;
 
-  if (cb)
-    cb(ih, child, prev_child);
-  else
+  if (!IupGetCallback(ih, "TABCHANGE_CB") && !IupGetCallback(ih, "TABCHANGEPOS_CB"))
+    return;
+
+  if (!iupAttribGet(ih, "_IUPGTK4_TABCHANGE_ID"))
   {
-    IFnii cb2 = (IFnii)IupGetCallback(ih, "TABCHANGEPOS_CB");
-    if (cb2)
-      cb2(ih, page_num, prev_pos);
+    iupAttribSetInt(ih, "_IUPGTK4_TABCHANGE_PREV", prev_pos);
+    iupAttribSetInt(ih, "_IUPGTK4_TABCHANGE_ID", (int)g_idle_add(gtk4TabsChangeIdle, ih));
   }
 
   (void)notebook;
-  (void)page;
+  (void)page_num;
 }
 
 static void gtk4TabsButtonPressed(GtkGestureClick* gesture, int n_press, double x, double y, Ihandle* child)
@@ -951,9 +974,22 @@ IUP_SDK_API void iupdrvTabsSetTabForeColor(Ihandle* ih, int pos, const char* col
   iupgtk4SetFgColor(tab_label, r, g, b);
 }
 
+static void gtk4TabsUnMapMethod(Ihandle* ih)
+{
+  int change_id = iupAttribGetInt(ih, "_IUPGTK4_TABCHANGE_ID");
+  if (change_id)
+  {
+    g_source_remove(change_id);
+    iupAttribSet(ih, "_IUPGTK4_TABCHANGE_ID", NULL);
+  }
+
+  iupdrvBaseUnMapMethod(ih);
+}
+
 IUP_SDK_API void iupdrvTabsInitClass(Iclass* ic)
 {
   ic->Map = gtk4TabsMapMethod;
+  ic->UnMap = gtk4TabsUnMapMethod;
   ic->ChildAdded     = gtk4TabsChildAddedMethod;
   ic->ChildRemoved   = gtk4TabsChildRemovedMethod;
 

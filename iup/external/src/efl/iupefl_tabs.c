@@ -544,12 +544,39 @@ static void eflTabsShowSelectedTab(Ihandle* ih)
   efl_ui_scrollable_scroll(scroller, item, EINA_FALSE);
 }
 
+static void eflTabsCallChange(Ihandle* ih)
+{
+  Ihandle* child = (Ihandle*)iupAttribGet(ih, "_IUP_EFL_PREV_CHILD");
+  Ihandle* prev_child = (Ihandle*)iupAttribGet(ih, "_IUP_EFL_TABCHANGE_PREV");
+  IFnnn cb;
+
+  if (!iupAttribGet(ih, "_IUP_EFL_TABCHANGE"))
+    return;
+
+  iupAttribSet(ih, "_IUP_EFL_TABCHANGE", NULL);
+  iupAttribSet(ih, "_IUP_EFL_TABCHANGE_PREV", NULL);
+
+  if (!child || child == prev_child || !iupObjectCheck(child) || (prev_child && !iupObjectCheck(prev_child)))
+    return;
+
+  cb = (IFnnn)IupGetCallback(ih, "TABCHANGE_CB");
+  if (cb)
+    cb(ih, child, prev_child);
+  else
+  {
+    IFnii cb2 = (IFnii)IupGetCallback(ih, "TABCHANGEPOS_CB");
+    if (cb2 && prev_child)
+      cb2(ih, IupGetChildPos(ih, child), IupGetChildPos(ih, prev_child));
+  }
+}
+
 static void eflTabsLayoutJob(void* data)
 {
   Ihandle* ih = (Ihandle*)data;
   iupAttribSet(ih, "_IUP_EFL_LAYOUT_JOB", NULL);
   iupLayoutUpdate(ih);
   eflTabsShowSelectedTab(ih);
+  eflTabsCallChange(ih);
 }
 
 static void eflTabsScheduleLayout(Ihandle* ih)
@@ -642,7 +669,6 @@ static void eflTabsItemSelectedCallback(void* data, const Efl_Event* ev)
   Eo* pager;
   Ihandle* child;
   Ihandle* prev_child;
-  IFnnn cb;
 
   if (iupAttribGet(ih, "_IUP_EFL_IGNORE_CHANGE"))
     return;
@@ -668,17 +694,13 @@ static void eflTabsItemSelectedCallback(void* data, const Efl_Event* ev)
 
   iupAttribSet(ih, "_IUP_EFL_PREV_CHILD", (char*)child);
 
-  eflTabsScheduleLayout(ih);
-
-  cb = (IFnnn)IupGetCallback(ih, "TABCHANGE_CB");
-  if (cb)
-    cb(ih, child, prev_child);
-  else
+  if (!iupAttribGet(ih, "_IUP_EFL_TABCHANGE"))
   {
-    IFnii cb2 = (IFnii)IupGetCallback(ih, "TABCHANGEPOS_CB");
-    if (cb2 && prev_child)
-      cb2(ih, IupGetChildPos(ih, child), IupGetChildPos(ih, prev_child));
+    iupAttribSet(ih, "_IUP_EFL_TABCHANGE", "1");
+    iupAttribSet(ih, "_IUP_EFL_TABCHANGE_PREV", (char*)prev_child);
   }
+
+  eflTabsScheduleLayout(ih);
   }
 }
 

@@ -226,7 +226,6 @@ In GTK, when the tabs buttons are scrolled, the current tab is also changed.
 
 Changing the current tab usually does not change the focus.
 To control the focus, call **IupSetFocus** in the TABCHANGE_CB callback.
-This does not work in GTK and Motif, where the system sets the focus after the callback is called.
 
 There is no attribute to disable a single tab.
 

@@ -335,7 +335,7 @@ public:
 
     int ret = Fl_Tabs::handle(event);
 
-    if (event == FL_PUSH && drag_source < 0)
+    if (drag_source < 0)
     {
       Fl_Widget* cur = value();
       if (cur)
@@ -349,6 +349,8 @@ public:
           Ihandle* child_ih = new_pos >= 0 ? IupGetChild(iup_handle, new_pos) : nullptr;
           Ihandle* prev_child = prev_pos >= 0 ? IupGetChild(iup_handle, prev_pos) : nullptr;
 
+          prev_index = new_index;
+
           auto cb = reinterpret_cast<IFnnn>(IupGetCallback(iup_handle, "TABCHANGE_CB"));
           if (cb)
             cb(iup_handle, child_ih, prev_child);
@@ -358,8 +360,6 @@ public:
             if (cb2 && prev_pos >= 0)
               cb2(iup_handle, new_pos, prev_pos);
           }
-
-          prev_index = new_index;
         }
       }
     }

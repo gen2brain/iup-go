@@ -522,11 +522,45 @@ IUP_SDK_API int iupdrvTabsIsTabVisible(Ihandle* child, int pos)
 /* ------------------------------------------------------------------------- */
 
 
+static void motTabsChangeTimeout(XtPointer client_data, XtIntervalId* id)
+{
+  Ihandle* ih = (Ihandle*)client_data;
+  IFnnn cb = (IFnnn)IupGetCallback(ih, "TABCHANGE_CB");
+  int prev_pos = iupAttribGetInt(ih, "_IUPMOT_TABCHANGE_PREV");
+  int pos = iupdrvTabsGetCurrentTab(ih);
+  (void)id;
+
+  iupAttribSet(ih, "_IUPMOT_TABCHANGE_ID", NULL);
+
+  if (pos == prev_pos)
+    return;
+
+  if (cb)
+    cb(ih, IupGetChild(ih, pos), IupGetChild(ih, prev_pos));
+  else
+  {
+    IFnii cb2 = (IFnii)IupGetCallback(ih, "TABCHANGEPOS_CB");
+    if (cb2)
+      cb2(ih, pos, prev_pos);
+  }
+}
+
+static void motTabsQueueChange(Ihandle* ih, int prev_pos)
+{
+  if (!IupGetCallback(ih, "TABCHANGE_CB") && !IupGetCallback(ih, "TABCHANGEPOS_CB"))
+    return;
+
+  if (iupAttribGet(ih, "_IUPMOT_TABCHANGE_ID"))
+    return;
+
+  iupAttribSetInt(ih, "_IUPMOT_TABCHANGE_PREV", prev_pos);
+  iupAttribSet(ih, "_IUPMOT_TABCHANGE_ID", (char*)XtAppAddTimeOut(iupmot_appcontext, 0, motTabsChangeTimeout, (XtPointer)ih));
+}
+
 static void motTabsPageChangedCallback(Widget w, Ihandle* ih, XmNotebookCallbackStruct* nptr)
 {
   if (nptr->reason == XmCR_MAJOR_TAB)
   {
-    IFnnn cb = (IFnnn)IupGetCallback(ih, "TABCHANGE_CB");
     Ihandle* child = IupGetChild(ih, nptr->page_number);
     Ihandle* prev_child = IupGetChild(ih, nptr->prev_page_number);
 
@@ -539,14 +573,7 @@ static void motTabsPageChangedCallback(Widget w, Ihandle* ih, XmNotebookCallback
     if (tab_container) XtMapWidget(tab_container);  /* show new page, if any */
     if (prev_tab_container) XtUnmapWidget(prev_tab_container); /* hide previous page, if any */
 
-    if (cb)
-      cb(ih, child, prev_child);
-    else
-    {
-      IFnii cb2 = (IFnii)IupGetCallback(ih, "TABCHANGEPOS_CB");
-      if (cb2)
-        cb2(ih, nptr->page_number, nptr->prev_page_number);
-    }
+    motTabsQueueChange(ih, nptr->prev_page_number);
   }
   (void)w;
 }
@@ -580,17 +607,7 @@ static void motTabsButtonPressEvent(Widget w, Ihandle* child, XButtonEvent* evt,
         int prev_pos = iupdrvTabsGetCurrentTab(ih);
         iupdrvTabsSetCurrentTab(ih, pos);
         if (prev_pos != pos)
-        {
-          IFnnn cb = (IFnnn)IupGetCallback(ih, "TABCHANGE_CB");
-          if (cb)
-            cb(ih, IupGetChild(ih, pos), IupGetChild(ih, prev_pos));
-          else
-          {
-            IFnii cb2 = (IFnii)IupGetCallback(ih, "TABCHANGEPOS_CB");
-            if (cb2)
-              cb2(ih, pos, prev_pos);
-          }
-        }
+          motTabsQueueChange(ih, prev_pos);
       }
     }
   }
@@ -1052,10 +1069,23 @@ IUP_SDK_API void iupdrvTabsSetTabForeColor(Ihandle* ih, int pos, const char* col
     motTabsSetTabFgColor(child, fgcolor);
 }
 
+static void motTabsUnMapMethod(Ihandle* ih)
+{
+  XtIntervalId change_id = (XtIntervalId)iupAttribGet(ih, "_IUPMOT_TABCHANGE_ID");
+  if (change_id)
+  {
+    XtRemoveTimeOut(change_id);
+    iupAttribSet(ih, "_IUPMOT_TABCHANGE_ID", NULL);
+  }
+
+  iupdrvBaseUnMapMethod(ih);
+}
+
 IUP_SDK_API void iupdrvTabsInitClass(Iclass* ic)
 {
   /* Driver Dependent Class functions */
   ic->Map = motTabsMapMethod;
+  ic->UnMap = motTabsUnMapMethod;
   ic->ChildAdded     = motTabsChildAddedMethod;
   ic->ChildRemoved   = motTabsChildRemovedMethod;
 
