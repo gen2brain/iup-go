@@ -4765,7 +4765,7 @@ static void cocoaTextClipboardNoEditor(Ihandle* ih, NSTextField* text_field, con
   }
   else if(iupStrEqualNoCase(value, "CLEAR"))
   {
-    [paste_board clearContents];
+    cocoaTextSetValueAttrib(ih, "");
   }
 }
 
@@ -4828,7 +4828,7 @@ static int cocoaTextSetClipboardAttrib(Ihandle* ih, const char* value)
   }
   else if(iupStrEqualNoCase(value, "CLEAR"))
   {
-    [[NSPasteboard generalPasteboard] clearContents];
+    [[NSApplication sharedApplication] sendAction:@selector(delete:) to:the_view from:nil];
   }
   else if(iupStrEqualNoCase(value, "UNDO"))
   {
