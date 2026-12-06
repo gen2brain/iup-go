@@ -168,6 +168,11 @@ The command starts when the control is mapped, so it can be set before the dialo
 On failure PTYERROR is set. Use KILL to terminate the command.
 Not supported in iOS and WebAssembly.
 
+**EXECDIR** (non-inheritable): directory where the EXEC command starts. When not defined, the command starts in the
+current directory of the application. It is read when the command starts, so a change applies to the next EXEC.
+When the directory cannot be used, the command is not started and PTYERROR is set.
+Not supported in iOS and WebAssembly.
+
 **SHELLINTEGRATION** (non-inheritable): when EXEC runs bash or zsh without arguments, the shell loads a script after
 the user's own startup files that reports the prompts, the commands and the current directory (see the Notes).
 Can be YES or NO. Default: "YES". Not supported in Windows.

@@ -2768,7 +2768,7 @@ static int itermSetExecAttrib(Ihandle* ih, const char* value)
   itermPtyDetach(ih);
   iupAttribSet(ih, "_IUPTERM_PTYERROR", NULL);
 
-  pty = iupTermPtyStart(value, IupGetAttribute(ih, "TERMNAME"), ih->data->term.cols, ih->data->term.rows,
+  pty = iupTermPtyStart(value, iupAttribGet(ih, "EXECDIR"), IupGetAttribute(ih, "TERMNAME"), ih->data->term.cols, ih->data->term.rows,
                         iupAttribGetBoolean(ih, "SHELLINTEGRATION"), error, sizeof(error));
   if (!pty)
   {
@@ -3012,6 +3012,7 @@ Iclass* iupTerminalNewClass(void)
   iupClassRegisterAttribute(ic, "PTYPID", itermGetPtyPidAttrib, NULL, NULL, NULL, IUPAF_READONLY | IUPAF_NOT_MAPPED | IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "PTYERROR", itermGetPtyErrorAttrib, NULL, NULL, NULL, IUPAF_READONLY | IUPAF_NOT_MAPPED | IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "AVAILABLE", itermGetAvailableAttrib, NULL, NULL, NULL, IUPAF_READONLY | IUPAF_NOT_MAPPED | IUPAF_NO_INHERIT);
+  iupClassRegisterAttribute(ic, "EXECDIR", NULL, NULL, NULL, NULL, IUPAF_NOT_MAPPED | IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "SHELLINTEGRATION", NULL, NULL, IUPAF_SAMEASSYSTEM, "YES", IUPAF_NOT_MAPPED | IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "CURRENTDIR", itermGetCurrentDirAttrib, NULL, NULL, NULL, IUPAF_READONLY | IUPAF_NO_SAVE | IUPAF_NOT_MAPPED | IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "CURRENTHOST", itermGetCurrentHostAttrib, NULL, NULL, NULL, IUPAF_READONLY | IUPAF_NO_SAVE | IUPAF_NOT_MAPPED | IUPAF_NO_INHERIT);

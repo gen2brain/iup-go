@@ -266,7 +266,7 @@ static void itermPtyChildSetup(int slave, const char* term_name)
   unsetenv("COLUMNS");
 }
 
-ItermPty* iupTermPtyStart(const char* cmd, const char* term_name, int cols, int rows, int shell_integration, char* error, int error_size)
+ItermPty* iupTermPtyStart(const char* cmd, const char* dir, const char* term_name, int cols, int rows, int shell_integration, char* error, int error_size)
 {
   ItermPty* pty;
   char** argv;
@@ -387,8 +387,13 @@ ItermPty* iupTermPtyStart(const char* cmd, const char* term_name, int cols, int 
         setenv("IUPTERM_ZDOTDIR", zdotdir, 1);
       setenv("ZDOTDIR", shell_dir, 1);
     }
-    execvp(argv[0], argv);
-    err = errno;
+    if (dir && dir[0] && chdir(dir) < 0)
+      err = -errno;
+    else
+    {
+      execvp(argv[0], argv);
+      err = errno;
+    }
     if (write(errpipe[1], &err, sizeof(err)) < 0)
       err = 0;
     _exit(127);
@@ -406,7 +411,10 @@ ItermPty* iupTermPtyStart(const char* cmd, const char* term_name, int cols, int 
       close(errpipe[0]);
       close(master);
       waitpid(pid, &status, 0);
-      itermPtySetError(error, error_size, strerror(child_errno));
+      if (child_errno < 0)
+        snprintf(error, error_size, "cannot change to the directory: %s", strerror(-child_errno));
+      else
+        itermPtySetError(error, error_size, strerror(child_errno));
       itermPtyFreeArgs(argv, argv_copy);
       itermPtyShellRemove(shell_dir);
       return NULL;
@@ -661,7 +669,7 @@ static void itermPtyStdHandlesRestore(HANDLE* saved)
     SetStdHandle(iterm_std_ids[i], saved[i]);
 }
 
-ItermPty* iupTermPtyStart(const char* cmd, const char* term_name, int cols, int rows, int shell_integration, char* error, int error_size)
+ItermPty* iupTermPtyStart(const char* cmd, const char* dir, const char* term_name, int cols, int rows, int shell_integration, char* error, int error_size)
 {
   ItermPty* pty;
   STARTUPINFOEXA si;
@@ -675,6 +683,7 @@ ItermPty* iupTermPtyStart(const char* cmd, const char* term_name, int cols, int 
   char comspec[MAX_PATH];
   HANDLE std_handle[3];
   BOOL started;
+  DWORD start_error;
 
   (void)shell_integration;
   if (!itermPtyLoadConPty())
@@ -735,13 +744,17 @@ ItermPty* iupTermPtyStart(const char* cmd, const char* term_name, int cols, int 
   itermPtyStdHandlesSave(std_handle);
   started = CreateProcessA(NULL, cmdline, NULL, NULL, FALSE,
                            EXTENDED_STARTUPINFO_PRESENT,
-                           NULL, NULL, &si.StartupInfo, &pi);
+                           NULL, (dir && dir[0]) ? dir : NULL, &si.StartupInfo, &pi);
+  start_error = started ? 0 : GetLastError();
   itermPtyStdHandlesRestore(std_handle);
 
   if (!started)
   {
     free(cmdline);
-    itermPtySetError(error, error_size, "cannot start the command");
+    if (start_error == ERROR_DIRECTORY)
+      itermPtySetError(error, error_size, "cannot change to the directory");
+    else
+      itermPtySetError(error, error_size, "cannot start the command");
     goto fail;
   }
   free(cmdline);
@@ -920,9 +933,9 @@ int iupTermPtyAvailable(void)
   return 0;
 }
 
-ItermPty* iupTermPtyStart(const char* cmd, const char* term_name, int cols, int rows, int shell_integration, char* error, int error_size)
+ItermPty* iupTermPtyStart(const char* cmd, const char* dir, const char* term_name, int cols, int rows, int shell_integration, char* error, int error_size)
 {
-  (void)cmd; (void)term_name; (void)cols; (void)rows; (void)shell_integration;
+  (void)cmd; (void)dir; (void)term_name; (void)cols; (void)rows; (void)shell_integration;
   itermPtySetError(error, error_size, "no pseudo-terminal support on this platform");
   return NULL;
 }

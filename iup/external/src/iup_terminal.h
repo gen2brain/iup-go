@@ -239,7 +239,7 @@ void iupTermParseBytes(Iterm* t, const char* buf, int len);
 typedef struct _ItermPty ItermPty;
 
 int  iupTermPtyAvailable(void);
-ItermPty* iupTermPtyStart(const char* cmd, const char* term_name, int cols, int rows, int shell_integration, char* error, int error_size);
+ItermPty* iupTermPtyStart(const char* cmd, const char* dir, const char* term_name, int cols, int rows, int shell_integration, char* error, int error_size);
 void iupTermPtyClose(ItermPty* pty);
 int  iupTermPtyRead(ItermPty* pty, char* buf, int max);
 int  iupTermPtyFd(ItermPty* pty);
