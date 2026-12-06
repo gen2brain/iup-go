@@ -508,17 +508,20 @@ IUP_SDK_API void iupdrvTabsGetTabSize(Ihandle* ih, const char* tab_title, const 
 }
 
 /* Fant scaler: high-quality downscale that keeps the premultiplied alpha */
-static HBITMAP winTabsCreateScaledBitmap(HBITMAP src, int src_w, int src_h, int dst_w, int dst_h)
+static HBITMAP winTabsCreateCellBitmap(HBITMAP src, int src_w, int src_h, int dst_w, int dst_h, int cell_w, int cell_h)
 {
   IWICImagingFactory* factory = NULL;
   IWICBitmap* wic_bmp = NULL;
+  IWICFormatConverter* converter = NULL;
   IWICBitmapScaler* scaler = NULL;
+  IWICBitmapSource* source;
   BITMAPINFO bmi;
-  void* dst_bits = NULL;
+  BYTE* dst_bits = NULL;
   HBITMAP dst = NULL;
   HDC screen;
   HRESULT hr;
-  (void)src_w; (void)src_h;
+  UINT stride = (UINT)cell_w * 4;
+  int x0 = (cell_w - dst_w) / 2, y0 = (cell_h - dst_h) / 2;
 
   hr = CoCreateInstance(&CLSID_WICImagingFactory, NULL, CLSCTX_INPROC_SERVER, &IID_IWICImagingFactory, (void**)&factory);
   if (FAILED(hr)) goto cleanup;
@@ -526,32 +529,44 @@ static HBITMAP winTabsCreateScaledBitmap(HBITMAP src, int src_w, int src_h, int 
   hr = IWICImagingFactory_CreateBitmapFromHBITMAP(factory, src, NULL, WICBitmapUsePremultipliedAlpha, &wic_bmp);
   if (FAILED(hr)) goto cleanup;
 
-  hr = IWICImagingFactory_CreateBitmapScaler(factory, &scaler);
+  hr = IWICImagingFactory_CreateFormatConverter(factory, &converter);
   if (FAILED(hr)) goto cleanup;
 
-  hr = IWICBitmapScaler_Initialize(scaler, (IWICBitmapSource*)wic_bmp, dst_w, dst_h, WICBitmapInterpolationModeFant);
+  hr = IWICFormatConverter_Initialize(converter, (IWICBitmapSource*)wic_bmp, &GUID_WICPixelFormat32bppPBGRA, WICBitmapDitherTypeNone, NULL, 0.0, WICBitmapPaletteTypeCustom);
   if (FAILED(hr)) goto cleanup;
+  source = (IWICBitmapSource*)converter;
+
+  if (dst_w != src_w || dst_h != src_h)
+  {
+    hr = IWICImagingFactory_CreateBitmapScaler(factory, &scaler);
+    if (FAILED(hr)) goto cleanup;
+
+    hr = IWICBitmapScaler_Initialize(scaler, source, dst_w, dst_h, WICBitmapInterpolationModeFant);
+    if (FAILED(hr)) goto cleanup;
+    source = (IWICBitmapSource*)scaler;
+  }
 
   screen = GetDC(NULL);
   ZeroMemory(&bmi, sizeof(bmi));
   bmi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-  bmi.bmiHeader.biWidth = dst_w;
-  bmi.bmiHeader.biHeight = -dst_h;  /* top-down to match WIC output */
+  bmi.bmiHeader.biWidth = cell_w;
+  bmi.bmiHeader.biHeight = -cell_h;  /* top-down to match WIC output */
   bmi.bmiHeader.biPlanes = 1;
   bmi.bmiHeader.biBitCount = 32;
   bmi.bmiHeader.biCompression = BI_RGB;
-  dst = CreateDIBSection(screen, &bmi, DIB_RGB_COLORS, &dst_bits, NULL, 0);
+  dst = CreateDIBSection(screen, &bmi, DIB_RGB_COLORS, (void**)&dst_bits, NULL, 0);
   ReleaseDC(NULL, screen);
 
   if (dst)
   {
-    UINT stride = (UINT)dst_w * 4;
-    hr = IWICBitmapScaler_CopyPixels(scaler, NULL, stride, stride * dst_h, (BYTE*)dst_bits);
+    ZeroMemory(dst_bits, stride * cell_h);
+    hr = IWICBitmapSource_CopyPixels(source, NULL, stride, stride * (cell_h - y0) - x0 * 4, dst_bits + y0 * stride + x0 * 4);
     if (FAILED(hr)) { DeleteObject(dst); dst = NULL; }
   }
 
 cleanup:
   if (scaler) IWICBitmapScaler_Release(scaler);
+  if (converter) IWICFormatConverter_Release(converter);
   if (wic_bmp) IWICBitmap_Release(wic_bmp);
   if (factory) IWICImagingFactory_Release(factory);
   return dst;
@@ -616,16 +631,11 @@ static int winTabsGetImageIndex(Ihandle* ih, const char* name)
   }
   scaled_array_data = iupArrayInc(scaled_array);
 
-  if (dst_w != img_w || dst_h != img_h)
   {
-    HBITMAP scaled = winTabsCreateScaledBitmap(bmp, img_w, img_h, dst_w, dst_h);
-    scaled_array_data[i] = scaled;
-    ret = ImageList_Add(image_list, scaled, NULL);
-  }
-  else
-  {
-    scaled_array_data[i] = NULL;
-    ret = ImageList_Add(image_list, bmp, NULL);
+    int cell_w, cell_h;
+    ImageList_GetIconSize(image_list, &cell_w, &cell_h);
+    scaled_array_data[i] = winTabsCreateCellBitmap(bmp, img_w, img_h, iupMIN(dst_w, cell_w), iupMIN(dst_h, cell_h), cell_w, cell_h);
+    ret = scaled_array_data[i] ? ImageList_Add(image_list, scaled_array_data[i], NULL) : -1;
   }
   return ret;
 }
