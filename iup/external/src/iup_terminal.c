@@ -1933,11 +1933,12 @@ static int itermKAny_CB(Ihandle* ih, int c)
       }
       buf[len++] = (char)base;
     }
-    else if (alt && !ctrl && base >= 160 && base <= 255)
+    else if (alt && !ctrl && base >= 0xA0 && (base < 0xFF00 || base > 0xFFFF))
     {
+      if (base == K_Ccedilla && !shift)
+        base = K_ccedilla;
       buf[len++] = 0x1B;
-      buf[len++] = (char)(0xC0 | (base >> 6));
-      buf[len++] = (char)(0x80 | (base & 0x3F));
+      len += iupTermUtf8Encode((unsigned int)base, buf + len);
     }
     break;
   }

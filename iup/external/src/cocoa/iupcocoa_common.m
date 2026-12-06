@@ -1618,7 +1618,9 @@ static void cocoaSendKey(int key, int press)
 {
   unsigned int maccode, state;
   iupdrvKeyEncode(key, &maccode, &state);
-  if (maccode == IUPCOCOA_NOKEYCODE) return;
+  int base = iup_XkeyBase(key);
+  int unicode = base >= 0xA0 && base <= 0x10FFFF && (base < 0xFF00 || base > 0xFFFF);
+  if (maccode == IUPCOCOA_NOKEYCODE && !unicode) return;
 
   NSWindow* win = [NSApp keyWindow];
   if (!win) win = [NSApp mainWindow];
@@ -1628,9 +1630,16 @@ static void cocoaSendKey(int key, int press)
   NSEventModifierFlags mods = (NSEventModifierFlags)state;
   NSInteger win_num = [win windowNumber];
   NSString* text = @"";
-  if (iup_isprint(iup_XkeyBase(key)))
+  if (unicode && base > 0xFFFF)
   {
-    unichar c = (unichar)iup_XkeyBase(key);
+    unichar pair[2];
+    pair[0] = (unichar)(0xD800 + ((base - 0x10000) >> 10));
+    pair[1] = (unichar)(0xDC00 + ((base - 0x10000) & 0x3FF));
+    text = [NSString stringWithCharacters:pair length:2];
+  }
+  else if (unicode || iup_isprint(base))
+  {
+    unichar c = (unichar)base;
     text = [NSString stringWithCharacters:&c length:1];
   }
 

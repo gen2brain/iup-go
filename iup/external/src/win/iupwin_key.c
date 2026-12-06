@@ -17,6 +17,7 @@
 
 #include "iup_drv.h"
 #include "iupwin_drv.h"
+#include "iupwin_keychar.h"
 
 
 /* some older mingw-w64.sf.net headers are missing the following define */
@@ -240,6 +241,18 @@ IUP_SDK_API void iupdrvKeyEncode(int key, unsigned int* keyval, unsigned int* st
 
   *keyval = 0;
 
+  if (iupwinKeyIsUnicodeChar(iupcode))
+  {
+    int shift = 0;
+    *keyval = (unsigned int)iupwinKeyCharToVirtualKey(iupcode, &shift);
+    if (*keyval)
+    {
+      if (shift)
+        key = iup_XkeyShift(key);
+      iupcode = 0;
+    }
+  }
+
   switch (iupcode)
   {
   case K_KP_CR:     iupcode = K_CR; break;
@@ -257,7 +270,7 @@ IUP_SDK_API void iupdrvKeyEncode(int key, unsigned int* keyval, unsigned int* st
   }
 
   /* Must un-remap always */
-  for (i = 0; i < 256; i++)
+  for (i = 0; iupcode && i < 256; i++)
   {
     if (winkey_map[i].iupcode == iupcode)
     {
@@ -369,6 +382,12 @@ static int winKeyAdjust(int wincode)
 IUP_DRV_API int iupwinKeyDecode(int wincode, int extended)
 {
   int iupcode = winKeyPadCode(wincode, extended);
+  if (!iupcode)
+  {
+    int cp = iupwinKeyCharFromVirtualKey(wincode);
+    if (iupwinKeyIsUnicodeChar(cp))
+      iupcode = cp;
+  }
   if (!iupcode)
     iupcode = winKeyAdjust(wincode);
   if (!iupcode)

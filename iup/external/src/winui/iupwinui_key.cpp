@@ -19,6 +19,7 @@ extern "C" {
 }
 
 #include "iupwinui_drv.h"
+#include "../win/iupwin_keychar.h"
 
 static int winuiKeyMap[256] = {0};
 static int winuiKeyMapShift[256] = {0};
@@ -306,6 +307,12 @@ IUP_DRV_API int iupwinuiKeyDecode(int keyval, int extended)
   has_sys = (GetKeyState(VK_LWIN) & 0x8000) || (GetKeyState(VK_RWIN) & 0x8000);
 
   iupcode = winuiKeyPadCode(keyval, extended);
+  if (!iupcode)
+  {
+    int cp = iupwinKeyCharFromVirtualKey(keyval);
+    if (iupwinKeyIsUnicodeChar(cp))
+      iupcode = cp;
+  }
 
   if (iupcode)
     { }
@@ -408,7 +415,19 @@ extern "C" IUP_SDK_API void iupdrvKeyEncode(int key, unsigned int* keyval, unsig
   case K_KP_DEL:    iupcode = K_DEL; break;
   }
 
-  for (i = 0; i < 256; i++)
+  if (iupwinKeyIsUnicodeChar(iupcode))
+  {
+    int shift = 0;
+    *keyval = (unsigned int)iupwinKeyCharToVirtualKey(iupcode, &shift);
+    if (*keyval)
+    {
+      if (shift)
+        key = iup_XkeyShift(key);
+      iupcode = 0;
+    }
+  }
+
+  for (i = 0; iupcode && i < 256; i++)
   {
     if (winuiKeyMap[i] == iupcode)
     {

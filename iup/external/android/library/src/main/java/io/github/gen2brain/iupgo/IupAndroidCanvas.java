@@ -162,7 +162,7 @@ public final class IupAndroidCanvas extends IupAndroidFixed
     {
         if (ihandlePtr != 0)
         {
-            int unicode = event.getUnicodeChar(event.getMetaState());
+            int unicode = IupCommon.keyChar(event);
             if (IupCanvasHelper.dispatchKey(ihandlePtr, keyCode, unicode, event.getMetaState(), event.getScanCode()))
                 return true;
         }

@@ -227,7 +227,7 @@ static bool haikuCanvasTextInput(Ihandle* ih, const char* bytes, int numBytes, i
     return false;
   if (mods & (B_CONTROL_KEY | B_COMMAND_KEY))
     return false;
-  if (iup_isKeyPadXkey(iuphaikuKeyDecode((int)(unsigned char)bytes[0], raw_char, raw_key, mods)))
+  if (iup_isKeyPadXkey(iuphaikuKeyDecode(bytes, raw_char, raw_key, mods)))
     return false;
   if (numBytes < 1 || numBytes > static_cast<int>(sizeof(utf8)) - 1)
     return false;
@@ -257,7 +257,7 @@ bool iuphaikuCanvasOnKeyDown(Ihandle* ih, BView* view, const char* bytes, int nu
   if (haikuCanvasTextInput(ih, bytes, numBytes, static_cast<int>(raw_char), static_cast<int>(raw_key), static_cast<unsigned>(mods)))
     return true;
 
-  int code = iuphaikuKeyDecode(static_cast<unsigned char>(bytes[0]), static_cast<int>(raw_char), static_cast<int>(raw_key), static_cast<unsigned>(mods));
+  int code = iuphaikuKeyDecode(bytes, static_cast<int>(raw_char), static_cast<int>(raw_key), static_cast<unsigned>(mods));
   if (code == 0) return false;
 
   int ret_press = iupKeyCallKeyPressCb(ih, code, 1);
@@ -281,7 +281,7 @@ bool iuphaikuCanvasOnKeyUp(Ihandle* ih, BView* view, const char* bytes, int numB
     msg->FindInt32("modifiers", &mods);
   }
 
-  int code = iuphaikuKeyDecode(static_cast<int>(static_cast<unsigned char>(bytes[0])), static_cast<int>(raw_char), static_cast<int>(raw_key), static_cast<unsigned>(mods));
+  int code = iuphaikuKeyDecode(bytes, static_cast<int>(raw_char), static_cast<int>(raw_key), static_cast<unsigned>(mods));
   if (code) iupKeyCallKeyPressCb(ih, code, 0);
   return code != 0;
 }

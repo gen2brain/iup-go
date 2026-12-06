@@ -870,8 +870,11 @@ extern "C" IUP_SDK_API void iupdrvSendKey(int key, int press)
 
   Qt::KeyboardModifiers mods(static_cast<int>(state));
   QString text;
-  if (iup_isprint(iup_XkeyBase(key)) && !iup_isCtrlXkey(key) && !iup_isAltXkey(key) && !iup_isSysXkey(key))
-    text = QString(QChar(iup_XkeyBase(key)));
+  char32_t base = static_cast<char32_t>(iup_XkeyBase(key));
+  if (base >= 0xA0 && (base < 0xFF00 || base > 0xFFFF))
+    text = QString::fromUcs4(&base, 1);
+  else if (iup_isprint(static_cast<int>(base)) && !iup_isCtrlXkey(key) && !iup_isAltXkey(key) && !iup_isSysXkey(key))
+    text = QString(QChar(base));
   if (press & 0x01)
     QCoreApplication::postEvent(receiver, new QKeyEvent(QEvent::KeyPress, static_cast<int>(keyval), mods, text));
   if (press & 0x02)

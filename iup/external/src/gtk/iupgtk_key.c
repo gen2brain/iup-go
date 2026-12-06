@@ -58,6 +58,8 @@ IUP_SDK_API void iupdrvKeyEncode(int key, unsigned int* keyval, unsigned int* st
   if (*keyval == K_BS)  *keyval = GDK_KEY_BackSpace;
   if (*keyval == K_TAB) *keyval = GDK_KEY_Tab;
   if (*keyval == K_CR)  *keyval = GDK_KEY_Return;
+  if (*keyval > 0xFF && (*keyval < 0xFF00 || *keyval > 0xFFFF))
+    *keyval = gdk_unicode_to_keyval(*keyval);
 
   *state = 0;
   if (iup_isCtrlXkey(key))
@@ -108,6 +110,30 @@ static int gtkKeyMap2Iup(guint keyval, int state)
   return code;
 }
 
+static guint gtkKeyLatinKeyval(guint keycode)
+{
+  GdkKeymapKey* keys = NULL;
+  guint* keyvals = NULL;
+  guint latin = 0;
+  gint n, i, group = -1;
+
+  if (!gdk_keymap_get_entries_for_keycode(gdk_keymap_get_for_display(gdk_display_get_default()), keycode, &keys, &keyvals, &n))
+    return 0;
+
+  for (i = 0; i < n; i++)
+  {
+    if (keys[i].level == 0 && keyvals[i] >= K_exclam && keyvals[i] <= K_tilde && (group < 0 || keys[i].group < group))
+    {
+      latin = keyvals[i];
+      group = keys[i].group;
+    }
+  }
+
+  g_free(keys);
+  g_free(keyvals);
+  return latin;
+}
+
 IUP_DRV_API int iupgtkKeyDecode(GdkEventKey* evt)
 {
   int i;
@@ -146,6 +172,21 @@ IUP_DRV_API int iupgtkKeyDecode(GdkEventKey* evt)
         keyval = (guint)other_remap[i].iupcode;
         break;
       }
+    }
+  }
+
+  if ((keyval > 0xFF && keyval < 0xFE00) || keyval >= 0x1000000)
+  {
+    guint latin = 0;
+    if (evt->state & (GDK_CONTROL_MASK | GDK_MOD4_MASK))
+      latin = gtkKeyLatinKeyval(evt->hardware_keycode);
+    if (latin)
+      keyval = latin;
+    else
+    {
+      guint32 unicode = gdk_keyval_to_unicode(keyval);
+      if (unicode >= 0xA0 && (unicode < 0xFF00 || unicode > 0xFFFF))
+        keyval = unicode;
     }
   }
 

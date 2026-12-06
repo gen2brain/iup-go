@@ -91,7 +91,7 @@ IUP_DRV_API void iuphaikuAppStopIdleRunner();
 IUP_DRV_API void iuphaikuRecentDispatch(Ihandle* menu, int index);
 
 /* Modifier / button masks are uint32_t to keep this header free of Haiku typedefs. */
-IUP_DRV_API int  iuphaikuKeyDecode(int byte, int raw_char, int key, unsigned int modifiers);
+IUP_DRV_API int  iuphaikuKeyDecode(const char* bytes, int raw_char, int key, unsigned int modifiers);
 IUP_DRV_API bool iuphaikuKeyMarked(BMessage* msg);
 IUP_DRV_API Ihandle* iuphaikuViewIhandle(BView* view);
 IUP_DRV_API void iuphaikuKeyMark(BMessage* msg);

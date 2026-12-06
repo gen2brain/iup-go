@@ -4493,14 +4493,19 @@ globalThis.__iupMediaPick = function (kind, index) {
         if (code) { }
         else if (Object.prototype.hasOwnProperty.call(SP, k)) code = SP[k];
         else if (k === 'Meta' || k === 'OS') code = e.code === 'MetaRight' ? 0xFFEC : 0xFFEB;
-        else if (k && k.length === 1) code = k.charCodeAt(0);
+        else if (k && Array.from(k).length === 1 && !(k.codePointAt(0) >= 0xFF00 && k.codePointAt(0) <= 0xFFFF))
+          code = k.codePointAt(0);
         else if (/^F([1-9]|1[0-9]|20)$/.test(k)) code = 0xFFBE + (parseInt(k.slice(1)) - 1);
         if (!code && !txt) return;
         var mod = e.ctrlKey || e.altKey || e.metaKey;
+        if ((e.ctrlKey || e.metaKey) && code > 0xFF && code < 0xFF00 && e.code) {
+          if (/^Key[A-Z]$/.test(e.code)) code = e.code.charCodeAt(3) + 32;
+          else if (/^Digit[0-9]$/.test(e.code)) code = e.code.charCodeAt(5);
+        }
         if (mod && code >= 0x61 && code <= 0x7a) code -= 32;
         if (e.ctrlKey) code |= 0x20000000;
         if (e.altKey) code |= 0x40000000;
-        if (e.shiftKey && (mod || !(k && k.length === 1))) code |= 0x10000000;
+        if (e.shiftKey && (mod || code < 0x21 || code > 0x7E)) code |= 0x10000000;
         D('iupwasmSetScanCode', XT[e.code] || 0);
         // the edit this key causes carries the same sequence, so a K_ANY veto can be matched to it
         var seq = globalThis.__iupKeySeq = (globalThis.__iupKeySeq || 0) + 1;

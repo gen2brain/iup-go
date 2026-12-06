@@ -21,6 +21,17 @@ extern "C" {
 
 #include "iupqt_drv.h"
 
+#if QT_VERSION >= QT_VERSION_CHECK(6, 2, 0) && !defined(Q_OS_WIN) && !defined(Q_OS_MACOS) && !defined(Q_OS_HAIKU)
+  #include <QtGui/qguiapplication_platform.h>
+  #define IUP_QT_HAS_X11_APP 1
+#endif
+
+#if defined(IUP_QT_HAS_X11_APP) && defined(IUPX11_USE_DLOPEN)
+extern "C" {
+#include "iupunix_x11.h"
+}
+#endif
+
 
 /****************************************************************************
  * Key Mapping Structures
@@ -148,6 +159,8 @@ extern "C" IUP_SDK_API void iupdrvKeyEncode(int key, unsigned int* keyval, unsig
 
   if (base >= K_a && base <= K_z)
     *keyval = static_cast<unsigned int>(iup_toupper(base));
+  else if (base >= 0xA0 && (base < 0xFF00 || base > 0xFFFF))
+    *keyval = static_cast<unsigned int>(QChar::toUpper(static_cast<char32_t>(base)));
 
   count = sizeof(other_remap) / sizeof(other_remap[0]);
   for (i = 0; i < count; i++)
@@ -294,6 +307,32 @@ static int qtKeyDecode(QKeyEvent* evt)
     QChar ch = text[0];
     if (ch.isPrint() && ch.unicode() < 128)
       key = ch.unicode();
+  }
+
+  if ((modifiers & (Qt::ControlModifier | Qt::MetaModifier)) && key > 0xFF && key <= 0x10FFFF && (key < 0xFF00 || key > 0xFFFF))
+  {
+#if defined(Q_OS_WIN)
+    quint32 vk = evt->nativeVirtualKey();
+    if ((vk >= 'A' && vk <= 'Z') || (vk >= '0' && vk <= '9'))
+      key = static_cast<int>(vk >= 'A' ? vk + ('a' - 'A') : vk);
+#elif defined(IUP_QT_HAS_X11_APP) && defined(IUPX11_USE_DLOPEN)
+    if (QGuiApplication::platformName() == QLatin1String("xcb") && iupX11Open())
+    {
+      auto* x11_app = qGuiApp->nativeInterface<QNativeInterface::QX11Application>();
+      unsigned long latin = x11_app ? iupX11KeycodeLatinKeysym(x11_app->display(), evt->nativeScanCode()) : 0;
+      if (latin)
+        key = static_cast<int>(latin);
+    }
+#endif
+  }
+
+  if (key >= 0xA0 && key <= 0x10FFFF && (key < 0xFF00 || key > 0xFFFF))
+  {
+    auto ucs4 = text.toUcs4();
+    if (ucs4.size() == 1 && ucs4[0] >= 0xA0 && QChar::isPrint(static_cast<char32_t>(ucs4[0])))
+      key = static_cast<int>(ucs4[0]);
+    else if (!(modifiers & Qt::ShiftModifier))
+      key = static_cast<int>(QChar::toLower(static_cast<char32_t>(key)));
   }
 
   return qtKeyMap2Iup(key, modifiers);

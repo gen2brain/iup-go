@@ -132,11 +132,14 @@ IUP_SDK_API void iupdrvGetLockKeyState(char* key)
   key[3] = 0;
 }
 
-int iupandroidKeyDecode(int keycode, int meta_state)
+int iupandroidKeyDecode(int keycode, int unicode, int meta_state)
 {
   int code = 0;
 
-  if (keycode >= AKEYCODE_A && keycode < AKEYCODE_A + 26)
+  if (!(meta_state & (AMETA_CTRL_ON | AMETA_META_ON)) &&
+      unicode >= 0xA0 && unicode <= 0x10FFFF && (unicode < 0xFF00 || unicode > 0xFFFF))
+    code = unicode;
+  else if (keycode >= AKEYCODE_A && keycode < AKEYCODE_A + 26)
     code = K_a + (keycode - AKEYCODE_A);
   else if (keycode >= AKEYCODE_0 && keycode < AKEYCODE_0 + 10)
     code = K_0 + (keycode - AKEYCODE_0);

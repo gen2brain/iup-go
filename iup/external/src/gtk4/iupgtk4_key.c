@@ -59,6 +59,8 @@ IUP_SDK_API void iupdrvKeyEncode(int key, unsigned int* keyval, unsigned int* st
   if (*keyval == K_BS)  *keyval = GDK_KEY_BackSpace;
   if (*keyval == K_TAB) *keyval = GDK_KEY_Tab;
   if (*keyval == K_CR)  *keyval = GDK_KEY_Return;
+  if (*keyval > 0xFF && (*keyval < 0xFF00 || *keyval > 0xFFFF))
+    *keyval = gdk_unicode_to_keyval(*keyval);
 
   *state = 0;
   if (iup_isCtrlXkey(key))
@@ -107,7 +109,31 @@ static int gtk4KeyMap2Iup(guint keyval, GdkModifierType state)
   return code;
 }
 
-IUP_DRV_API int iupgtk4KeyDecode(guint keyval, GdkModifierType state)
+static guint gtk4KeyLatinKeyval(guint keycode)
+{
+  GdkKeymapKey* keys = NULL;
+  guint* keyvals = NULL;
+  guint latin = 0;
+  int n, i, group = -1;
+
+  if (!gdk_display_map_keycode(gdk_display_get_default(), keycode, &keys, &keyvals, &n))
+    return 0;
+
+  for (i = 0; i < n; i++)
+  {
+    if (keys[i].level == 0 && keyvals[i] >= K_exclam && keyvals[i] <= K_tilde && (group < 0 || keys[i].group < group))
+    {
+      latin = keyvals[i];
+      group = keys[i].group;
+    }
+  }
+
+  g_free(keys);
+  g_free(keyvals);
+  return latin;
+}
+
+IUP_DRV_API int iupgtk4KeyDecode(guint keyval, guint keycode, GdkModifierType state)
 {
   int i;
 
@@ -148,6 +174,21 @@ IUP_DRV_API int iupgtk4KeyDecode(guint keyval, GdkModifierType state)
     }
   }
 
+  if ((keyval > 0xFF && keyval < 0xFE00) || keyval >= 0x1000000)
+  {
+    guint latin = 0;
+    if (state & (GDK_CONTROL_MASK | GDK_SUPER_MASK))
+      latin = gtk4KeyLatinKeyval(keycode);
+    if (latin)
+      keyval = latin;
+    else
+    {
+      guint32 unicode = gdk_keyval_to_unicode(keyval);
+      if (unicode >= 0xA0 && (unicode < 0xFF00 || unicode > 0xFFFF))
+        keyval = unicode;
+    }
+  }
+
   return gtk4KeyMap2Iup(keyval, state);
 }
 
@@ -168,7 +209,7 @@ static void gtk4KeyImCommit(GtkIMContext* context, const char* str, Ihandle* ih)
 }
 
 /* a commit consumed by TEXTINPUT_CB suppresses the K_ANY for that key */
-static gboolean gtk4KeyImFilter(GtkEventControllerKey* controller, guint keyval, GdkModifierType state, Ihandle* ih)
+static gboolean gtk4KeyImFilter(GtkEventControllerKey* controller, guint keyval, guint keycode, GdkModifierType state, Ihandle* ih)
 {
   GtkWidget* widget;
   GtkIMContext* context;
@@ -177,7 +218,7 @@ static gboolean gtk4KeyImFilter(GtkEventControllerKey* controller, guint keyval,
 
   if (!IupGetCallback(ih, "TEXTINPUT_CB"))
     return FALSE;
-  code = iupgtk4KeyDecode(keyval, state);
+  code = iupgtk4KeyDecode(keyval, keycode, state);
   if (iup_isKeyPadXkey(code) || iup_isSysXkey(code))
     return FALSE;
 
@@ -224,10 +265,10 @@ IUP_DRV_API gboolean iupgtk4KeyPressEvent(GtkEventControllerKey* controller, gui
   int code;
   GtkWidget* widget;
 
-  if (gtk4KeyImFilter(controller, keyval, state, ih))
+  if (gtk4KeyImFilter(controller, keyval, keycode, state, ih))
     return TRUE;
 
-  code = iupgtk4KeyDecode(keyval, state);
+  code = iupgtk4KeyDecode(keyval, keycode, state);
   if (code == 0)
     return FALSE;
 
@@ -296,10 +337,10 @@ IUP_DRV_API gboolean iupgtk4KeyReleaseEvent(GtkEventControllerKey* controller, g
   int result;
   int code;
 
-  if (gtk4KeyImFilter(controller, keyval, state, ih))
+  if (gtk4KeyImFilter(controller, keyval, keycode, state, ih))
     return TRUE;
 
-  code = iupgtk4KeyDecode(keyval, state);
+  code = iupgtk4KeyDecode(keyval, keycode, state);
 
   if (code == 0)
     return FALSE;

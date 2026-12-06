@@ -25,6 +25,7 @@
 #                press:KEY (named keys/chords, e.g. Enter, ArrowUp, Control+c),
 #                kpkey:CODE[##KEY[##TEXT]] (a keypad key: dispatches CODE with
 #                location 3, e.g. kpkey:Numpad7##Home or kpkey:Numpad7##7##7),
+#                modkey:MODS##CODE##KEY (a key with modifiers, e.g. modkey:Alt##KeyA##ф),
 #                wait:MS, reload[:MS], shot (writes _stepN.png), drag:SRC##TGT[##x,y],
 #                mdrag:SEL##dx,dy, wheel:SEL##dx,dy (mouse wheel over the element),
 #                tap:SEL[##x,y[##holdms]], swipe:SEL##dx,dy, pinch:SEL##scale,

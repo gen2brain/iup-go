@@ -213,6 +213,21 @@ function serve(dir) {
           await cdp.detach().catch(() => {});
         } else logs.push('kpkey: no CDP session');
       }
+      else if (cmd === 'modkey') {
+        // CDP: MODS##CODE##KEY, MODS is a '+' list of Alt, Control, Meta, Shift
+        const mk = arg.split('##');
+        const bits = { Alt: 1, Control: 2, Meta: 4, Shift: 8 };
+        const mods = (mk[0] || '').split('+').reduce((m, n) => m | (bits[n] || 0), 0);
+        const cdp = await page.context().newCDPSession(page).catch(() => null);
+        if (cdp) {
+          const ev = { modifiers: mods, code: mk[1], key: mk[2] };
+          if (!(mods & 7)) ev.text = mk[2];
+          await cdp.send('Input.dispatchKeyEvent', Object.assign({ type: 'keyDown' }, ev))
+            .catch((e) => logs.push('modkey failed: ' + e.message));
+          await cdp.send('Input.dispatchKeyEvent', Object.assign({ type: 'keyUp' }, ev)).catch(() => {});
+          await cdp.detach().catch(() => {});
+        } else logs.push('modkey: no CDP session');
+      }
       else if (cmd === 'rawkey') {
         // CDP: dispatch a trusted keydown carrying arbitrary text (playwright press() only knows named keys)
         const cdp = await page.context().newCDPSession(page).catch(() => null);

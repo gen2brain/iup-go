@@ -159,7 +159,7 @@ public class IupActivity extends AppCompatActivity
         if (IupCommon.inputCallbacksEnabled)
         {
             int press = (ev.getAction() == android.view.KeyEvent.ACTION_DOWN) ? 1 : 0;
-            IupCommon.dispatchGlobalKey(ev.getKeyCode(), ev.getMetaState(), press);
+            IupCommon.dispatchGlobalKey(ev.getKeyCode(), IupCommon.keyChar(ev), ev.getMetaState(), press);
         }
         if (ev.getAction() == android.view.KeyEvent.ACTION_DOWN)
         {

@@ -215,6 +215,29 @@ static int cocoaTouchKeyApplyModifiers(int iup_key, UIKeyModifierFlags flags)
 	return iup_key;
 }
 
+static int cocoaTouchKeyUnicodeChar(NSString* chars)
+{
+	NSUInteger length = [chars length];
+	int code;
+
+	if (length == 1)
+		code = [chars characterAtIndex:0];
+	else if (length == 2)
+	{
+		unichar high = [chars characterAtIndex:0];
+		unichar low = [chars characterAtIndex:1];
+		if (high < 0xD800 || high > 0xDBFF || low < 0xDC00 || low > 0xDFFF)
+			return 0;
+		code = 0x10000 + ((high - 0xD800) << 10) + (low - 0xDC00);
+	}
+	else
+		return 0;
+
+	if (code < 0xA0 || (code >= 0xF700 && code <= 0xF8FF) || (code >= 0xFF00 && code <= 0xFFFF))
+		return 0;
+	return code;
+}
+
 static int cocoaTouchKeyDecode(UIKey* key)
 {
 	if (!key) return 0;
@@ -235,6 +258,13 @@ static int cocoaTouchKeyDecode(UIKey* key)
 	    base == K_LSUPER || base == K_RSUPER)
 	{
 		return base;
+	}
+
+	if (!(flags & (UIKeyModifierControl | UIKeyModifierCommand)))
+	{
+		int code = cocoaTouchKeyUnicodeChar([key charactersIgnoringModifiers]);
+		if (code)
+			base = code;
 	}
 
 	int has_ctrl = (flags & UIKeyModifierControl)   != 0;

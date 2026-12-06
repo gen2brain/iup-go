@@ -7,6 +7,11 @@
 #include <FL/Fl.H>
 #include <FL/Enumerations.H>
 #include <FL/platform.H>
+#include <FL/fl_utf8.h>
+
+#ifdef IUPX11_USE_DLOPEN
+#include "iupunix_x11.h"
+#endif
 
 extern "C" {
 #include "iup.h"
@@ -199,6 +204,25 @@ IUP_DRV_API int iupfltkKeyDecode()
   else if (key >= 32 && key < 127)
   {
     /* Use the key value directly for printable range */
+  }
+
+  if (state & (FL_CTRL | FL_META))
+  {
+#if defined(FLTK_USE_X11) && defined(IUPX11_USE_DLOPEN)
+    if (fl_x11_display() && fl_xevent && key > 0xFF && key < 0xFE00 && iupX11Open())
+    {
+      unsigned long latin = iupX11KeycodeLatinKeysym(fl_x11_display(), fl_xevent->xkey.keycode);
+      if (latin)
+        key = static_cast<int>(latin);
+    }
+#endif
+  }
+  else if (text_len > 1)
+  {
+    int len = 0;
+    unsigned int cp = fl_utf8decode(text, text + text_len, &len);
+    if (len == text_len && cp >= 0xA0 && (cp < 0xFF00 || cp > 0xFFFF))
+      key = static_cast<int>(cp);
   }
 
   return fltkKeyMap2Iup(key, state);
@@ -402,10 +426,14 @@ extern "C" IUP_SDK_API void iupdrvSendKey(int key, int press)
   Fl_Window* win = Fl::focus() ? Fl::focus()->window() : Fl::first_window();
   if (!win) return;
 
-  static char text[2];
-  text[0] = 0;
-  if (iup_isprint(iup_XkeyBase(key)) && !iup_isCtrlXkey(key) && !iup_isAltXkey(key) && !iup_isSysXkey(key))
-    text[0] = static_cast<char>(iup_XkeyBase(key));
+  static char text[8];
+  int text_len = 0;
+  int base = iup_XkeyBase(key);
+  if (base >= 0xA0 && (base < 0xFF00 || base > 0xFFFF))
+    text_len = fl_utf8encode(static_cast<unsigned int>(base), text);
+  else if (iup_isprint(base) && !iup_isCtrlXkey(key) && !iup_isAltXkey(key) && !iup_isSysXkey(key))
+    text[text_len++] = static_cast<char>(base);
+  text[text_len] = 0;
 
   Fl::e_keysym = static_cast<int>(keyval);
   Fl::e_state = static_cast<int>(state);
@@ -413,7 +441,7 @@ extern "C" IUP_SDK_API void iupdrvSendKey(int key, int press)
   if (press & 0x01)
   {
     Fl::e_text = text;
-    Fl::e_length = text[0] ? 1 : 0;
+    Fl::e_length = text_len;
     Fl::handle(FL_KEYDOWN, win);
   }
   if (press & 0x02)

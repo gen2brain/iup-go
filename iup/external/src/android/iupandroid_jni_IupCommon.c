@@ -59,12 +59,12 @@ JNIEXPORT void JNICALL Java_io_github_gen2brain_iupgo_IupCommon_dispatchGlobalMo
   cb(iupAndroid_PxToDpRound(x), iupAndroid_PxToDpRound(y), status);
 }
 
-JNIEXPORT void JNICALL Java_io_github_gen2brain_iupgo_IupCommon_dispatchGlobalKey(JNIEnv* env, jclass cls, jint keycode, jint meta_state, jint pressed)
+JNIEXPORT void JNICALL Java_io_github_gen2brain_iupgo_IupCommon_dispatchGlobalKey(JNIEnv* env, jclass cls, jint keycode, jint unicode, jint meta_state, jint pressed)
 {
   (void)env; (void)cls;
   IFii cb = (IFii)IupGetFunction("GLOBALKEYPRESS_CB");
   if (!cb) return;
-  int code = iupandroidKeyDecode(keycode, meta_state);
+  int code = iupandroidKeyDecode(keycode, unicode, meta_state);
   if (code != 0) cb(code, pressed);
 }
 

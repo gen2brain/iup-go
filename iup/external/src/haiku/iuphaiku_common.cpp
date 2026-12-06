@@ -15,6 +15,7 @@
 #include <Messenger.h>
 #include <OS.h>
 #include <Rect.h>
+#include <UnicodeChar.h>
 #include <ToolTip.h>
 #include <View.h>
 #include <Window.h>
@@ -445,13 +446,13 @@ IUP_DRV_API void iuphaikuFireGlobalInputCB(BMessage* msg)
     {
       IFii cb = reinterpret_cast<IFii>(IupGetFunction("GLOBALKEYPRESS_CB"));
       if (!cb) return;
-      int8 byte_val = 0;
+      const char* bytes = nullptr;
       int32 raw_char = 0, mods = 0, raw_key = 0;
-      msg->FindInt8("byte", &byte_val);
+      msg->FindString("bytes", &bytes);
       msg->FindInt32("raw_char", &raw_char);
       msg->FindInt32("key", &raw_key);
       msg->FindInt32("modifiers", &mods);
-      int code = iuphaikuKeyDecode(static_cast<int>(static_cast<uint8>(byte_val)), static_cast<int>(raw_char), static_cast<int>(raw_key), static_cast<unsigned>(mods));
+      int code = iuphaikuKeyDecode(bytes, static_cast<int>(raw_char), static_cast<int>(raw_key), static_cast<unsigned>(mods));
       if (code) cb(code, msg->what == B_KEY_DOWN ? 1 : 0);
       break;
     }
@@ -483,14 +484,20 @@ extern "C" IUP_SDK_API void iupdrvSendKey(int key, int press)
     if (!byte_val) return;
   }
 
-  char buf[2] = { static_cast<char>(byte_val), 0 };
+  char buf[8] = { static_cast<char>(byte_val), 0 };
+  if (byte_val >= 0xA0)
+  {
+    char* end = buf;
+    BUnicodeChar::ToUTF8(static_cast<uint32>(byte_val), &end);
+    *end = 0;
+  }
 
   if (press & 0x01)
   {
     BMessage msg(B_KEY_DOWN);
     msg.AddInt64("when", system_time());
     msg.AddInt32("modifiers", static_cast<int32>(state));
-    msg.AddInt8("byte", static_cast<int8>(byte_val));
+    msg.AddInt8("byte", static_cast<int8>(buf[0]));
     msg.AddString("bytes", buf);
     msg.AddInt32("raw_char", static_cast<int32>(byte_val));
     msg.AddInt32("key", scancode? static_cast<int32>(scancode): static_cast<int32>(byte_val));
@@ -501,7 +508,7 @@ extern "C" IUP_SDK_API void iupdrvSendKey(int key, int press)
     BMessage msg(B_KEY_UP);
     msg.AddInt64("when", system_time());
     msg.AddInt32("modifiers", static_cast<int32>(state));
-    msg.AddInt8("byte", static_cast<int8>(byte_val));
+    msg.AddInt8("byte", static_cast<int8>(buf[0]));
     msg.AddString("bytes", buf);
     msg.AddInt32("raw_char", static_cast<int32>(byte_val));
     msg.AddInt32("key", scancode? static_cast<int32>(scancode): static_cast<int32>(byte_val));

@@ -236,6 +236,7 @@ static int (*iupx11_XGrabPointer)(Display*, Window, Bool, unsigned int, int, int
 static int (*iupx11_XUngrabPointer)(Display*, Time) = NULL;
 static Window (*iupx11_XCreateWindow)(Display*, Window, int, int, unsigned int, unsigned int, unsigned int, int, unsigned int, Visual*, unsigned long, void*) = NULL;
 static Bool (*iupx11_XkbGetNamedIndicator)(Display*, Atom, int*, Bool*, void*, Bool*) = NULL;
+static unsigned long (*iupx11_XkbKeycodeToKeysym)(Display*, unsigned char, int, int) = NULL;
 
 #define XCreateGC iupx11_XCreateGC
 #define XFreeGC iupx11_XFreeGC
@@ -323,6 +324,7 @@ static int iupX11Open(void)
   iupx11_XUngrabPointer = (int (*)(Display*, Time))dlsym(iupx11_handle, "XUngrabPointer");
   iupx11_XCreateWindow = (Window (*)(Display*, Window, int, int, unsigned int, unsigned int, unsigned int, int, unsigned int, Visual*, unsigned long, void*))dlsym(iupx11_handle, "XCreateWindow");
   iupx11_XkbGetNamedIndicator = (Bool (*)(Display*, Atom, int*, Bool*, void*, Bool*))dlsym(iupx11_handle, "XkbGetNamedIndicator");
+  iupx11_XkbKeycodeToKeysym = (unsigned long (*)(Display*, unsigned char, int, int))dlsym(iupx11_handle, "XkbKeycodeToKeysym");
 
   if (!iupx11_XDefaultScreen || !iupx11_XServerVendor || !iupx11_XVendorRelease)
   {
@@ -348,6 +350,20 @@ static void iupX11GetLockKeyState(Display* dpy, char* key)
       key[i] = letters[i];
   }
   key[3] = 0;
+}
+
+static unsigned long iupX11KeycodeLatinKeysym(Display* dpy, unsigned int keycode)
+{
+  int group;
+  if (!dpy || !iupx11_XkbKeycodeToKeysym)
+    return 0;
+  for (group = 0; group < 4; group++)
+  {
+    unsigned long keysym = iupx11_XkbKeycodeToKeysym(dpy, (unsigned char)keycode, group, 0);
+    if (keysym > 0x20 && keysym < 0x7F)
+      return keysym;
+  }
+  return 0;
 }
 
 static void iupX11Close(void)

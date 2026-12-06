@@ -49,7 +49,7 @@ IUP_SDK_API jstring iupAndroid_NewStringUTF(JNIEnv* jni_env, const char* str);
 /* re-seeds DLG/TXT/MENU color defaults from the current UI_MODE_NIGHT flag */
 IUP_SDK_API void iupAndroidUpdateGlobalColors(void);
 
-IUP_SDK_API int iupandroidKeyDecode(int keycode, int meta_state);
+IUP_SDK_API int iupandroidKeyDecode(int keycode, int unicode, int meta_state);
 IUP_SDK_API void iupandroidKeySetLockState(int meta_state);
 void iupandroidFocusInOutEvent(Ihandle* ih, int focus_in);
 int iupandroidKeyToIup(int keyCode);

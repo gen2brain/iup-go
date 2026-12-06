@@ -102,7 +102,7 @@ static gboolean gtk4GlobalEventCb(GtkEventControllerLegacy* ctrl, GdkEvent* even
       {
         guint keyval = gdk_key_event_get_keyval(event);
         GdkModifierType state = gdk_event_get_modifier_state(event);
-        int code = iupgtk4KeyDecode(keyval, state);
+        int code = iupgtk4KeyDecode(keyval, gdk_key_event_get_keycode(event), state);
         if (code != 0) cb(code, type == GDK_KEY_PRESS ? 1 : 0);
       }
       break;

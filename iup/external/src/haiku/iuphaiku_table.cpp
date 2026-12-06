@@ -282,7 +282,7 @@ protected:
     int32 raw_char = 0, mods = 0, raw_key = 0;
     if (msg) { msg->FindInt32("raw_char", &raw_char); msg->FindInt32("key", &raw_key); msg->FindInt32("modifiers", &mods); }
 
-    int code = iuphaikuKeyDecode(static_cast<int>(static_cast<unsigned char>(bytes[0])), static_cast<int>(raw_char), static_cast<int>(raw_key), static_cast<unsigned>(mods));
+    int code = iuphaikuKeyDecode(bytes, static_cast<int>(raw_char), static_cast<int>(raw_key), static_cast<unsigned>(mods));
     if (code)
     {
       int ret = ((mods & B_COMMAND_KEY) || iuphaikuKeyMarked(msg)) ? IUP_DEFAULT : iupKeyCallKeyCb(fIhandle, code);

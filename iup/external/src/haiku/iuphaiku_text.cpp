@@ -85,7 +85,7 @@ public:
     msg->FindInt32("raw_char", &raw_char);
     msg->FindInt32("key", &raw_key);
     msg->FindInt32("modifiers", &mods);
-    int code = iuphaikuKeyDecode(static_cast<unsigned char>(bytes[0]), static_cast<int>(raw_char), static_cast<int>(raw_key), static_cast<unsigned>(mods));
+    int code = iuphaikuKeyDecode(bytes, static_cast<int>(raw_char), static_cast<int>(raw_key), static_cast<unsigned>(mods));
     if (code)
     {
       int r = (mods & B_COMMAND_KEY) ? IUP_DEFAULT : iupKeyCallKeyCb(fIhandle, code);

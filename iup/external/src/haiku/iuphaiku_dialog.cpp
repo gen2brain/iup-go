@@ -139,7 +139,7 @@ static bool haikuDialogKeyDown(Ihandle* dialog, BMessage* msg)
   msg->FindInt32("raw_char", &raw_char);
   msg->FindInt32("key", &raw_key);
 
-  int code = iuphaikuKeyDecode(static_cast<unsigned char>(bytes[0]), static_cast<int>(raw_char), static_cast<int>(raw_key), static_cast<unsigned>(mods));
+  int code = iuphaikuKeyDecode(bytes, static_cast<int>(raw_char), static_cast<int>(raw_key), static_cast<unsigned>(mods));
   if (!code)
     return false;
 
@@ -182,7 +182,7 @@ public:
     msg->FindInt32("raw_char", &raw_char);
     msg->FindInt32("key", &raw_key);
 
-    int code = iuphaikuKeyDecode(static_cast<unsigned char>(bytes[0]), static_cast<int>(raw_char), static_cast<int>(raw_key), static_cast<unsigned>(mods));
+    int code = iuphaikuKeyDecode(bytes, static_cast<int>(raw_char), static_cast<int>(raw_key), static_cast<unsigned>(mods));
     if (!code) return B_DISPATCH_MESSAGE;
 
     int press = iupKeyCallKeyPressCb(ih, code, 1);

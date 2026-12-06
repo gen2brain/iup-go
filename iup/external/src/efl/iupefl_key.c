@@ -21,6 +21,11 @@
 
 #include <Ecore_IMF.h>
 
+#ifdef IUPX11_USE_DLOPEN
+#include <Ecore_X.h>
+#include "iupunix_x11.h"
+#endif
+
 #include "iupefl_drv.h"
 
 
@@ -130,7 +135,42 @@ IUP_DRV_API int iupeflKeyDecodeFromName(const char* keyname, const char* keysym,
   if (keystr && keystr[0] && !keystr[1])
     return (int)(unsigned char)keystr[0];
 
+  if (keystr && keystr[0])
+  {
+    int index = 0;
+    Eina_Unicode cp = eina_unicode_utf8_next_get(keystr, &index);
+    if (!keystr[index] && cp >= 0xA0 && (cp < 0xFF00 || cp > 0xFFFF))
+      return (int)cp;
+  }
+
   return 0;
+}
+
+IUP_DRV_API int iupeflKeyLatin(int code, int keycode, int shortcut)
+{
+#ifdef IUPX11_USE_DLOPEN
+  if (shortcut && (code == 0 || (code > 0xFF && code < 0xFF00) || code > 0xFFFF))
+  {
+    Display* dpy = (Display*)ecore_x_display_get();
+    if (dpy && iupX11Open())
+    {
+      unsigned long latin = iupX11KeycodeLatinKeysym(dpy, (unsigned int)keycode);
+      if (latin)
+        return (int)latin;
+    }
+  }
+#else
+  (void)keycode;
+  (void)shortcut;
+#endif
+  return code;
+}
+
+static int eflKeyIsShortcut(Efl_Input_Key* key_event)
+{
+  return efl_input_modifier_enabled_get(key_event, EFL_INPUT_MODIFIER_CONTROL, NULL) ||
+         efl_input_modifier_enabled_get(key_event, EFL_INPUT_MODIFIER_META, NULL) ||
+         efl_input_modifier_enabled_get(key_event, EFL_INPUT_MODIFIER_SUPER, NULL);
 }
 
 static int eflKeyApplyModifiers(int code, Efl_Input_Key* key_event)
@@ -358,6 +398,7 @@ static int eflKeyImfTextInput(Ihandle* ih, Eo* widget, Efl_Input_Key* key_event,
 IUP_DRV_API int iupeflKeyDecodeEvent(Efl_Input_Key* key_event)
 {
   int code = iupeflKeyDecodeFromName(efl_input_key_name_get(key_event), efl_input_key_sym_get(key_event), efl_input_key_string_get(key_event));
+  code = iupeflKeyLatin(code, efl_input_key_code_get(key_event), eflKeyIsShortcut(key_event));
   if (code == 0)
     return 0;
   return eflKeyApplyModifiers(code, key_event);
@@ -454,6 +495,7 @@ IUP_DRV_API void iupeflKeyDownEvent(void* data, const Efl_Event* ev)
     return;
 
   code = iupeflKeyDecodeFromName(keyname, efl_input_key_sym_get(key_event), keystr);
+  code = iupeflKeyLatin(code, efl_input_key_code_get(key_event), eflKeyIsShortcut(key_event));
   if (code == 0)
     return;
 
@@ -546,6 +588,7 @@ IUP_DRV_API void iupeflKeyUpEvent(void* data, const Efl_Event* ev)
     const char* keyname = efl_input_key_name_get(key_event);
     const char* keystr = efl_input_key_string_get(key_event);
     int code = iupeflKeyDecodeFromName(keyname, efl_input_key_sym_get(key_event), keystr);
+    code = iupeflKeyLatin(code, efl_input_key_code_get(key_event), eflKeyIsShortcut(key_event));
     if (code != 0)
     {
       code = eflKeyApplyModifiers(code, key_event);

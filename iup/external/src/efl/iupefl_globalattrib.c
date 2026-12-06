@@ -77,6 +77,7 @@ static Eina_Bool eflGlobalKey(void* data, int type, void* event)
   {
     Ecore_Event_Key* k = (Ecore_Event_Key*)event;
     int code = iupeflKeyDecodeFromName(k->keyname, k->key, k->string);
+    code = iupeflKeyLatin(code, (int)k->keycode, (k->modifiers & (ECORE_EVENT_MODIFIER_CTRL | ECORE_EVENT_MODIFIER_WIN)) != 0);
     if (code != 0)
     {
       code = eflApplyMods(code, k->modifiers);

@@ -6,6 +6,7 @@
 
 #include <InterfaceDefs.h>
 #include <SupportDefs.h>
+#include <UnicodeChar.h>
 #include <View.h>
 
 extern "C" {
@@ -173,12 +174,12 @@ static int haikuKeyScanCode(int key)
   return map[key];
 }
 
-IUP_DRV_API int iuphaikuKeyDecode(int byte, int raw_char, int key, unsigned int modifiers)
+IUP_DRV_API int iuphaikuKeyDecode(const char* bytes, int raw_char, int key, unsigned int modifiers)
 {
   iupKeySetScanCode(haikuKeyScanCode(key));
 
-  int code = haikuLookupKeyPad(key, static_cast<uint8>(byte & 0xFF));
-  auto b = static_cast<uint8>(byte & 0xFF);
+  auto b = static_cast<uint8>(bytes ? bytes[0] : 0);
+  int code = haikuLookupKeyPad(key, b);
   auto raw = static_cast<uint8>(raw_char & 0xFF);
 
   if (code)
@@ -199,6 +200,13 @@ IUP_DRV_API int iuphaikuKeyDecode(int byte, int raw_char, int key, unsigned int 
              (modifiers & (B_CONTROL_KEY | B_OPTION_KEY | B_COMMAND_KEY)))
       /* Modifier held: byte arrives as a control char, raw still holds the letter. */
       code = raw;
+    else if (b >= 0xC0)
+    {
+      const char* p = bytes;
+      uint32 cp = BUnicodeChar::FromUTF8(&p);
+      if (!*p && cp >= 0xA0 && (cp < 0xFF00 || cp > 0xFFFF))
+        code = static_cast<int>(cp);
+    }
   }
 
   if (!code)
@@ -251,6 +259,8 @@ extern "C" IUP_SDK_API void iupdrvKeyEncode(int key, unsigned int* keyval, unsig
       native = static_cast<uint8>(base);
   }
   *keyval = native;
+  if (!native && base >= 0xA0 && base <= 0x10FFFF && (base < 0xFF00 || base > 0xFFFF))
+    *keyval = static_cast<unsigned int>(base);
 
   if (iup_isShiftXkey(key)) *state |= B_SHIFT_KEY;
   if (iup_isCtrlXkey(key))  *state |= B_COMMAND_KEY;

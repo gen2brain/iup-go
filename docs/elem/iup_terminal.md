@@ -65,7 +65,7 @@ Ctrl+Backspace sends the other one. Default: "DEL".
 Delete with modifiers always sends the sequence. Default: "SEQUENCE".
 
 **ALTKEY** (non-inheritable): how Alt modifies a character. Can be "ESCAPE" (the character prefixed with ESC) or "8BIT"
-(the character with bit 8 set, encoded in UTF-8). "8BIT" applies to ASCII characters only; Latin-1 characters are prefixed with ESC.
+(the character with bit 8 set, encoded in UTF-8). "8BIT" applies to ASCII characters only; other characters are prefixed with ESC.
 Default: "ESCAPE".
 
 **ALLOWOSC52** (non-inheritable): allow the OSC 52 escape sequence to set the system clipboard.

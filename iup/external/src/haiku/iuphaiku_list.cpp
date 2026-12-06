@@ -298,7 +298,7 @@ public:
         m->FindInt32("key", &raw_key);
         m->FindInt32("modifiers", &mods);
       }
-      int code = iuphaikuKeyDecode(static_cast<int>(static_cast<unsigned char>(bytes[0])), static_cast<int>(raw_char), static_cast<int>(raw_key), static_cast<unsigned>(mods));
+      int code = iuphaikuKeyDecode(bytes, static_cast<int>(raw_char), static_cast<int>(raw_key), static_cast<unsigned>(mods));
       if (code)
       {
         int r = ((mods & B_COMMAND_KEY) || iuphaikuKeyMarked(Window() ? Window()->CurrentMessage() : nullptr)) ? IUP_DEFAULT : iupKeyCallKeyCb(fIhandle, code);

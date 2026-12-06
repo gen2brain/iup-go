@@ -152,12 +152,11 @@ JNIEXPORT jboolean JNICALL Java_io_github_gen2brain_iupgo_IupCanvasHelper_dispat
   int code;
   (void)jni_env;
   (void)cls;
-  (void)unicode;
 
   if (!ih || !iupObjectCheck(ih))
     return JNI_FALSE;
 
-  code = iupandroidKeyDecode(keycode, meta_state);
+  code = iupandroidKeyDecode(keycode, unicode, meta_state);
   if (!code)
     return JNI_FALSE;
 

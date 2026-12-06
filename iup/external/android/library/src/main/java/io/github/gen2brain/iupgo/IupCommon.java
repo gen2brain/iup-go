@@ -79,7 +79,14 @@ public final class IupCommon
 
     public native static void dispatchGlobalButton(int button, int pressed, int x, int y, int metaState);
     public native static void dispatchGlobalMotion(int x, int y, int metaState, int buttonState);
-    public native static void dispatchGlobalKey(int keyCode, int metaState, int pressed);
+    public native static void dispatchGlobalKey(int keyCode, int unicode, int metaState, int pressed);
+
+    public static int keyChar(android.view.KeyEvent ev)
+    {
+        int unicode = ev.getUnicodeChar(ev.getMetaState() & ~(android.view.KeyEvent.META_ALT_MASK |
+                      android.view.KeyEvent.META_CTRL_MASK | android.view.KeyEvent.META_META_MASK));
+        return (unicode & android.view.KeyCharacterMap.COMBINING_ACCENT) != 0 ? 0 : unicode;
+    }
 
     public static volatile boolean inputCallbacksEnabled = false;
 

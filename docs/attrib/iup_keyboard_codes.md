@@ -9,6 +9,13 @@ Sys in Windows is the Windows key and in Mac is the Apple key.
 Check the "iupkey.h" file header for all the definitions.
 
 IUP provides definitions only for common control keys and ASCii characters.
+Other character keys are reported with the Unicode code point of the typed character, for example 0x0444 for the
+Cyrillic "ф", and Shift is added as a modifier. The characters from U+FF00 to U+FFFF are excluded, their codes are used
+by the control keys.
+With Ctrl or Sys, a key that types a character outside Latin-1 is reported with the ASCII character of the same key in
+the keyboard layout, usually its Latin letter, so K_cC also works in a Cyrillic or Greek layout.
+In Haiku, in Qt 5, and in Qt and QML in macOS and Wayland, Ctrl and Sys keep the typed character. In EFL in Wayland, such a key
+is not reported with Ctrl or Sys. In Android, these characters are reported only in IupCanvas and GLOBALKEYPRESS_CB.
 Other key combinations are accessed using the macros described below.
 Also, the global attribute "MODKEYSTATE" can be used to detect the combination of two or more modifiers.
 Some key combinations are never available because they are restricted by the system.

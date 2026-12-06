@@ -7,8 +7,10 @@
 #include <Xm/Xm.h>
 #include <Xm/XmIm.h>
 #include <X11/keysym.h>
+#include <X11/XKBlib.h>
 
 #include <ctype.h>
+#include <string.h>
 
 #include "iup.h"
 #include "iupkey.h"
@@ -106,6 +108,80 @@ static Imot2iupkey other_remap[] = {
   { XK_dead_diaeresis,  K_diaeresis },
 };
 
+static unsigned int motKeyUtf8Char(const char* buf, int len)
+{
+  const unsigned char* p = (const unsigned char*)buf;
+  unsigned int cp;
+  int i, more;
+
+  if (len <= 0)
+    return 0;
+  if (p[0] < 0x80)
+    return len == 1 ? p[0] : 0;
+  if (p[0] >= 0xF0) { cp = p[0] & 0x07; more = 3; }
+  else if (p[0] >= 0xE0) { cp = p[0] & 0x0F; more = 2; }
+  else if (p[0] >= 0xC0) { cp = p[0] & 0x1F; more = 1; }
+  else return 0;
+  if (len != more + 1)
+    return 0;
+  for (i = 1; i <= more; i++)
+  {
+    if ((p[i] & 0xC0) != 0x80)
+      return 0;
+    cp = (cp << 6) | (p[i] & 0x3F);
+  }
+  return cp;
+}
+
+static unsigned int motKeyEventChar(XKeyEvent* evt)
+{
+  char buf[8];
+  XKeyEvent k = *evt;
+  k.state &= ~(ControlMask | Mod1Mask | Mod4Mask);
+  return motKeyUtf8Char(buf, XLookupString(&k, buf, sizeof(buf), NULL, NULL));
+}
+
+static KeySym motKeyLatinKeysym(XKeyEvent* evt)
+{
+  int group;
+  for (group = 0; group < 4; group++)
+  {
+    KeySym keysym = XkbKeycodeToKeysym(evt->display, (KeyCode)evt->keycode, group, 0);
+    if (keysym >= K_exclam && keysym <= K_tilde)
+      return keysym;
+  }
+  return 0;
+}
+
+static unsigned int motKeyFindChar(unsigned int cp, unsigned int* state)
+{
+  int min_keycode, max_keycode, keycode, group, shift;
+  XKeyEvent k;
+
+  memset(&k, 0, sizeof(XKeyEvent));
+  k.type = KeyPress;
+  k.display = iupmot_display;
+  XDisplayKeycodes(iupmot_display, &min_keycode, &max_keycode);
+
+  for (group = 0; group < 4; group++)
+  {
+    for (shift = 0; shift < 2; shift++)
+    {
+      for (keycode = min_keycode; keycode <= max_keycode; keycode++)
+      {
+        k.keycode = (unsigned int)keycode;
+        k.state = (unsigned int)((group << 13) | (shift ? ShiftMask : 0));
+        if (motKeyEventChar(&k) == cp)
+        {
+          *state = k.state;
+          return (unsigned int)keycode;
+        }
+      }
+    }
+  }
+  return 0;
+}
+
 IUP_SDK_API void iupdrvKeyEncode(int key, unsigned int* keyval, unsigned int* state)
 {
   KeySym motcode = (KeySym)iup_XkeyBase(key);
@@ -115,9 +191,12 @@ IUP_SDK_API void iupdrvKeyEncode(int key, unsigned int* keyval, unsigned int* st
   else if (motcode == K_TAB) motcode = XK_Tab;
   else if (motcode == K_CR)  motcode = XK_Return;
 
-  *keyval = (unsigned int)XKeysymToKeycode(iupmot_display, motcode);
-
   *state = 0;
+  if (motcode > 0xFF && (motcode < 0xFF00 || motcode > 0xFFFF))
+    *keyval = motKeyFindChar((unsigned int)motcode, state);
+  else
+    *keyval = (unsigned int)XKeysymToKeycode(iupmot_display, motcode);
+
   if (iup_isCtrlXkey(key))
     *state |= ControlMask;
 
@@ -233,6 +312,21 @@ IUP_DRV_API int iupmotKeyDecode(XKeyEvent* evt)
     {
       motcode = (KeySym)other_remap[i].iupcode;
       break;
+    }
+  }
+
+  if ((motcode > 0xFF && motcode < 0xFE00) || motcode >= 0x1000000)
+  {
+    KeySym latin = 0;
+    if (evt->state & (ControlMask | Mod4Mask))
+      latin = motKeyLatinKeysym(evt);
+    if (latin)
+      motcode = latin;
+    else
+    {
+      unsigned int cp = motKeyEventChar(evt);
+      if (cp >= 0xA0 && (cp < 0xFF00 || cp > 0xFFFF))
+        motcode = (KeySym)cp;
     }
   }
 

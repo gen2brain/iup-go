@@ -18,6 +18,11 @@
 #include "iupcocoa_drv.h"
 #include "iupcocoa_keycodes.h"
 
+#ifdef GNUSTEP
+#import <GNUstepGUI/GSDisplayServer.h>
+#include "iupunix_x11.h"
+#endif
+
 
 typedef struct _Imac2iupkey
 {
@@ -164,6 +169,32 @@ static int iupObjectIsNativeContainer(Ihandle* ih)
     return 1;
   else
     return 0;
+}
+
+static int cocoaKeyIsUnicodeChar(int code)
+{
+  return code >= 0xA0 && code <= 0x10FFFF && (code < 0xF700 || code > 0xF8FF) && (code < 0xFF00 || code > 0xFFFF);
+}
+
+static int cocoaKeyUnicodeChar(NSString* chars)
+{
+  NSUInteger length = [chars length];
+  int code;
+
+  if (length == 1)
+    code = [chars characterAtIndex:0];
+  else if (length == 2)
+  {
+    unichar high = [chars characterAtIndex:0];
+    unichar low = [chars characterAtIndex:1];
+    if (high < 0xD800 || high > 0xDBFF || low < 0xDC00 || low > 0xDFFF)
+      return 0;
+    code = 0x10000 + ((high - 0xD800) << 10) + (low - 0xDC00);
+  }
+  else
+    return 0;
+
+  return cocoaKeyIsUnicodeChar(code) ? code : 0;
 }
 
 static int cocoaKeyApplyModifiers(int iup_key, int has_shift, int has_ctrl, int has_alt, int has_sys, int has_caps)
@@ -320,6 +351,30 @@ static int cocoaKeyDecode(NSEvent* ns_event, int mac_key_code)
       iup_base_key = s_macKeyMap[i].iupcode;
       break;
     }
+  }
+#endif
+
+  if (([ns_event type] == NSEventTypeKeyDown || [ns_event type] == NSEventTypeKeyUp) &&
+      !([ns_event modifierFlags] & (NSEventModifierFlagControl | NSEventModifierFlagCommand)))
+  {
+#ifdef GNUSTEP
+    int code = cocoaKeyUnicodeChar([ns_event characters]);
+    if (!code)
+      code = cocoaKeyUnicodeChar([ns_event charactersIgnoringModifiers]);
+#else
+    int code = cocoaKeyUnicodeChar([ns_event charactersIgnoringModifiers]);
+#endif
+    if (code)
+      iup_base_key = code;
+  }
+#ifdef GNUSTEP
+  else if (([ns_event type] == NSEventTypeKeyDown || [ns_event type] == NSEventTypeKeyUp) &&
+           (iup_base_key == 0 || iup_base_key > 0xFF) && iup_base_key < 0xFF00 && [ns_event window] && iupX11Open())
+  {
+    Display* display = (Display*)[GSServerForWindow([ns_event window]) serverDevice];
+    unsigned long latin = iupX11KeycodeLatinKeysym(display, [ns_event keyCode]);
+    if (latin)
+      iup_base_key = (int)latin;
   }
 #endif
 
@@ -770,7 +825,7 @@ IUP_SDK_API void iupdrvKeyEncode(int code, unsigned int* maccode, unsigned int* 
     }
   }
 
-  if (*maccode == IUPCOCOA_NOKEYCODE)
+  if (*maccode == IUPCOCOA_NOKEYCODE && !cocoaKeyIsUnicodeChar(iup_base_key))
     return;
 
   if (iup_isShiftXkey(code))
