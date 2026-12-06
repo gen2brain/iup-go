@@ -1496,6 +1496,7 @@ static void gtk4TextPaste(Ihandle* ih)
 
 static int gtk4TextSetClipboardAttrib(Ihandle* ih, const char* value)
 {
+  ih->data->disable_callbacks = 1;
   if (iupStrEqualNoCase(value, "COPY"))
   {
     if (ih->data->is_multiline)
@@ -1581,6 +1582,7 @@ static int gtk4TextSetClipboardAttrib(Ihandle* ih, const char* value)
       g_object_set(ih->handle, "enable-undo", TRUE, NULL);
     }
   }
+  ih->data->disable_callbacks = 0;
   return 0;
 }
 

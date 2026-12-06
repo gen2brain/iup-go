@@ -62,7 +62,7 @@ Supports Latin-1 encoding only, even when using UTF-8; other characters are kept
 Does not depend on current locale.
 
 **CLIPBOARD** (write-only): clear, cut, copy or paste the selection to or from the clipboard.
-Values: "CLEAR", "CUT", "COPY", "PASTE", "UNDO", "REDO", "CLEARUNDO".
+Values: "CLEAR", "CUT", "COPY", "PASTE", "UNDO", "REDO", "CLEARUNDO". Does not call VALUECHANGED_CB.
 UNDO and REDO are not supported in GTK 2, GTK 3, Motif, EFL and WebAssembly. In Win32, REDO requires FORMATTING=YES.
 CLEARUNDO empties the undo and redo history; only in Win32, WinUI, GTK 4, Qt, QML, macOS and iOS.
 WinUI CLEARUNDO requires FORMATTING=YES. Qt and QML CLEARUNDO requires MULTILINE=YES.

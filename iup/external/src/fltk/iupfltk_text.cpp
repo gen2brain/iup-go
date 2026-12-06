@@ -1559,6 +1559,8 @@ static int fltkTextSetClipboardAttrib(Ihandle* ih, const char* value)
   if (!value)
     return 0;
 
+  ih->data->disable_callbacks = 1;
+
   if (iupStrEqualNoCase(value, "COPY"))
   {
     if (ih->data->is_multiline)
@@ -1654,12 +1656,14 @@ static int fltkTextSetClipboardAttrib(Ihandle* ih, const char* value)
     else
     {
       free(before);
+      ih->data->disable_callbacks = 0;
       return 0;
     }
 
     fltkTextArbitrateHistory(ih, input, buf, redo, before);
   }
 
+  ih->data->disable_callbacks = 0;
   return 0;
 }
 
