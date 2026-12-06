@@ -1606,8 +1606,8 @@ static int fltkTextSetClipboardAttrib(Ihandle* ih, const char* value)
     else
     {
       Fl_Input* input = fltkTextGetInputWidget(ih);
-      if (input)
-        input->cut(1);
+      if (input && input->copy(1))
+        input->cut();
     }
   }
   else if (iupStrEqualNoCase(value, "PASTE"))
@@ -1635,7 +1635,7 @@ static int fltkTextSetClipboardAttrib(Ihandle* ih, const char* value)
     {
       Fl_Input* input = fltkTextGetInputWidget(ih);
       if (input)
-        input->cut(1);
+        input->cut();
     }
   }
   else if (iupStrEqualNoCase(value, "UNDO") || iupStrEqualNoCase(value, "REDO"))
