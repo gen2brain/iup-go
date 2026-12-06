@@ -1026,6 +1026,13 @@ public final class IupListHelper
     }
 
     @Keep
+    public static void setEditCueBanner(View widget, String text)
+    {
+        android.widget.EditText e = editBoxOf(widget);
+        if (e != null) e.setHint(text);
+    }
+
+    @Keep
     public static void setEditSelection(View widget, int start, int end)
     {
         android.widget.EditText e = editBoxOf(widget);

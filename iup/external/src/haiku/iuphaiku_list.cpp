@@ -659,7 +659,17 @@ class IupHaikuListEditCtrl : public BTextControl
 public:
   explicit IupHaikuListEditCtrl(Ihandle* ih)
     : BTextControl(BRect(0, 0, 0, 0), "iup_list_edit", nullptr, "", nullptr, B_FOLLOW_NONE),
-      fIhandle(ih), fKeyFilter(nullptr), fCaretFilter(nullptr) { BTextControl::SetDivider(0); }
+      fIhandle(ih), fKeyFilter(nullptr), fCaretFilter(nullptr)
+  {
+    BTextControl::SetDivider(0);
+    SetFlags(Flags() | B_DRAW_ON_CHILDREN);
+  }
+
+  void DrawAfterChildren(BRect updateRect) override
+  {
+    if (fIhandle)
+      iuphaikuDrawCueBanner(this, fIhandle, updateRect);
+  }
 
   ~IupHaikuListEditCtrl() override
   {
@@ -977,6 +987,16 @@ static int haikuListSetAppendAttrib(Ihandle* ih, const char* value)
   LooperLockGuard guard(tv->Looper());
   tv->Insert(tv->TextLength(), value, static_cast<int32>(strlen(value)));
   return 0;
+}
+
+static int haikuListSetCueBannerAttrib(Ihandle* ih, const char* value)
+{
+  (void)value;
+  IupHaikuListEditCtrl* e = haikuListGetEdit(ih);
+  if (!e) return 1;
+  LooperLockGuard guard(e->Looper());
+  e->Invalidate();
+  return 1;
 }
 
 static int haikuListSetReadOnlyAttrib(Ihandle* ih, const char* value)
@@ -1844,6 +1864,7 @@ extern "C" IUP_SDK_API void iupdrvListInitClass(Iclass* ic)
   iupClassRegisterAttribute(ic, "INSERT", nullptr, haikuListSetInsertAttribSilent, nullptr, nullptr, IUPAF_WRITEONLY|IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "APPEND", nullptr, haikuListSetAppendAttribSilent, nullptr, nullptr, IUPAF_WRITEONLY|IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "READONLY", haikuListGetReadOnlyAttrib, haikuListSetReadOnlyAttrib, nullptr, nullptr, IUPAF_DEFAULT);
+  iupClassRegisterAttribute(ic, "CUEBANNER", nullptr, haikuListSetCueBannerAttrib, nullptr, nullptr, IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "NC", iupListGetNCAttrib, haikuListSetNCAttrib, nullptr, nullptr, IUPAF_NOT_MAPPED);
   iupClassRegisterAttribute(ic, "CLIPBOARD", nullptr, haikuListSetClipboardAttribSilent, nullptr, nullptr, IUPAF_WRITEONLY|IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "SCROLLTO", nullptr, haikuListSetScrollToAttribSilent, nullptr, nullptr, IUPAF_WRITEONLY|IUPAF_NO_INHERIT);

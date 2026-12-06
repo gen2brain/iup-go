@@ -312,7 +312,7 @@ static char* fltkTextGetOverwriteAttrib(Ihandle* ih)
   return iupStrReturnBoolean(iupAttribGetBoolean(ih, "OVERWRITE"));
 }
 
-static void fltkInputDrawCue(Fl_Input* input, Ihandle* ih)
+IUP_DRV_API void iupfltkInputDrawCue(Fl_Input* input, Ihandle* ih)
 {
   if (input->size() != 0 || Fl::focus() == input) return;
   const char* cue = iupAttribGet(ih, "CUEBANNER");
@@ -376,7 +376,7 @@ public:
   void draw() override
   {
     Fl_Input::draw();
-    fltkInputDrawCue(this, iup_handle);
+    iupfltkInputDrawCue(this, iup_handle);
   }
 
   int handle(int event) override
@@ -445,7 +445,7 @@ public:
   void draw() override
   {
     Fl_Secret_Input::draw();
-    fltkInputDrawCue(this, iup_handle);
+    iupfltkInputDrawCue(this, iup_handle);
   }
 
   int handle(int event) override

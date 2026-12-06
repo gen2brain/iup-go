@@ -2608,9 +2608,18 @@ static int winuiListSetCueBannerAttrib(Ihandle* ih, const char* value)
     return 1;
 
   hstring text = value ? iupwinuiStringToHString(value) : hstring{};
-  TextBox tb = winuiListGetTextBox(ih);
-  if (tb)
-    tb.PlaceholderText(text);
+  if (ih->data->is_dropdown)
+  {
+    auto comboBox = winuiGetHandle<ComboBox>(ih);
+    if (comboBox)
+      comboBox.PlaceholderText(text);
+  }
+  else
+  {
+    TextBox tb = winuiListGetTextBox(ih);
+    if (tb)
+      tb.PlaceholderText(text);
+  }
 
   return 1;
 }

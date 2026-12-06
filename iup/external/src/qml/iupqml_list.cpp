@@ -1518,6 +1518,18 @@ static int qmlListMapMethod(Ihandle* ih)
       data->edit = iupqmlGetItemProperty(combo, "contentItem");
       if (data->edit)
       {
+        QQuickItem* cue = iupqmlCreateItem(IUPQML_IMPORTS "import QtQuick.Controls.impl\n"
+          "PlaceholderText { x: parent ? parent.leftPadding : 0; y: parent ? parent.topPadding : 0\n"
+          "  width: parent ? parent.width - parent.leftPadding - parent.rightPadding : 0\n"
+          "  height: parent ? parent.height - parent.topPadding - parent.bottomPadding : 0\n"
+          "  text: parent ? parent.placeholderText : \"\"; font: parent ? parent.font : Qt.application.font\n"
+          "  color: parent ? parent.palette.placeholderText : \"gray\"; verticalAlignment: parent ? parent.verticalAlignment : Text.AlignVCenter\n"
+          "  visible: parent ? !parent.length && !parent.preeditText : false; elide: Text.ElideRight }");
+        if (cue)
+        {
+          cue->setParentItem(data->edit);
+          cue->setParent(data->edit);
+        }
         data->edit->installEventFilter(new IupQmlListEditFilter(data->edit, ih));
         iupqmlConnect(data->edit, "textEdited()", [ih](void**) {
           if (iupAttribGet(ih, "_IUPQML_DISABLE_TEXT_CB") || iupAttribGet(ih, "_IUPLIST_IGNORE_ACTION"))

@@ -388,16 +388,24 @@ public:
   IupFltkInputChoice(int x, int y, int w, int h, Ihandle* ih)
     : Fl_Input_Choice(x, y, w, h), iup_handle(ih), iup_focused(false) {}
 
+  void draw() override
+  {
+    Fl_Input_Choice::draw();
+    iupfltkInputDrawCue(input(), iup_handle);
+  }
+
   int handle(int event) override
   {
     if (event == FL_FOCUS && !iup_focused)
     {
       iup_focused = true;
+      redraw();
       iupfltkFocusInOutEvent(this, iup_handle, FL_FOCUS);
     }
     else if (event == FL_UNFOCUS && iup_focused)
     {
       iup_focused = false;
+      redraw();
       iupfltkFocusInOutEvent(this, iup_handle, FL_UNFOCUS);
     }
     /* InputMenuButton is private; intercept at group level when event targets the button child. */
@@ -431,6 +439,12 @@ public:
 
   IupFltkListInput(int x, int y, int w, int h, Ihandle* ih)
     : Fl_Input(x, y, w, h), iup_handle(ih) {}
+
+  void draw() override
+  {
+    Fl_Input::draw();
+    iupfltkInputDrawCue(this, iup_handle);
+  }
 
   int handle(int event) override
   {
@@ -1617,6 +1631,22 @@ static char* fltkListGetReadOnlyAttrib(Ihandle* ih)
   return nullptr;
 }
 
+static int fltkListSetCueBannerAttrib(Ihandle* ih, const char* value)
+{
+  (void)value;
+  if (!ih->data->has_editbox)
+    return 0;
+  if (ih->data->is_dropdown)
+    reinterpret_cast<Fl_Widget*>(ih->handle)->redraw();
+  else
+  {
+    Fl_Input* edit = fltkListGetEditBox(ih);
+    if (edit)
+      edit->redraw();
+  }
+  return 1;
+}
+
 static int fltkListSetReadOnlyAttrib(Ihandle* ih, const char* value)
 {
   Fl_Input* edit = fltkListGetEditBox(ih);
@@ -2253,6 +2283,7 @@ extern "C" IUP_SDK_API void iupdrvListInitClass(Iclass* ic)
   iupClassRegisterAttribute(ic, "INSERT", nullptr, fltkListSetInsertAttrib, nullptr, nullptr, IUPAF_WRITEONLY|IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "APPEND", nullptr, fltkListSetAppendAttrib, nullptr, nullptr, IUPAF_WRITEONLY|IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "READONLY", fltkListGetReadOnlyAttrib, fltkListSetReadOnlyAttrib, nullptr, nullptr, IUPAF_DEFAULT);
+  iupClassRegisterAttribute(ic, "CUEBANNER", nullptr, fltkListSetCueBannerAttrib, nullptr, nullptr, IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "CLIPBOARD", nullptr, fltkListSetClipboardAttrib, nullptr, nullptr, IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "SCROLLTO", nullptr, fltkListSetScrollToAttrib, nullptr, nullptr, IUPAF_WRITEONLY|IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "SCROLLTOPOS", nullptr, fltkListSetScrollToPosAttrib, nullptr, nullptr, IUPAF_WRITEONLY|IUPAF_NO_INHERIT);

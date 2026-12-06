@@ -527,6 +527,21 @@ static void androidListSetEditSelectionImpl(Ihandle* ih, int start, int end)
   (*jni_env)->DeleteLocalRef(jni_env, cls);
 }
 
+static int androidListSetCueBannerAttrib(Ihandle* ih, const char* value)
+{
+  if (!ih->handle) return 1;
+  if (!ih->data->has_editbox) return 0;
+  JNIEnv* jni_env = iupAndroid_GetEnvThreadSafe();
+  jclass cls = IUPJNI_FindClass(IupListHelper, jni_env, "io/github/gen2brain/iupgo/IupListHelper");
+  jmethodID m = (*jni_env)->GetStaticMethodID(jni_env, cls, "setEditCueBanner", "(Landroid/view/View;Ljava/lang/String;)V");
+  jstring j_string = iupAndroid_NewStringUTF(jni_env, value ? value : "");
+  (*jni_env)->CallStaticVoidMethod(jni_env, cls, m, (jobject)ih->handle, j_string);
+  iupAndroid_CheckException(jni_env, "IupListHelper.setEditCueBanner");
+  (*jni_env)->DeleteLocalRef(jni_env, j_string);
+  (*jni_env)->DeleteLocalRef(jni_env, cls);
+  return 1;
+}
+
 static int androidListSetSelectionAttrib(Ihandle* ih, const char* value)
 {
   if (!ih->handle) return 1;
@@ -836,6 +851,7 @@ IUP_SDK_API void iupdrvListInitClass(Iclass* ic)
   iupClassRegisterAttribute(ic, "TOPITEM", NULL, androidListSetTopItemAttrib, NULL, NULL, IUPAF_WRITEONLY|IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "FASTSCROLL", NULL, androidListSetFastScrollAttrib, NULL, NULL, IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "SELECTION", androidListGetSelectionAttrib, androidListSetSelectionAttrib, NULL, NULL, IUPAF_NO_INHERIT);
+  iupClassRegisterAttribute(ic, "CUEBANNER", NULL, androidListSetCueBannerAttrib, NULL, NULL, IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "SELECTIONPOS", androidListGetSelectionPosAttrib, androidListSetSelectionPosAttrib, NULL, NULL, IUPAF_NO_INHERIT);
 
   iupClassRegisterAttribute(ic, "CARET", androidListGetCaretAttrib, androidListSetCaretAttrib, NULL, NULL, IUPAF_NO_SAVE|IUPAF_NO_INHERIT);

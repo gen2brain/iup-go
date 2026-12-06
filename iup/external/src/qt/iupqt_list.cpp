@@ -1431,24 +1431,6 @@ static int qtListSetVisibleItemsAttrib(Ihandle* ih, const char* value)
   return 1;
 }
 
-static int qtListSetCueBannerAttrib(Ihandle* ih, const char* value)
-{
-  if (ih->data->has_editbox && ih->data->is_dropdown)
-  {
-    auto* combo = reinterpret_cast<QComboBox*>(ih->handle);
-    QLineEdit* edit = combo->lineEdit();
-    if (edit)
-    {
-      if (value)
-        edit->setPlaceholderText(QString::fromUtf8(value));
-      else
-        edit->setPlaceholderText(QString());
-    }
-  }
-  return 1;
-}
-
-
 static QLineEdit* qtListGetEditBox(Ihandle* ih)
 {
   if (!ih->data->has_editbox)
@@ -1463,6 +1445,14 @@ static QLineEdit* qtListGetEditBox(Ihandle* ih)
   {
     return reinterpret_cast<QLineEdit*>(iupAttribGet(ih, "_IUPQT_EDIT"));
   }
+}
+
+static int qtListSetCueBannerAttrib(Ihandle* ih, const char* value)
+{
+  QLineEdit* edit = qtListGetEditBox(ih);
+  if (edit)
+    edit->setPlaceholderText(value ? QString::fromUtf8(value) : QString());
+  return 1;
 }
 
 static char* qtListGetSelectedTextAttrib(Ihandle* ih)

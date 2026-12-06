@@ -2470,6 +2470,9 @@
       case 'listeditreadonly': {
         if (el && el.__iupVal) el.__iupVal.readOnly = !!c.ro;
       } break;
+      case 'listeditplaceholder': {
+        if (el && el.__iupVal) el.__iupVal.placeholder = c.value;
+      } break;
       case 'listeditmaxlen': {
         if (el && el.__iupVal) { if (c.n > 0) el.__iupVal.maxLength = c.n; else el.__iupVal.removeAttribute('maxlength'); }
       } break;

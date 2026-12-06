@@ -293,6 +293,31 @@ private:
   BHandler* fControl;
 };
 
+IUP_DRV_API void iuphaikuDrawCueBanner(BTextControl* control, Ihandle* ih, BRect updateRect)
+{
+  const char* cue = iupAttribGet(ih, "CUEBANNER");
+  if (!cue || !cue[0]) return;
+  if (control->TextLength() != 0) return;
+  BTextView* tv = control->TextView();
+  if (!tv || tv->IsFocus()) return;
+
+  BRect tf = tv->Frame();
+  if (!tf.Intersects(updateRect)) return;
+
+  BFont font;
+  rgb_color text_color;
+  tv->GetFontAndColor(0, &font, &text_color);
+  control->SetFont(&font);
+  control->SetHighColor(mix_color(text_color, tv->ViewColor(), 128));
+  control->SetLowColor(B_TRANSPARENT_COLOR);
+
+  font_height fh;
+  font.GetHeight(&fh);
+  BPoint p(tf.left + ceilf(be_control_look->DefaultLabelSpacing() / 2.0f),
+           tf.top + ceilf((tf.Height() + 1 - fh.ascent - fh.descent) / 2.0f) + fh.ascent);
+  control->DrawString(cue, p);
+}
+
 class IupHaikuTextControl : public BTextControl
 {
 public:
@@ -403,28 +428,8 @@ public:
 
   void DrawAfterChildren(BRect updateRect) override
   {
-    if (!fIhandle) return;
-    const char* cue = iupAttribGet(fIhandle, "CUEBANNER");
-    if (!cue || !cue[0]) return;
-    if (TextLength() != 0) return;
-    BTextView* tv = TextView();
-    if (!tv || tv->IsFocus()) return;
-
-    BRect tf = tv->Frame();
-    if (!tf.Intersects(updateRect)) return;
-
-    BFont font;
-    rgb_color text_color;
-    tv->GetFontAndColor(0, &font, &text_color);
-    SetFont(&font);
-    SetHighColor(mix_color(text_color, tv->ViewColor(), 128));
-    SetLowColor(B_TRANSPARENT_COLOR);
-
-    font_height fh;
-    font.GetHeight(&fh);
-    BPoint p(tf.left + ceilf(be_control_look->DefaultLabelSpacing() / 2.0f),
-             tf.top + ceilf((tf.Height() + 1 - fh.ascent - fh.descent) / 2.0f) + fh.ascent);
-    DrawString(cue, p);
+    if (fIhandle)
+      iuphaikuDrawCueBanner(this, fIhandle, updateRect);
   }
 
   /* Clear the modification message around programmatic SetText so VALUECHANGED_CB stays user-only. */

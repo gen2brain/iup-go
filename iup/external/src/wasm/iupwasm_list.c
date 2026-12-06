@@ -129,6 +129,10 @@ EM_JS(void, iupwasmJsListSetText, (int id, const char* str), {
   globalThis.__iupApply({ op: 'listsettext', id: id, str: UTF8ToString(str) });
 })
 
+EM_JS(void, iupwasmJsListSetPlaceholder, (int id, const char* v), {
+  globalThis.__iupApply({ op: 'listeditplaceholder', id: id, value: UTF8ToString(v) });
+})
+
 EM_JS(char*, iupwasmJsListGetText, (int id), {
   var s;
   if (typeof document === 'undefined') s = globalThis.__iupReadSync({ op: 'listtext', id: id });
@@ -979,6 +983,14 @@ static int wasmListSetFitImageAttrib(Ihandle* ih, const char* value)
   return 1;
 }
 
+static int wasmListSetCueBannerAttrib(Ihandle* ih, const char* value)
+{
+  int id = iupwasmIdOf(ih);
+  if (id && ih->data->has_editbox)
+    iupwasmJsListSetPlaceholder(id, value ? value : "");
+  return 1;
+}
+
 static int wasmListSetReadOnlyAttrib(Ihandle* ih, const char* value)
 {
   int id = iupwasmIdOf(ih);
@@ -1294,6 +1306,7 @@ IUP_SDK_API void iupdrvListInitClass(Iclass* ic)
   ic->LayoutUpdate = wasmListLayoutUpdateMethod;
 
   iupClassRegisterAttribute(ic, "READONLY", NULL, wasmListSetReadOnlyAttrib, NULL, NULL, IUPAF_NO_DEFAULTVALUE | IUPAF_NO_INHERIT);
+  iupClassRegisterAttribute(ic, "CUEBANNER", NULL, wasmListSetCueBannerAttrib, NULL, NULL, IUPAF_NO_DEFAULTVALUE | IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "SCROLLVISIBLE", iupwasmGetScrollVisibleAttrib, NULL, NULL, NULL, IUPAF_READONLY | IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "NC", NULL, wasmListSetNCAttrib, NULL, NULL, IUPAF_NOT_MAPPED | IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "APPEND", NULL, wasmListSetAppendAttribSilent, NULL, NULL, IUPAF_WRITEONLY | IUPAF_NO_INHERIT);

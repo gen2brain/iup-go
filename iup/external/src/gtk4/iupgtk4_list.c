@@ -1425,6 +1425,15 @@ static int gtk4ListSetClipboardAttrib(Ihandle* ih, const char* value)
   return 0;
 }
 
+static int gtk4ListSetCueBannerAttrib(Ihandle* ih, const char* value)
+{
+  if (!ih->data->has_editbox)
+    return 0;
+
+  gtk_entry_set_placeholder_text((GtkEntry*)iupAttribGet(ih, "_IUPGTK4_ENTRY"), iupgtk4StrConvertToSystem(value));
+  return 1;
+}
+
 static int gtk4ListSetReadOnlyAttrib(Ihandle* ih, const char* value)
 {
   GtkEntry* entry;
@@ -2786,6 +2795,7 @@ IUP_SDK_API void iupdrvListInitClass(Iclass* ic)
   iupClassRegisterAttribute(ic, "INSERT", NULL, gtk4ListSetInsertAttribRecord, NULL, NULL, IUPAF_NOT_MAPPED|IUPAF_WRITEONLY|IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "APPEND", NULL, gtk4ListSetAppendAttribRecord, NULL, NULL, IUPAF_NOT_MAPPED|IUPAF_WRITEONLY|IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "READONLY", gtk4ListGetReadOnlyAttrib, gtk4ListSetReadOnlyAttrib, NULL, NULL, IUPAF_DEFAULT);
+  iupClassRegisterAttribute(ic, "CUEBANNER", NULL, gtk4ListSetCueBannerAttrib, NULL, NULL, IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "NC", iupListGetNCAttrib, gtk4ListSetNCAttrib, NULL, NULL, IUPAF_NOT_MAPPED);
   iupClassRegisterAttribute(ic, "CLIPBOARD", NULL, gtk4ListSetClipboardAttrib, NULL, NULL, IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "SCROLLTO", NULL, gtk4ListSetScrollToAttribRecord, NULL, NULL, IUPAF_WRITEONLY|IUPAF_NO_INHERIT);
