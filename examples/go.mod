@@ -5,7 +5,7 @@ go 1.25.0
 require (
 	github.com/gen2brain/folio v0.3.1
 	github.com/gen2brain/gl v0.1.6
-	github.com/gen2brain/iup-go/iup v0.41.1
+	github.com/gen2brain/iup-go/iup v0.42.0
 )
 
 require (
