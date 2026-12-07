@@ -6,9 +6,9 @@ const (
 	NAME           = "IUP - Portable User Interface"
 	DESCRIPTION    = "Multi-platform Toolkit for Building Graphical User Interfaces"
 	COPYRIGHT      = "Copyright (C) 1994-2025 Tecgraf/PUC-Rio, 2022-2026 gen2brain"
-	VERSION        = "4.1.1"
-	VERSION_NUMBER = 401001
-	VERSION_DATE   = "2026/12/01"
+	VERSION        = "4.2.0"
+	VERSION_NUMBER = 402000
+	VERSION_DATE   = "2026/12/07"
 )
 
 const (
