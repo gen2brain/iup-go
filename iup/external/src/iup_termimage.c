@@ -1,5 +1,5 @@
 /** \file
- * \brief Terminal Control images: Kitty graphics protocol and sixel.
+ * \brief Terminal Control images: Kitty graphics protocol, sixel and iTerm2 inline images.
  *
  * See Copyright Notice in "iup.h"
  */
@@ -85,6 +85,14 @@ struct _ItermSixel
   int fail;
 };
 
+
+struct _ItermITerm
+{
+  ItermB64 buf;
+  char args[ITERM_OSC_MAX];
+  int active;
+  int multipart;
+};
 
 /* VT340 default color registers, in percent */
 static const unsigned char iterm_sixel_vt340[16][3] = {
@@ -708,6 +716,12 @@ void iupTermImageReset(Iterm* t)
 
   if (t->kitty)
     t->kitty->loading = 0;
+  if (t->iterm)
+  {
+    t->iterm->active = 0;
+    t->iterm->multipart = 0;
+    itermB64Trim(&t->iterm->buf);
+  }
   itermSixelDefaultPalette(t->sixel_palette);
   iupTermScreenDamageAll(t);
 }
@@ -734,6 +748,12 @@ void iupTermImageRelease(Iterm* t)
     free(t->sixel->px);
     free(t->sixel);
     t->sixel = NULL;
+  }
+  if (t->iterm)
+  {
+    free(t->iterm->buf.data);
+    free(t->iterm);
+    t->iterm = NULL;
   }
 }
 
@@ -1623,7 +1643,90 @@ void iupTermSixelByte(Iterm* t, unsigned char c)
   }
 }
 
-/* sixel images live in the cells: text erases them and they are freed with their placement */
+static void itermBilinear(const unsigned char* src, int w, int h, double fx, double fy, unsigned char* out)
+{
+  int x0 = (int)fx, y0 = (int)fy, x1, y1, c;
+  double ax, ay, acc[4] = { 0, 0, 0, 0 };
+  const unsigned char* taps[4];
+  double weights[4];
+  int k;
+
+  if (x0 > w - 1) x0 = w - 1;
+  if (y0 > h - 1) y0 = h - 1;
+  x1 = x0 + 1 < w ? x0 + 1 : x0;
+  y1 = y0 + 1 < h ? y0 + 1 : y0;
+  ax = fx - x0;
+  ay = fy - y0;
+  taps[0] = src + ((size_t)y0 * w + x0) * 4;
+  taps[1] = src + ((size_t)y0 * w + x1) * 4;
+  taps[2] = src + ((size_t)y1 * w + x0) * 4;
+  taps[3] = src + ((size_t)y1 * w + x1) * 4;
+  weights[0] = (1 - ax) * (1 - ay);
+  weights[1] = ax * (1 - ay);
+  weights[2] = (1 - ax) * ay;
+  weights[3] = ax * ay;
+
+  for (k = 0; k < 4; k++)
+  {
+    double a = taps[k][3] * weights[k];
+    acc[0] += taps[k][0] * a;
+    acc[1] += taps[k][1] * a;
+    acc[2] += taps[k][2] * a;
+    acc[3] += a;
+  }
+  for (c = 0; c < 3; c++)
+    out[c] = (unsigned char)(acc[3] > 0 ? acc[c] / acc[3] + 0.5 : 0);
+  out[3] = (unsigned char)(acc[3] + 0.5);
+}
+
+/* cell images are kept at their display size, so text erases exactly the pixels under a cell */
+static unsigned char* itermResample(const unsigned char* src, int w, int h, int dw, int dh)
+{
+  unsigned char* dst = (unsigned char*)malloc((size_t)dw * dh * 4);
+  int x, y;
+
+  if (!dst)
+    return NULL;
+
+  for (y = 0; y < dh; y++)
+  {
+    int sy0 = (int)((double)y * h / dh), sy1 = (int)((double)(y + 1) * h / dh);
+    if (sy1 <= sy0) sy1 = sy0 + 1;
+    for (x = 0; x < dw; x++)
+    {
+      unsigned char* out = dst + ((size_t)y * dw + x) * 4;
+      int sx0 = (int)((double)x * w / dw), sx1 = (int)((double)(x + 1) * w / dw);
+      if (sx1 <= sx0) sx1 = sx0 + 1;
+
+      if (dw >= w || dh >= h)
+        itermBilinear(src, w, h, ((x + 0.5) * w / dw) - 0.5 < 0 ? 0 : ((x + 0.5) * w / dw) - 0.5,
+                      ((y + 0.5) * h / dh) - 0.5 < 0 ? 0 : ((y + 0.5) * h / dh) - 0.5, out);
+      else
+      {
+        double r = 0, g = 0, b = 0, a = 0;
+        int sx, sy, n = 0;
+        for (sy = sy0; sy < sy1; sy++)
+        {
+          const unsigned char* px = src + ((size_t)sy * w + sx0) * 4;
+          for (sx = sx0; sx < sx1; sx++, px += 4, n++)
+          {
+            r += px[0] * px[3];
+            g += px[1] * px[3];
+            b += px[2] * px[3];
+            a += px[3];
+          }
+        }
+        out[0] = (unsigned char)(a > 0 ? r / a + 0.5 : 0);
+        out[1] = (unsigned char)(a > 0 ? g / a + 0.5 : 0);
+        out[2] = (unsigned char)(a > 0 ? b / a + 0.5 : 0);
+        out[3] = (unsigned char)(a / n + 0.5);
+      }
+    }
+  }
+  return dst;
+}
+
+/* sixel and iTerm2 images live in the cells: text erases them and they are freed with their placement */
 static void itermCellPlace(Iterm* t, unsigned char* rgba, int w, int h, int pix_w, int pix_h, int row, int col, int move, int right)
 {
   int cw = itermImgCellW(t), ch = itermImgCellH(t), rows, cols, i;
@@ -1638,6 +1741,12 @@ static void itermCellPlace(Iterm* t, unsigned char* rgba, int w, int h, int pix_
   {
     free(rgba);
     rgba = NULL;
+  }
+  else if (pix_w != w || pix_h != h)
+  {
+    unsigned char* scaled = itermResample(rgba, w, h, pix_w, pix_h);
+    free(rgba);
+    rgba = scaled;
   }
 
   if (rgba)
@@ -1770,6 +1879,191 @@ void iupTermSixelCancel(Iterm* t)
 }
 
 /*****************************************************************************/
+
+static ItermITerm* itermITermGet(Iterm* t)
+{
+  if (!t->iterm)
+    t->iterm = (ItermITerm*)calloc(1, sizeof(ItermITerm));
+  return t->iterm;
+}
+
+static void itermITermArgs(ItermITerm* it, const char* args, int len)
+{
+  if (len < 0)
+    len = 0;
+  if (len > ITERM_OSC_MAX - 1)
+    len = ITERM_OSC_MAX - 1;
+  memcpy(it->args, args, (size_t)len);
+  it->args[len] = 0;
+}
+
+static const char* itermITermArg(ItermITerm* it, const char* key, char* value, int max)
+{
+  size_t klen = strlen(key);
+  const char* s = it->args;
+  while (*s)
+  {
+    const char* end = strchr(s, ';');
+    size_t len = end ? (size_t)(end - s) : strlen(s);
+    if (len > klen && strncmp(s, key, klen) == 0 && s[klen] == '=')
+    {
+      size_t vlen = len - klen - 1;
+      if (vlen > (size_t)max - 1)
+        vlen = (size_t)max - 1;
+      memcpy(value, s + klen + 1, vlen);
+      value[vlen] = 0;
+      return value;
+    }
+    if (!end)
+      break;
+    s = end + 1;
+  }
+  return NULL;
+}
+
+static int itermITermSize(const char* value, int cell, int screen)
+{
+  char* end;
+  double v;
+  if (!value || !value[0] || strcmp(value, "auto") == 0)
+    return -1;
+  v = strtod(value, &end);
+  if (!(v > 0))
+    return -1;
+  if (strcmp(end, "%") == 0)
+    v = v * screen / 100.0;
+  else if (strcmp(end, "px") != 0)
+    v = v * cell;
+  return v > 1000000 ? 1000000 : (int)(v + 0.5);
+}
+
+static void itermITermShow(Iterm* t, ItermITerm* it)
+{
+  char value[64];
+  unsigned int sw, sh;
+  int w = 0, h = 0, pw, ph, cw = itermImgCellW(t), ch = itermImgCellH(t), preserve = 1;
+  unsigned char* rgba;
+
+  if (!t->graphics || it->buf.overflow || !t->cb.decode || it->buf.len > 0x7FFFFFFF)
+    return;
+  if (!itermITermArg(it, "inline", value, sizeof(value)) || atoi(value) != 1)
+    return;
+  if (!itermImageSniff(it->buf.data, it->buf.len, &sw, &sh) || sw == 0 || sh == 0 ||
+      sw > ITERM_IMG_MAXDIM || sh > ITERM_IMG_MAXDIM || (double)sw * sh * 4 > t->img_quota)
+    return;
+
+  rgba = t->cb.decode(t->cb_user, it->buf.data, (int)it->buf.len, &w, &h);
+  if (!rgba)
+    return;
+  if (w <= 0 || h <= 0 || w > ITERM_IMG_MAXDIM || h > ITERM_IMG_MAXDIM)
+  {
+    free(rgba);
+    return;
+  }
+
+  if (itermITermArg(it, "preserveAspectRatio", value, sizeof(value)) && atoi(value) == 0)
+    preserve = 0;
+  pw = itermITermSize(itermITermArg(it, "width", value, sizeof(value)), cw, t->cols * cw);
+  ph = itermITermSize(itermITermArg(it, "height", value, sizeof(value)), ch, t->rows * ch);
+
+  if (pw < 0 && ph < 0)
+  {
+    pw = w;
+    ph = h;
+  }
+  else if (pw < 0)
+    pw = preserve ? (int)((double)w * ph / h > 1e6 ? 1e6 : (double)w * ph / h + 0.5) : w;
+  else if (ph < 0)
+    ph = preserve ? (int)((double)h * pw / w > 1e6 ? 1e6 : (double)h * pw / w + 0.5) : h;
+  else if (preserve)
+  {
+    double scale = (double)pw / w < (double)ph / h ? (double)pw / w : (double)ph / h;
+    pw = (int)(w * scale + 0.5);
+    ph = (int)(h * scale + 0.5);
+  }
+  if (pw > ITERM_IMG_MAXDIM || ph > ITERM_IMG_MAXDIM)
+  {
+    double scale = pw > ph ? (double)ITERM_IMG_MAXDIM / pw : (double)ITERM_IMG_MAXDIM / ph;
+    pw = (int)(pw * scale);
+    ph = (int)(ph * scale);
+  }
+  if (pw < 1) pw = 1;
+  if (ph < 1) ph = 1;
+
+  itermCellPlace(t, rgba, w, h, pw, ph, t->cy, t->cx, 1, 1);
+}
+
+static int itermITermWanted(Iterm* t, ItermITerm* it)
+{
+  char value[16];
+  return t->graphics && t->cb.decode && itermITermArg(it, "inline", value, sizeof(value)) && atoi(value) == 1;
+}
+
+void iupTermITermFile(Iterm* t, const char* args, int len)
+{
+  ItermITerm* it = itermITermGet(t);
+  if (!it)
+    return;
+  itermB64Trim(&it->buf);
+  itermITermArgs(it, args, len);
+  it->multipart = 0;
+  it->active = itermITermWanted(t, it);
+}
+
+void iupTermITermMultipart(Iterm* t, const char* args, int len)
+{
+  ItermITerm* it = itermITermGet(t);
+  if (!it)
+    return;
+  itermB64Trim(&it->buf);
+  itermITermArgs(it, args, len);
+  it->multipart = itermITermWanted(t, it);
+  it->active = 0;
+}
+
+void iupTermITermPart(Iterm* t)
+{
+  ItermITerm* it = t->iterm;
+  if (it)
+    it->active = it->multipart;
+}
+
+void iupTermITermByte(Iterm* t, unsigned char c)
+{
+  ItermITerm* it = t->iterm;
+  if (it && it->active)
+    itermB64Byte(t, &it->buf, c);
+}
+
+void iupTermITermEnd(Iterm* t, int cancel)
+{
+  ItermITerm* it = t->iterm;
+  if (!it)
+    return;
+  if (cancel)
+  {
+    it->multipart = 0;
+    it->active = 0;
+    itermB64Trim(&it->buf);
+    return;
+  }
+  if (it->active && !it->multipart)
+  {
+    itermITermShow(t, it);
+    itermB64Trim(&it->buf);
+  }
+  it->active = 0;
+}
+
+void iupTermITermFileEnd(Iterm* t)
+{
+  ItermITerm* it = t->iterm;
+  if (!it || !it->multipart)
+    return;
+  itermITermShow(t, it);
+  it->multipart = 0;
+  itermB64Trim(&it->buf);
+}
 
 /* lines moved down inside a scroll region with margins: image rows pushed past the bottom margin are cut */
 void iupTermImageClipBottom(Iterm* t)

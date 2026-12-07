@@ -20,7 +20,8 @@ enum {
   IPSTATE_DCS,
   IPSTATE_SIXEL,
   IPSTATE_APC,
-  IPSTATE_KITTY
+  IPSTATE_KITTY,
+  IPSTATE_ITERM
 };
 
 /* DEC Special Graphics, 0x5F..0x7E */
@@ -605,6 +606,19 @@ static void itermOscDispatch(Iterm* t)
       }
     }
     break;
+  case 1337:
+    if (strncmp(t->osc_buf, "MultipartFile=", 14) == 0)
+      iupTermITermMultipart(t, t->osc_buf + 14, t->osc_len - 14);
+    else if (strcmp(t->osc_buf, "FileEnd") == 0)
+      iupTermITermFileEnd(t);
+    else if (strcmp(t->osc_buf, "ReportCellSize") == 0)
+    {
+      sprintf(buf, "\033]1337;ReportCellSize=%d.0;%d.0;1.0\033\\", t->cell_h > 0 ? t->cell_h : 16, t->cell_w > 0 ? t->cell_w : 8);
+      itermRespond(t, buf);
+    }
+    else if (strcmp(t->osc_buf, "Capabilities") == 0)
+      itermRespond(t, t->graphics ? "\033]1337;Capabilities=T3MBFGsSyHSx\033\\" : "\033]1337;Capabilities=T3MBFGsSyH\033\\");
+    break;
   case 52:
     {
       /* the payload is base64 and can fill the OSC buffer, so decode in place of the encoded text */
@@ -1020,8 +1034,52 @@ static void itermByte(Iterm* t, unsigned char c)
       else if (t->osc_len < ITERM_OSC_MAX - 1)
         t->osc_buf[t->osc_len++] = (char)c;
     }
-    else if (t->osc_len < ITERM_OSC_MAX - 1)
-      t->osc_buf[t->osc_len++] = (char)c;
+    else if (t->osc_cmd == 1337 && c == ':' && t->osc_len >= 5 && memcmp(t->osc_buf, "File=", 5) == 0)
+    {
+      iupTermITermFile(t, t->osc_buf + 5, t->osc_len - 5);
+      t->pstate = IPSTATE_ITERM;
+    }
+    else
+    {
+      if (t->osc_len < ITERM_OSC_MAX - 1)
+        t->osc_buf[t->osc_len++] = (char)c;
+      if (t->osc_cmd == 1337 && t->osc_len == 9 && memcmp(t->osc_buf, "FilePart=", 9) == 0)
+      {
+        iupTermITermPart(t);
+        t->pstate = IPSTATE_ITERM;
+      }
+    }
+    break;
+
+  case IPSTATE_ITERM:
+    if (t->osc_esc)
+    {
+      t->osc_esc = 0;
+      t->pstate = IPSTATE_GROUND;
+      if (c == '\\')
+        iupTermITermEnd(t, 0);
+      else
+      {
+        iupTermITermEnd(t, 1);
+        t->pstate = IPSTATE_ESC;
+        itermByte(t, c);
+      }
+      break;
+    }
+    if (c == 0x1B)
+      t->osc_esc = 1;
+    else if (c == 0x07)
+    {
+      t->pstate = IPSTATE_GROUND;
+      iupTermITermEnd(t, 0);
+    }
+    else if (c == 0x18 || c == 0x1A)
+    {
+      t->pstate = IPSTATE_GROUND;
+      iupTermITermEnd(t, 1);
+    }
+    else
+      iupTermITermByte(t, c);
     break;
 
   case IPSTATE_DCS:

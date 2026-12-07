@@ -143,6 +143,7 @@ typedef struct _ItermPlacement
 
 typedef struct _ItermKitty ItermKitty;
 typedef struct _ItermSixel ItermSixel;
+typedef struct _ItermITerm ItermITerm;
 
 typedef struct _ItermCallbacks
 {
@@ -218,6 +219,7 @@ typedef struct _Iterm
   int img_cells, img_maxrows;
   ItermKitty* kitty;
   ItermSixel* sixel;
+  ItermITerm* iterm;
   unsigned int sixel_palette[256];
 
   /* parser */
@@ -298,6 +300,12 @@ void iupTermSixelStart(Iterm* t, const int* params, int count);
 void iupTermSixelByte(Iterm* t, unsigned char c);
 void iupTermSixelEnd(Iterm* t);
 void iupTermSixelCancel(Iterm* t);
+void iupTermITermFile(Iterm* t, const char* args, int len);
+void iupTermITermMultipart(Iterm* t, const char* args, int len);
+void iupTermITermPart(Iterm* t);
+void iupTermITermByte(Iterm* t, unsigned char c);
+void iupTermITermEnd(Iterm* t, int cancel);
+void iupTermITermFileEnd(Iterm* t);
 void iupTermImageClipBottom(Iterm* t);
 
 /* iup_termparse.c */
