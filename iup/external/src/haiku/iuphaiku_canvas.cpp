@@ -326,7 +326,7 @@ public:
             B_WILL_DRAW | B_FRAME_EVENTS | B_FULL_UPDATE_ON_RESIZE | B_NAVIGABLE),
       fIhandle(ih)
   {
-    SetViewUIColor(B_PANEL_BACKGROUND_COLOR);
+    SetViewColor(B_TRANSPARENT_COLOR);
   }
 
   void SetIhandle(Ihandle* ih) { fIhandle = ih; }
@@ -639,9 +639,7 @@ static int haikuCanvasSetBgColorAttrib(Ihandle* ih, const char* value)
   if (!canvas) return 1;
   unsigned char r, g, b;
   if (!iupStrToRGB(value, &r, &g, &b)) return 1;
-  rgb_color c = { r, g, b, 255 };
   LooperLockGuard guard(canvas->Looper());
-  canvas->SetViewColor(c);
   canvas->Invalidate();
   return 1;
 }
