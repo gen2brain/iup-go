@@ -140,7 +140,7 @@ func GetAttribute(ih Ihandle, name string) string {
 	return iupGetAttribute(uintptr(ih), name)
 }
 
-// GetBytes returns a copy of a clipboard data attribute (FORMATDATA, NATIVEVECTORIMAGE), FORMATDATASIZE bytes long.
+// GetBytes returns a copy of a binary attribute, as many bytes as its size attribute: name+"SIZE", FORMATDATASIZE for NATIVEVECTORIMAGE.
 //
 // https://gen2brain.github.io/iup-go/elem/iup_clipboard.html
 func GetBytes(ih Ihandle, name string) []byte {
@@ -151,7 +151,7 @@ func GetBytes(ih Ihandle, name string) []byte {
 		return nil
 	}
 
-	size := GetInt(ih, "FORMATDATASIZE")
+	size := GetInt(ih, bytesSizeName(name))
 	if size <= 0 {
 		return nil
 	}
@@ -159,13 +159,13 @@ func GetBytes(ih Ihandle, name string) []byte {
 	return bytes.Clone(unsafe.Slice((*byte)(goPtr(ptr)), size))
 }
 
-// SetBytes sets FORMATDATASIZE to the data length and stores data in a clipboard data attribute (FORMATDATA, NATIVEVECTORIMAGE).
+// SetBytes sets the size attribute (name+"SIZE", FORMATDATASIZE for NATIVEVECTORIMAGE) to the data length, then the binary attribute.
 //
 // https://gen2brain.github.io/iup-go/elem/iup_clipboard.html
 func SetBytes(ih Ihandle, name string, data []byte) {
 	checkUIThread()
 
-	iupSetInt(uintptr(ih), "FORMATDATASIZE", int32(len(data)))
+	iupSetInt(uintptr(ih), bytesSizeName(name), int32(len(data)))
 
 	if len(data) == 0 {
 		iupSetAttribute(uintptr(ih), name, 0)
@@ -173,23 +173,6 @@ func SetBytes(ih Ihandle, name string, data []byte) {
 	}
 
 	iupSetAttribute(uintptr(ih), name, uintptr(unsafe.Pointer(&data[0])))
-	runtime.KeepAlive(data)
-}
-
-// SecretStore stores data with an IupSecret element (STORESIZE and STORE).
-//
-// https://gen2brain.github.io/iup-go/elem/iup_secret.html
-func SecretStore(ih Ihandle, data []byte) {
-	checkUIThread()
-
-	iupSetInt(uintptr(ih), "STORESIZE", int32(len(data)))
-
-	if len(data) == 0 {
-		iupSetAttribute(uintptr(ih), "STORE", 0)
-		return
-	}
-
-	iupSetAttribute(uintptr(ih), "STORE", uintptr(unsafe.Pointer(&data[0])))
 	runtime.KeepAlive(data)
 }
 

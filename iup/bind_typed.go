@@ -225,14 +225,14 @@ func rgbBytes(value []any) ([3]uint8, bool) {
 	return c, true
 }
 
-// GetBytes returns a copy of a clipboard data attribute (FORMATDATA, NATIVEVECTORIMAGE), FORMATDATASIZE bytes long.
+// GetBytes returns a copy of a binary attribute, as many bytes as its size attribute: name+"SIZE", FORMATDATASIZE for NATIVEVECTORIMAGE.
 //
 // https://gen2brain.github.io/iup-go/elem/iup_clipboard.html
 func (ih Ihandle) GetBytes(name string) []byte {
 	return GetBytes(ih, name)
 }
 
-// SetBytes sets FORMATDATASIZE to the data length and stores data in a clipboard data attribute (FORMATDATA, NATIVEVECTORIMAGE).
+// SetBytes sets the size attribute (name+"SIZE", FORMATDATASIZE for NATIVEVECTORIMAGE) to the data length, then the binary attribute.
 //
 // https://gen2brain.github.io/iup-go/elem/iup_clipboard.html
 func (ih Ihandle) SetBytes(name string, data []byte) Ihandle {
@@ -316,4 +316,11 @@ func SetClipboardChangedFunc(fn ClipboardChangedFunc) {
 // https://gen2brain.github.io/iup-go/call/iup_hotkey_cb.html
 func SetHotKeyFunc(fn HotKeyFunc) {
 	setTypedFunction("HOTKEY_CB", fn, fn == nil)
+}
+
+func bytesSizeName(name string) string {
+	if name == "NATIVEVECTORIMAGE" {
+		return "FORMATDATASIZE"
+	}
+	return name + "SIZE"
 }

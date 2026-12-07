@@ -50,7 +50,7 @@ func main() {
 
 	store := iup.Button("Store").SetCallback("ACTION", iup.ActionFunc(func(ih iup.Ihandle) int {
 		request()
-		iup.SecretStore(secret, []byte(iup.GetHandle("value").GetAttribute("VALUE")))
+		iup.SetBytes(secret, "STORE", []byte(iup.GetHandle("value").GetAttribute("VALUE")))
 		return iup.DEFAULT
 	}))
 

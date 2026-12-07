@@ -476,17 +476,42 @@ func SetAttributes(ih Ihandle, str string) Ihandle {
 	return ih
 }
 
-// GetBytes returns a copy of a clipboard data attribute (FORMATDATA, NATIVEVECTORIMAGE), FORMATDATASIZE bytes long.
+// GetBytes returns a copy of a binary attribute, as many bytes as its size attribute: name+"SIZE", FORMATDATASIZE for NATIVEVECTORIMAGE.
 //
 // https://gen2brain.github.io/iup-go/elem/iup_clipboard.html
 func GetBytes(ih Ihandle, name string) []byte {
-	return nil
+	ptr := ccall("IupGetAttribute", "number", []interface{}{"number", "string"}, []interface{}{int(ih), name}).Int()
+	if ptr == 0 {
+		return nil
+	}
+
+	size := GetInt(ih, bytesSizeName(name))
+	if size <= 0 {
+		return nil
+	}
+
+	return wasmReadBytes(ptr, size)
 }
 
-// SetBytes sets FORMATDATASIZE to the data length and stores data in a clipboard data attribute (FORMATDATA, NATIVEVECTORIMAGE).
+// SetBytes sets the size attribute (name+"SIZE", FORMATDATASIZE for NATIVEVECTORIMAGE) to the data length, then the binary attribute.
 //
 // https://gen2brain.github.io/iup-go/elem/iup_clipboard.html
 func SetBytes(ih Ihandle, name string, data []byte) {
+	SetAttribute(ih, bytesSizeName(name), len(data))
+
+	if len(data) == 0 {
+		ccall("IupSetAttribute", "", []interface{}{"number", "string", "number"}, []interface{}{int(ih), name, 0})
+		return
+	}
+
+	ptr := wasmMalloc(len(data))
+	if ptr == 0 {
+		return
+	}
+	defer wasmFree(ptr)
+	wasmWriteBytes(ptr, data)
+
+	ccall("IupSetAttribute", "", []interface{}{"number", "string", "number"}, []interface{}{int(ih), name, ptr})
 }
 
 // GetAttribute returns an interface element attribute value.
@@ -638,14 +663,6 @@ func Sensor() Ihandle {
 // https://gen2brain.github.io/iup-go/elem/iup_secret.html
 func Secret() Ihandle {
 	return ccallHandle("IupSecret", nil, nil)
-}
-
-// SecretStore stores data with an IupSecret element (STORESIZE and STORE).
-//
-// https://gen2brain.github.io/iup-go/elem/iup_secret.html
-func SecretStore(ih Ihandle, data []byte) {
-	SetAttribute(ih, "STORESIZE", len(data))
-	SetAttribute(ih, "STORE", string(data))
 }
 
 // Clipboard creates a clipboard access element.
