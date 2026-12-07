@@ -3,7 +3,9 @@
 package main
 
 import (
+	"encoding/binary"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -70,6 +72,52 @@ func main() {
 		}))
 	}
 
+	var phase float64
+	tone := func() {
+		const rate, frames = 44100, 882
+		data := make([]byte, frames*2*2)
+		for i := 0; i < frames; i++ {
+			sample := uint16(int16(8000 * math.Sin(phase)))
+			phase += 2 * math.Pi * 440 / rate
+			binary.LittleEndian.PutUint16(data[i*4:], sample)
+			binary.LittleEndian.PutUint16(data[i*4+2:], sample)
+		}
+		iup.SetBytes(audio, "WRITEDATA", data)
+	}
+
+	toneToggle := iup.Toggle("Tone")
+
+	stream := iup.Timer().SetAttributes("TIME=20")
+	stream.SetCallback("ACTION_CB", iup.TimerActionFunc(func(ih iup.Ihandle) int {
+		if audio.GetAttribute("STREAM") != "YES" {
+			ih.SetAttribute("RUN", "NO")
+			toneToggle.SetAttribute("VALUE", "OFF")
+			return iup.DEFAULT
+		}
+		for audio.GetInt("QUEUED") < 100 {
+			tone()
+		}
+		return iup.DEFAULT
+	}))
+
+	toneToggle.SetCallback("ACTION", iup.ToggleActionFunc(func(ih iup.Ihandle, state int) int {
+		if state == 1 {
+			audio.SetAttribute("SAMPLERATE", 44100)
+			audio.SetAttribute("CHANNELS", 2)
+			audio.SetAttribute("STREAM", "YES")
+			iup.GetHandle("file").SetAttribute("TITLE", "440 Hz tone")
+			iup.GetHandle("info").SetAttribute("TITLE", "2 channels, 44100 Hz, stream")
+			tone()
+			audio.SetAttribute("PLAY", "YES")
+			stream.SetAttribute("RUN", "YES")
+		} else {
+			stream.SetAttribute("RUN", "NO")
+			audio.SetAttribute("STREAM", "NO")
+		}
+		setStatus(audio.GetAttribute("STATE"))
+		return iup.DEFAULT
+	}))
+
 	loop := iup.Toggle("Loop")
 	loop.SetCallback("ACTION", iup.ToggleActionFunc(func(ih iup.Ihandle, state int) int {
 		audio.SetAttribute("LOOP", state)
@@ -134,7 +182,7 @@ func main() {
 
 	dlg := iup.Dialog(
 		iup.Vbox(
-			iup.Hbox(open, action("Play", "PLAY"), action("Pause", "PAUSE"), action("Stop", "STOP"), loop).SetAttributes(`GAP=5, ALIGNMENT=ACENTER`),
+			iup.Hbox(open, action("Play", "PLAY"), action("Pause", "PAUSE"), action("Stop", "STOP"), loop, toneToggle).SetAttributes(`GAP=5, ALIGNMENT=ACENTER`),
 			iup.GridBox(
 				iup.Label("File"), value("file"),
 				iup.Label("Format"), value("info"),
@@ -163,5 +211,6 @@ func main() {
 	}
 
 	timer.Destroy()
+	stream.Destroy()
 	audio.Destroy()
 }
