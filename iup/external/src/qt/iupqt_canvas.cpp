@@ -12,6 +12,7 @@
 #include <QHBoxLayout>
 #include <QWheelEvent>
 #include <QCoreApplication>
+#include <QGuiApplication>
 #include <QVarLengthArray>
 #include <QGesture>
 
