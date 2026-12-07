@@ -5,7 +5,7 @@ It inherits from [IupCanvas](../elem/iup_canvas.md).
 
 The control implements a VT100/xterm compatible screen: UTF-8 text with wide and combining
 characters (up to 4 combining marks per cell), ANSI colors (16, 256 and truecolor), text
-attributes, scroll regions, alternate screen, scrollback history and keyboard input encoding. Applications feed output bytes through WRITE and receive encoded
+attributes, scroll regions, alternate screen, scrollback history, images (Kitty graphics protocol and sixel) and keyboard input encoding. Applications feed output bytes through WRITE and receive encoded
 user input through INPUT_CB. The terminal identifies itself as **xterm-256color**. Text is always UTF-8.
 
 EXEC runs a command on a pseudo-terminal instead. The control then writes the command output
@@ -76,6 +76,14 @@ Defaults are the xterm palette. Also changed by the OSC 4 escape sequence.
 
 **BOLDBRIGHT** (non-inheritable): bold text in one of the colors 0 to 7 (SGR 30 to 37) is drawn with the bright
 color 8 to 15. Can be YES or NO. Default: "NO". Applies to text written after it is set.
+
+**GRAPHICS** (non-inheritable): accepts images from the Kitty graphics protocol and sixel. Can be YES or NO. Default: "YES".
+When NO, the image sequences are consumed and ignored, the device attributes report (DA1) does not announce sixel,
+the Kitty queries get no answer, and the images already shown are removed.
+
+**GRAPHICSMEMORY** (non-inheritable): memory available for decoded images, in megabytes, counted as 4 bytes per pixel. Default: "320".
+When a new image does not fit, the oldest images without a placement are freed first, then the oldest placed images.
+An image larger than the whole quota is refused.
 
 [FGCOLOR](../attrib/iup_fgcolor.md): default text color. Default: "229 229 229".
 
@@ -321,10 +329,10 @@ Supported escape sequences: cursor movement (CUU, CUD, CUF, CUB, CNL, CPL, CHA, 
 VPA, HPR, VPR), erase (ED, EL, ECH), editing (ICH, DCH, IL, DL, REP), scrolling (SU, SD,
 DECSTBM), tabs (HTS, TBC, CHT, CBT), SGR text attributes with 16/256/truecolor, underline styles
 (SGR 4:1 to 4:5, 21) and underline color (SGR 58, 59), save/restore
-cursor (DECSC, DECRC, SCOSC, SCORC), DEC private modes 1, 6, 7, 12, 25, 47, 66, 1047, 1048, 1049,
-1000, 1002, 1003, 1004, 1006, 2004, 2026, 2027, cursor style (DECSCUSR), DEC Special Graphics charset, OSC 0/2 title,
+cursor (DECSC, DECRC, SCOSC, SCORC), DEC private modes 1, 6, 7, 12, 25, 47, 66, 80, 1047, 1048, 1049,
+1000, 1002, 1003, 1004, 1006, 1070, 2004, 2026, 2027, 8452, cursor style (DECSCUSR), DEC Special Graphics charset, OSC 0/2 title,
 OSC 4 palette, OSC 7 current directory, OSC 8 hyperlinks, OSC 10/11 default colors, OSC 52 clipboard (see ALLOWOSC52), OSC 104 palette reset, OSC 133 prompt marks,
-and the reports DSR, CPR, DA1, DA2, XTVERSION, DECRQM and XTWINOPS 18. Unknown sequences are consumed and ignored.
+and the reports DSR, CPR, DA1, DA2, XTVERSION, DECRQM, XTSMGRAPHICS and XTWINOPS 14, 16 and 18. Unknown sequences are consumed and ignored.
 
 While the application holds synchronized output (mode 2026) the screen is not redrawn, for at most one second.
 
@@ -375,6 +383,35 @@ The prompt mark can carry the redraw option of kitty: "redraw=0" (the shell does
 "redraw=last" (only the last line of the prompt is cleared, as bash redraws) or "redraw=1", the default (the whole prompt is cleared).
 A shell context of the systemd context sequence (OSC 3008 with type=shell) is a prompt mark with "redraw=last", and a
 command context (type=command) marks the start of the command output.
+
+Images: the terminal shows images sent with the Kitty graphics protocol and with sixel (see GRAPHICS).
+Images are anchored to the text: they scroll with it into the history, follow it when the terminal is resized,
+and belong to the screen they were drawn on, so leaving the alternate screen removes its images. Erasing the whole
+screen (ED 2) removes the images that intersect it, clearing the history (ED 3) removes the images anchored in the
+history, and RESET removes all images. An image keeps its size in cells when the font changes and is scaled with the
+text. When lines scroll inside a scroll region with margins, the image rows pushed past the margins are cut, except
+the rows that go to the history. Images are limited to 10000x10000 pixels: a larger Kitty image is refused and a
+larger sixel image is cut.
+
+Kitty graphics protocol: transmission of 24 and 32-bit pixels and PNG, directly (t=d, in chunks) or from a file (t=f),
+or from a temporary file that is deleted after reading (t=t); placement, the query (a=q), the delete forms except
+animation frames, and the z-index layers, under the cell backgrounds, under the text and over the text. The path is
+resolved first: a file must be a regular file outside /proc, /sys and /dev, and a temporary file must be in a
+temporary directory (TMPDIR, TEMP, TMP, /tmp or /dev/shm) and have "tty-graphics-protocol" in its name. Compressed
+data (o=z), shared memory (t=s), animation, relative placements and Unicode placeholders are not supported and get
+an error answer, so the program can fall back to other forms. PNG is decoded by
+[IupImageFromBuffer](../func/iup_imagefrombuffer.md), so it is not available in Motif.
+
+Sixel: the image is drawn at the cursor, scrolling the screen when needed, and the cursor ends on the last text
+row of the image, at its first column, as in xterm, or at its right with DEC private mode 8452. Text written or
+erased over an image clears the image under those cells only. Mode 80 (sixel display mode) draws the image at the
+top left corner without moving the cursor, and mode 1070, set by default, gives each image its own color registers.
+The terminal reports 256 color registers. P2=1 leaves the unpainted pixels transparent.
+
+The size of the text area and of a cell are reported by XTWINOPS 14 and 16 and, for EXEC on Linux, BSD and macOS,
+in the pseudo-terminal window size. They are in the drawing units of the control, so on a display with a scale
+factor the images are scaled up with the text. In Windows, the system console (ConPTY) does not pass image sequences from the EXEC
+command, so there images are only shown when written with WRITE or WRITEDATA.
 
 ### Examples
 

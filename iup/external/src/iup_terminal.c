@@ -20,6 +20,7 @@
 #include "iup_attrib.h"
 #include "iup_str.h"
 #include "iup_drv.h"
+#include "iup_image.h"
 #include "iup_drvfont.h"
 #include "iup_stdcontrols.h"
 #include "iup_register.h"
@@ -56,6 +57,7 @@ struct _IcontrolData
   Ihandle* sync_timer;
   Ihandle* size_timer;
   int size_cols, size_rows;
+  int size_cell_w, size_cell_h;
   Ihandle* paint_timer;
   int output_pending;
   int mouse_col, mouse_row;
@@ -1068,38 +1070,11 @@ static void itermDrawCursor(Ihandle* ih, IdrawCanvas* dc)
   }
 }
 
-static int itermRedraw_CB(Ihandle* ih)
+static void itermDrawCells(Ihandle* ih, IdrawCanvas* dc, char* text, unsigned char* marks, unsigned int hl, int pass)
 {
   Iterm* t = &ih->data->term;
-  IdrawCanvas* dc = iupdrvDrawCreateCanvas(ih);
-  int w, h, vr;
-  char* text;
   char font[128];
-  int restore_utf8mode = 0;
-  unsigned char* marks;
-  unsigned int hl = 0;
-
-  ih->data->last_paint = iupdrvGetTickCount();
-
-  /* cell text is always UTF-8 */
-  if (!IupGetInt(NULL, "UTF8MODE"))
-  {
-    IupSetGlobal("UTF8MODE", "YES");
-    restore_utf8mode = 1;
-  }
-
-  iupdrvDrawGetSize(dc, &w, &h);
-  iupdrvDrawRectangle(dc, 0, 0, w - 1, h - 1, itermDrawColor(t->def_bg), IUP_DRAW_FILL, 1);
-
-  text = (char*)malloc(t->cols * ITERM_CELL_TEXT_MAX + 1);
-  if (!text)
-  {
-    iupdrvDrawKillCanvas(dc);
-    return IUP_DEFAULT;
-  }
-  marks = itermFindMarks(ih);
-  if (marks)
-    hl = itermPackColor(iupAttribGetStr(ih, "FINDHLCOLOR"), 0xFFC83C);
+  int vr;
 
   for (vr = 0; vr < t->rows; vr++)
   {
@@ -1140,7 +1115,8 @@ static int itermRedraw_CB(Ihandle* ih)
           break;
         if (!(rc->flags & ITERM_FL_WIDECONT))
         {
-          len += iupTermCellText(t, rc, text + len);
+          if (pass & 2)
+            len += iupTermCellText(t, rc, text + len);
           if (rc->cp)
             has_glyph = 1;
         }
@@ -1148,9 +1124,12 @@ static int itermRedraw_CB(Ihandle* ih)
       }
       run_w = itermColX(ih, c) - x;
 
-      if (bg != t->def_bg)
+      if ((pass & 1) && bg != t->def_bg)
         iupdrvDrawRectangle(dc, x, y, x + run_w - 1,
                             y + ih->data->ch_h - 1, itermDrawColor(bg), IUP_DRAW_FILL, 1);
+
+      if (!(pass & 2))
+        continue;
 
       if (!cell->combo && itermIsBoxChar(cell->cp))
         itermDrawBoxChar(dc, cell->cp, x, y, run_w, ih->data->ch_h, fg, bg);
@@ -1166,7 +1145,198 @@ static int itermRedraw_CB(Ihandle* ih)
         itermDrawDecorations(ih, dc, cell, x, y, run_w, fg, hover);
     }
   }
+}
 
+#define ITERM_LAYER_BELOW_BG   0
+#define ITERM_LAYER_BELOW_TEXT 1
+#define ITERM_LAYER_ABOVE      2
+
+typedef struct _ItermVisiblePlace
+{
+  ItermPlacement* place;
+  int top;
+} ItermVisiblePlace;
+
+static int itermPlaceLayer(ItermPlacement* p)
+{
+  if (p->z < -1073741824)
+    return ITERM_LAYER_BELOW_BG;
+  return p->z < 0 ? ITERM_LAYER_BELOW_TEXT : ITERM_LAYER_ABOVE;
+}
+
+static int itermPlaceCompare(const void* a, const void* b)
+{
+  const ItermPlacement* pa = ((const ItermVisiblePlace*)a)->place;
+  const ItermPlacement* pb = ((const ItermVisiblePlace*)b)->place;
+  if (pa->z != pb->z)
+    return pa->z < pb->z ? -1 : 1;
+  if (pa->image->id != pb->image->id)
+    return pa->image->id < pb->image->id ? -1 : 1;
+  if (pa->image->serial != pb->image->serial)
+    return pa->image->serial < pb->image->serial ? -1 : 1;
+  return pa < pb ? -1 : (pa > pb ? 1 : 0);
+}
+
+static ItermVisiblePlace* itermVisiblePlaces(Ihandle* ih, int* count)
+{
+  Iterm* t = &ih->data->term;
+  ItermVisiblePlace* list;
+  int vr, i, n = 0;
+  int alt = (t->modes & ITERM_MODE_ALTSCREEN) != 0;
+
+  *count = 0;
+  if (!t->places_count)
+    return NULL;
+  list = (ItermVisiblePlace*)malloc(t->places_count * sizeof(ItermVisiblePlace));
+  if (!list)
+    return NULL;
+
+  for (vr = -t->img_maxrows; vr < t->rows + t->img_maxrows && n < t->places_count; vr++)
+  {
+    ItermLine* line;
+    if (vr >= 0 && vr < t->rows)
+      line = itermVisibleLine(ih, vr);
+    else if (alt)
+      continue;
+    else
+      line = itermLineById(ih, itermVisibleLineId(ih, vr));
+    if (!line || !line->image)
+      continue;
+    for (i = 0; i < t->places_count && n < t->places_count; i++)
+    {
+      ItermPlacement* p = &t->places[i];
+      int top = vr - p->skip;
+      if (p->tag != line->image || top >= t->rows || top + p->rows <= 0)
+        continue;
+      list[n].place = p;
+      list[n].top = top;
+      n++;
+    }
+  }
+
+  qsort(list, n, sizeof(ItermVisiblePlace), itermPlaceCompare);
+  *count = n;
+  return list;
+}
+
+static void itermDrawPlaces(Ihandle* ih, IdrawCanvas* dc, ItermVisiblePlace* list, int count, int layer)
+{
+  int i;
+  for (i = 0; i < count; i++)
+  {
+    ItermPlacement* p = list[i].place;
+    ItermImage* img = p->image;
+    double sx, sy;
+    int x, y, w, h, src_y, src_h;
+
+    if (itermPlaceLayer(p) != layer)
+      continue;
+
+    if (!img->handle && img->rgba)
+    {
+      Ihandle* image = IupImageRGBA(img->width, img->height, img->rgba);
+      if (image)
+      {
+        char name[64];
+        IupSetAttribute(image, "AUTOSCALE", "1");
+        sprintf(name, "_IUPTERM_IMAGE_%p", (void*)image);
+        IupSetHandle(name, image);
+        img->handle = image;
+        if (!img->cells)
+        {
+          free(img->rgba);
+          img->rgba = NULL;
+        }
+      }
+    }
+    if (!img->handle)
+      continue;
+
+    sx = (double)ih->data->term.cell_w / p->cell_w;
+    sy = (double)ih->data->term.cell_h / p->cell_h;
+    x = itermColX(ih, p->col) + (int)(p->off_x * sx + 0.5);
+    y = ih->data->pad_y + list[i].top * ih->data->ch_h + (int)(p->off_y * sy + 0.5);
+    w = (int)(p->pix_w * sx + 0.5);
+    h = (int)(p->pix_h * sy + 0.5);
+    src_y = p->src_y;
+    src_h = p->src_h;
+
+    /* rows that scrolled out with a freed anchor line are gone, the image starts at the anchor row */
+    if (p->skip > 0)
+    {
+      int cut = p->skip * p->cell_h - p->off_y;
+      if (cut >= p->pix_h)
+        continue;
+      if (cut > 0)
+      {
+        int src_cut = (int)((double)cut * p->src_h / p->pix_h + 0.5);
+        src_y += src_cut;
+        src_h -= src_cut;
+        y += (int)(cut * sy + 0.5);
+        h -= (int)(cut * sy + 0.5);
+      }
+    }
+    if (w <= 0 || h <= 0 || src_h <= 0)
+      continue;
+
+    iupdrvDrawImage(dc, IupGetName((Ihandle*)img->handle), 0, NULL, IUP_DRAW_NO_TINT, 255, x, y, w, h,
+                    p->src_x, src_y, p->src_w, src_h,
+                    (w == p->src_w && h == src_h) ? IUP_DRAW_IMAGE_NEAREST : IUP_DRAW_IMAGE_LINEAR);
+  }
+}
+
+static int itermRedraw_CB(Ihandle* ih)
+{
+  Iterm* t = &ih->data->term;
+  IdrawCanvas* dc = iupdrvDrawCreateCanvas(ih);
+  int w, h, i, places_count = 0, below = 0;
+  char* text;
+  int restore_utf8mode = 0;
+  unsigned char* marks;
+  unsigned int hl = 0;
+  ItermVisiblePlace* places;
+
+  ih->data->last_paint = iupdrvGetTickCount();
+
+  /* cell text is always UTF-8 */
+  if (!IupGetInt(NULL, "UTF8MODE"))
+  {
+    IupSetGlobal("UTF8MODE", "YES");
+    restore_utf8mode = 1;
+  }
+
+  iupdrvDrawGetSize(dc, &w, &h);
+  iupdrvDrawRectangle(dc, 0, 0, w - 1, h - 1, itermDrawColor(t->def_bg), IUP_DRAW_FILL, 1);
+
+  text = (char*)malloc(t->cols * ITERM_CELL_TEXT_MAX + 1);
+  if (!text)
+  {
+    iupdrvDrawKillCanvas(dc);
+    return IUP_DEFAULT;
+  }
+  marks = itermFindMarks(ih);
+  if (marks)
+    hl = itermPackColor(iupAttribGetStr(ih, "FINDHLCOLOR"), 0xFFC83C);
+
+  places = itermVisiblePlaces(ih, &places_count);
+  for (i = 0; i < places_count; i++)
+  {
+    if (places[i].place->z < 0)
+      below = 1;
+  }
+
+  if (below)
+  {
+    itermDrawPlaces(ih, dc, places, places_count, ITERM_LAYER_BELOW_BG);
+    itermDrawCells(ih, dc, text, marks, hl, 1);
+    itermDrawPlaces(ih, dc, places, places_count, ITERM_LAYER_BELOW_TEXT);
+    itermDrawCells(ih, dc, text, marks, hl, 2);
+  }
+  else
+    itermDrawCells(ih, dc, text, marks, hl, 3);
+  itermDrawPlaces(ih, dc, places, places_count, ITERM_LAYER_ABOVE);
+
+  free(places);
   free(text);
   free(marks);
 
@@ -1307,6 +1477,24 @@ static void itermModelResponse(void* user, const char* bytes, int len)
   itermSendInputFrom((Ihandle*)user, "REPLY", bytes, len);
 }
 
+static unsigned char* itermModelDecode(void* user, const unsigned char* data, int len, int* width, int* height)
+{
+  Ihandle* image = IupImageFromBuffer(data, len);
+  unsigned char* rgba;
+  (void)user;
+  if (!image)
+    return NULL;
+  rgba = iupImageGetRGBAData(image, 0, NULL, width, height);
+  IupDestroy(image);
+  return rgba;
+}
+
+static void itermModelImageFree(void* user, void* handle)
+{
+  (void)user;
+  IupDestroy((Ihandle*)handle);
+}
+
 static void itermModelBell(void* user)
 {
   Ihandle* ih = (Ihandle*)user;
@@ -1392,14 +1580,19 @@ static void itermNotifySize(Ihandle* ih)
 {
   Iterm* t = &ih->data->term;
   IFnii cb;
+  int grid = t->cols != ih->data->size_cols || t->rows != ih->data->size_rows;
 
-  if (t->cols == ih->data->size_cols && t->rows == ih->data->size_rows)
+  if (!grid && t->cell_w == ih->data->size_cell_w && t->cell_h == ih->data->size_cell_h)
     return;
   ih->data->size_cols = t->cols;
   ih->data->size_rows = t->rows;
+  ih->data->size_cell_w = t->cell_w;
+  ih->data->size_cell_h = t->cell_h;
 
   if (ih->data->pty)
-    iupTermPtyResize(ih->data->pty, t->cols, t->rows);
+    iupTermPtyResize(ih->data->pty, t->cols, t->rows, t->cols * t->cell_w, t->rows * t->cell_h);
+  if (!grid)
+    return;
   cb = (IFnii)IupGetCallback(ih, "TERMSIZE_CB");
   if (cb && cb(ih, t->cols, t->rows) == IUP_CLOSE)
     IupExitLoop();
@@ -1448,6 +1641,8 @@ static void itermUpdateGrid(Ihandle* ih)
       IupSetAttribute(ih->data->size_timer, "RUN", "YES");
     }
   }
+  else if (ih->data->size_cols && (t->cell_w != ih->data->size_cell_w || t->cell_h != ih->data->size_cell_h))
+    itermNotifySize(ih);
 }
 
 static int itermResize_CB(Ihandle* ih, int width, int height)
@@ -2027,6 +2222,8 @@ static void itermUpdateFontInfo(Ihandle* ih, const char* font_value)
   if (ih->data->ch_w <= 0) ih->data->ch_w = 8;
   if (ih->data->ch_wf <= 0) ih->data->ch_wf = ih->data->ch_w;
   if (ih->data->ch_h <= 0) ih->data->ch_h = 16;
+  ih->data->term.cell_w = (int)(ih->data->ch_wf + 0.5);
+  ih->data->term.cell_h = ih->data->ch_h;
 }
 
 /*****************************************************************************/
@@ -2410,6 +2607,35 @@ static int itermSetTextPsColorAttrib(Ihandle* ih, const char* value)
   return 1;
 }
 
+static int itermSetGraphicsAttrib(Ihandle* ih, const char* value)
+{
+  Iterm* t = &ih->data->term;
+  t->graphics = iupStrBoolean(value);
+  if (!t->graphics)
+  {
+    iupTermImageReset(t);
+    if (ih->handle)
+      IupUpdate(ih);
+  }
+  return 1;
+}
+
+static int itermSetGraphicsMemoryAttrib(Ihandle* ih, const char* value)
+{
+  Iterm* t = &ih->data->term;
+  int mb = 0;
+  if (!iupStrToInt(value, &mb) || mb < 1)
+    return 0;
+  t->img_quota = (double)mb * 1024 * 1024;
+  if (t->img_bytes > t->img_quota)
+  {
+    iupTermImageEnforceQuota(t, NULL);
+    if (ih->handle)
+      IupUpdate(ih);
+  }
+  return 1;
+}
+
 static int itermSetBoldBrightAttrib(Ihandle* ih, const char* value)
 {
   ih->data->term.bold_bright = iupStrBoolean(value);
@@ -2770,6 +2996,7 @@ static int itermSetExecAttrib(Ihandle* ih, const char* value)
   iupAttribSet(ih, "_IUPTERM_PTYERROR", NULL);
 
   pty = iupTermPtyStart(value, iupAttribGet(ih, "EXECDIR"), IupGetAttribute(ih, "TERMNAME"), ih->data->term.cols, ih->data->term.rows,
+                        ih->data->term.cols * ih->data->term.cell_w, ih->data->term.rows * ih->data->term.cell_h,
                         iupAttribGetBoolean(ih, "SHELLINTEGRATION"), error, sizeof(error));
   if (!pty)
   {
@@ -2920,6 +3147,8 @@ static int itermCreateMethod(Ihandle* ih, void** params)
   t->cb.clipboard = itermModelClipboard;
   t->cb.command = itermModelCommand;
   t->cb.cwd = itermModelCwd;
+  t->cb.decode = itermModelDecode;
+  t->cb.image_free = itermModelImageFree;
   t->cb_user = ih;
 
   ih->data->blink_on = 1;
@@ -3037,6 +3266,8 @@ Iclass* iupTerminalNewClass(void)
   iupClassRegisterAttribute(ic, "PSCOLOR", NULL, itermSetPsColorAttrib, NULL, NULL, IUPAF_NOT_MAPPED | IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "TEXTPSCOLOR", NULL, itermSetTextPsColorAttrib, NULL, NULL, IUPAF_NOT_MAPPED | IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "BOLDBRIGHT", NULL, itermSetBoldBrightAttrib, NULL, NULL, IUPAF_NOT_MAPPED | IUPAF_NO_INHERIT);
+  iupClassRegisterAttribute(ic, "GRAPHICS", NULL, itermSetGraphicsAttrib, IUPAF_SAMEASSYSTEM, "YES", IUPAF_NOT_MAPPED | IUPAF_NO_INHERIT);
+  iupClassRegisterAttribute(ic, "GRAPHICSMEMORY", NULL, itermSetGraphicsMemoryAttrib, IUPAF_SAMEASSYSTEM, "320", IUPAF_NOT_MAPPED | IUPAF_NO_INHERIT);
   iupClassRegisterAttribute(ic, "PADDING", itermGetPaddingAttrib, itermSetPaddingAttrib, IUPAF_SAMEASSYSTEM, "2x2", IUPAF_NOT_MAPPED | IUPAF_NO_INHERIT);
 
   iupClassRegisterAttributeId(ic, "COLOR", itermGetColorAttrib, itermSetColorAttrib, IUPAF_NOT_MAPPED | IUPAF_NO_INHERIT);

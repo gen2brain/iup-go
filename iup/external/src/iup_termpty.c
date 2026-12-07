@@ -266,7 +266,7 @@ static void itermPtyChildSetup(int slave, const char* term_name)
   unsetenv("COLUMNS");
 }
 
-ItermPty* iupTermPtyStart(const char* cmd, const char* dir, const char* term_name, int cols, int rows, int shell_integration, char* error, int error_size)
+ItermPty* iupTermPtyStart(const char* cmd, const char* dir, const char* term_name, int cols, int rows, int width, int height, int shell_integration, char* error, int error_size)
 {
   ItermPty* pty;
   char** argv;
@@ -330,8 +330,8 @@ ItermPty* iupTermPtyStart(const char* cmd, const char* dir, const char* term_nam
 
   ws.ws_col = (unsigned short)(cols > 0 ? cols : 80);
   ws.ws_row = (unsigned short)(rows > 0 ? rows : 24);
-  ws.ws_xpixel = 0;
-  ws.ws_ypixel = 0;
+  ws.ws_xpixel = (unsigned short)(width > 0 ? (width < 65535 ? width : 65535) : 0);
+  ws.ws_ypixel = (unsigned short)(height > 0 ? (height < 65535 ? height : 65535) : 0);
   ioctl(master, TIOCSWINSZ, &ws);
 
   if (pipe(errpipe) < 0)
@@ -496,7 +496,7 @@ int iupTermPtyWrite(ItermPty* pty, const char* buf, int len)
   return total;
 }
 
-void iupTermPtyResize(ItermPty* pty, int cols, int rows)
+void iupTermPtyResize(ItermPty* pty, int cols, int rows, int width, int height)
 {
   struct winsize ws;
 
@@ -505,8 +505,8 @@ void iupTermPtyResize(ItermPty* pty, int cols, int rows)
 
   ws.ws_col = (unsigned short)cols;
   ws.ws_row = (unsigned short)rows;
-  ws.ws_xpixel = 0;
-  ws.ws_ypixel = 0;
+  ws.ws_xpixel = (unsigned short)(width > 0 ? (width < 65535 ? width : 65535) : 0);
+  ws.ws_ypixel = (unsigned short)(height > 0 ? (height < 65535 ? height : 65535) : 0);
   ioctl(pty->fd, TIOCSWINSZ, &ws);
 }
 
@@ -669,7 +669,7 @@ static void itermPtyStdHandlesRestore(HANDLE* saved)
     SetStdHandle(iterm_std_ids[i], saved[i]);
 }
 
-ItermPty* iupTermPtyStart(const char* cmd, const char* dir, const char* term_name, int cols, int rows, int shell_integration, char* error, int error_size)
+ItermPty* iupTermPtyStart(const char* cmd, const char* dir, const char* term_name, int cols, int rows, int width, int height, int shell_integration, char* error, int error_size)
 {
   ItermPty* pty;
   STARTUPINFOEXA si;
@@ -685,6 +685,8 @@ ItermPty* iupTermPtyStart(const char* cmd, const char* dir, const char* term_nam
   BOOL started;
   DWORD start_error;
 
+  (void)width;
+  (void)height;
   (void)shell_integration;
   if (!itermPtyLoadConPty())
   {
@@ -828,9 +830,11 @@ int iupTermPtyWrite(ItermPty* pty, const char* buf, int len)
   return (int)written;
 }
 
-void iupTermPtyResize(ItermPty* pty, int cols, int rows)
+void iupTermPtyResize(ItermPty* pty, int cols, int rows, int width, int height)
 {
   COORD size;
+  (void)width;
+  (void)height;
 
   if (!pty || !pty->hpc || cols <= 0 || rows <= 0)
     return;
@@ -933,16 +937,16 @@ int iupTermPtyAvailable(void)
   return 0;
 }
 
-ItermPty* iupTermPtyStart(const char* cmd, const char* dir, const char* term_name, int cols, int rows, int shell_integration, char* error, int error_size)
+ItermPty* iupTermPtyStart(const char* cmd, const char* dir, const char* term_name, int cols, int rows, int width, int height, int shell_integration, char* error, int error_size)
 {
-  (void)cmd; (void)dir; (void)term_name; (void)cols; (void)rows; (void)shell_integration;
+  (void)cmd; (void)dir; (void)term_name; (void)cols; (void)rows; (void)width; (void)height; (void)shell_integration;
   itermPtySetError(error, error_size, "no pseudo-terminal support on this platform");
   return NULL;
 }
 
 int iupTermPtyRead(ItermPty* pty, char* buf, int max) { (void)pty; (void)buf; (void)max; return -1; }
 int iupTermPtyWrite(ItermPty* pty, const char* buf, int len) { (void)pty; (void)buf; (void)len; return -1; }
-void iupTermPtyResize(ItermPty* pty, int cols, int rows) { (void)pty; (void)cols; (void)rows; }
+void iupTermPtyResize(ItermPty* pty, int cols, int rows, int width, int height) { (void)pty; (void)cols; (void)rows; (void)width; (void)height; }
 int iupTermPtyCheckExit(ItermPty* pty, int* status) { (void)pty; if (status) *status = 0; return 1; }
 long iupTermPtyGetPid(ItermPty* pty) { (void)pty; return -1; }
 int iupTermPtyHostIsLocal(const char* host) { return itermPtySameHost(host, NULL); }

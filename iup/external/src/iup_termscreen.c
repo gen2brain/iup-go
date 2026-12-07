@@ -64,6 +64,8 @@ static void itermCellsRelease(Iterm* t, ItermCell* cells, int count)
 
 static void itermLineFree(Iterm* t, ItermLine* line)
 {
+  if (line->image)
+    iupTermImageDropTag(t, line->image);
   itermCellsRelease(t, line->cells, line->ncells);
   free(line->cells);
 }
@@ -125,6 +127,7 @@ static void itermLineAlloc(Iterm* t, ItermLine* line, int cols)
   line->ncells = (short)cols;
   line->wrapped = 0;
   line->mark = 0;
+  line->image = 0;
   for (i = 0; i < cols; i++)
     itermBlankCell(t, &line->cells[i]);
 }
@@ -197,7 +200,12 @@ static void itermPushScrollback(Iterm* t, ItermLine* line)
   }
 
   if (t->sb_count == t->sb_max)
-    itermLineFree(t, &t->sb[t->sb_head]);
+  {
+    ItermLine* oldest = &t->sb[t->sb_head];
+    if (oldest->image)
+      iupTermImageCarry(t, oldest, t->sb_max > 1 ? &t->sb[(t->sb_head + 1) % t->sb_max] : line);
+    itermLineFree(t, oldest);
+  }
   else
     t->sb_count++;
 
@@ -221,16 +229,19 @@ void iupTermScreenScroll(Iterm* t, int count)
   if (count > 0)
   {
     int full = (t->scroll_top == 0 && t->scroll_bot == t->rows - 1);
+    int kept = full && t->sb_max > 0 && !t->sb_disabled && !(t->modes & ITERM_MODE_ALTSCREEN);
     for (i = 0; i < count; i++)
     {
       ItermLine top = lines[t->scroll_top];
       memmove(&lines[t->scroll_top], &lines[t->scroll_top + 1],
               (region - 1) * sizeof(ItermLine));
+      itermLineAlloc(t, &lines[t->scroll_bot], t->cols);
+      if (top.image && !kept)
+        iupTermImageCarry(t, &top, &lines[t->scroll_top]);
       if (full)
         itermPushScrollback(t, &top);
       else
         itermLineFree(t, &top);
-      itermLineAlloc(t, &lines[t->scroll_bot], t->cols);
     }
   }
   else
@@ -244,6 +255,8 @@ void iupTermScreenScroll(Iterm* t, int count)
       itermLineFree(t, &bot);
       itermLineAlloc(t, &lines[t->scroll_top], t->cols);
     }
+    if (t->places_count)
+      iupTermImageClipBottom(t);
   }
 
   itermDamageRange(t, t->scroll_top, t->scroll_bot);
@@ -810,6 +823,7 @@ static void itermGraphemeWiden(Iterm* t, ItermLine* line, int col)
   if (col + 1 >= t->cols || t->pending_wrap)
     return;
 
+  iupTermImageTouch(t, t->cy, col + 1, col + 1);
   itermFixWideOverlap(t, line, col + 1);
   cont = &line->cells[col + 1];
   itermComboRelease(t, cont);
@@ -926,6 +940,7 @@ void iupTermScreenPutChar(Iterm* t, unsigned int cp)
       t->cx = t->cols - width;
   }
 
+  iupTermImageTouch(t, t->cy, t->cx, t->cx + width - 1);
   line = iupTermScreenLine(t, t->cy);
   itermFixWideOverlap(t, line, t->cx);
   if (width == 2 && t->cx + 1 < t->cols)
@@ -1124,6 +1139,7 @@ static void itermEraseRows(Iterm* t, int from, int to)
   for (i = from; i <= to; i++)
   {
     ItermLine* line = iupTermScreenLine(t, i);
+    iupTermImageTouch(t, i, 0, t->cols - 1);
     itermLineClear(t, line, 0, t->cols - 1);
     line->wrapped = 0;
     line->mark = 0;
@@ -1146,6 +1162,8 @@ void iupTermScreenEraseDisplay(Iterm* t, int mode)
     itermDamageRange(t, 0, t->cy);
     break;
   case 2:
+    iupTermImageClearScreen(t);
+    iupTermImageClearLines(t, itermActiveLines(t), t->rows);
     itermEraseRows(t, 0, t->rows - 1);
     iupTermScreenDamageAll(t);
     break;
@@ -1158,9 +1176,18 @@ void iupTermScreenEraseLine(Iterm* t, int mode)
   t->pending_wrap = 0;
   switch (mode)
   {
-  case 0: itermLineClear(t, line, t->cx, t->cols - 1); break;
-  case 1: itermLineClear(t, line, 0, t->cx); break;
-  case 2: itermLineClear(t, line, 0, t->cols - 1); break;
+  case 0:
+    iupTermImageTouch(t, t->cy, t->cx, t->cols - 1);
+    itermLineClear(t, line, t->cx, t->cols - 1);
+    break;
+  case 1:
+    iupTermImageTouch(t, t->cy, 0, t->cx);
+    itermLineClear(t, line, 0, t->cx);
+    break;
+  case 2:
+    iupTermImageTouch(t, t->cy, 0, t->cols - 1);
+    itermLineClear(t, line, 0, t->cols - 1);
+    break;
   }
   line->wrapped = 0;
   itermDamageRow(t, t->cy);
@@ -1171,6 +1198,7 @@ void iupTermScreenEraseChars(Iterm* t, int count)
   ItermLine* line = iupTermScreenLine(t, t->cy);
   t->pending_wrap = 0;
   if (count < 1) count = 1;
+  iupTermImageTouch(t, t->cy, t->cx, t->cx + count - 1);
   itermLineClear(t, line, t->cx, t->cx + count - 1);
   itermDamageRow(t, t->cy);
 }
@@ -1183,6 +1211,7 @@ void iupTermScreenInsertChars(Iterm* t, int count)
   t->pending_wrap = 0;
   if (count < 1) count = 1;
   if (count > room) count = room;
+  iupTermImageTouch(t, t->cy, t->cx, t->cols - 1);
   itermCellsRelease(t, &line->cells[t->cols - count], count);
   memmove(&line->cells[t->cx + count], &line->cells[t->cx],
           (room - count) * sizeof(ItermCell));
@@ -1200,6 +1229,7 @@ void iupTermScreenDeleteChars(Iterm* t, int count)
   t->pending_wrap = 0;
   if (count < 1) count = 1;
   if (count > room) count = room;
+  iupTermImageTouch(t, t->cy, t->cx, t->cols - 1);
   itermCellsRelease(t, &line->cells[t->cx], count);
   memmove(&line->cells[t->cx], &line->cells[t->cx + count],
           (room - count) * sizeof(ItermCell));
@@ -1274,12 +1304,16 @@ void iupTermScreenSetAltScreen(Iterm* t, int alt, int save_cursor, int clear)
     }
     t->modes |= ITERM_MODE_ALTSCREEN;
     if (clear)
+    {
+      iupTermImageClearLines(t, t->alt_lines, t->rows);
       for (i = 0; i < t->rows; i++)
         itermLineClear(t, &t->alt_lines[i], 0, t->cols - 1);
+    }
     iupTermScreenSetCursor(t, 0, 0);
   }
   else
   {
+    iupTermImageClearLines(t, t->alt_lines, t->rows);
     t->modes &= ~ITERM_MODE_ALTSCREEN;
     if (save_cursor)
       iupTermScreenRestoreCursor(t);
@@ -1454,27 +1488,70 @@ static int itermPromptRedrawRows(Iterm* t, int* start, int* end)
   return 1;
 }
 
+/* image anchors become reflow points, the tags move to the rebuilt lines */
+static int itermReflowImagePoints(Iterm* t, ItermReflowPoint* pts, int npts, int* places)
+{
+  int k, i, n = npts;
+  for (k = 0; k < t->sb_count + t->rows; k++)
+  {
+    ItermLine* line = k < t->sb_count ? iupTermScreenHistoryLine(t, k) : &t->lines[k - t->sb_count];
+    if (!line->image)
+      continue;
+    for (i = 0; i < t->places_count; i++)
+    {
+      if (t->places[i].tag == line->image && n - npts < t->places_count)
+      {
+        int col = t->places[i].col;
+        if (col > 0 && col < line->ncells && (line->cells[col].flags & ITERM_FL_WIDECONT))
+          col--;
+        itermReflowPointInit(&pts[n], k - t->sb_count, col, 0);
+        places[n - npts] = i;
+        n++;
+      }
+    }
+    line->image = 0;
+  }
+  return n;
+}
+
 static void itermReflowMain(Iterm* t, int cols, int rows)
 {
-  ItermReflowPoint pts[2];
+  ItermReflowPoint pts_fixed[2];
+  ItermReflowPoint* pts = pts_fixed;
+  int* img_places = NULL;
   ItermLineList out;
   ItermCell* cells = NULL;
-  int cells_alloc = 0, npts, end, total, k, i, first, hist, logical = 0;
+  int cells_alloc = 0, npts, nfixed, end, total, k, i, first, hist, logical = 0;
   int alt = (t->modes & ITERM_MODE_ALTSCREEN) != 0;
   int redraw_start = 0, redraw_end = 0;
   int redraw = itermPromptRedrawRows(t, &redraw_start, &redraw_end);
 
+  if (t->places_count > 0)
+  {
+    pts = (ItermReflowPoint*)malloc((2 + t->places_count) * sizeof(ItermReflowPoint));
+    img_places = (int*)malloc(t->places_count * sizeof(int));
+    if (!pts || !img_places)
+    {
+      free(pts);
+      free(img_places);
+      pts = pts_fixed;
+      img_places = NULL;
+      iupTermImageReset(t);
+    }
+  }
+
   if (alt)
   {
     itermReflowPointInit(&pts[0], t->saved_cy, t->saved_cx, 0);
-    npts = 1;
+    nfixed = 1;
   }
   else
   {
     itermReflowPointInit(&pts[0], t->cy, t->cx, t->pending_wrap);
     itermReflowPointInit(&pts[1], t->saved_cy, t->saved_cx, 0);
-    npts = 2;
+    nfixed = 2;
   }
+  npts = img_places ? itermReflowImagePoints(t, pts, nfixed, img_places) : nfixed;
 
   end = -1;
   for (i = 0; i < t->rows; i++)
@@ -1575,6 +1652,13 @@ static void itermReflowMain(Iterm* t, int cols, int rows)
   }
   free(cells);
 
+  for (i = nfixed; i < npts; i++)
+  {
+    ItermPlacement* p = &t->places[img_places[i - nfixed]];
+    p->tag = iupTermImageLineTag(t, &out.lines[pts[i].index]);
+    p->col = pts[i].new_col;
+  }
+
   for (i = end + 1; i < t->rows; i++)
     itermLineFree(t, &t->lines[i]);
   free(t->lines);
@@ -1608,7 +1692,7 @@ static void itermReflowMain(Iterm* t, int cols, int rows)
     itermLineFree(t, &out.lines[i]);
   free(out.lines);
 
-  for (i = 0; i < npts; i++)
+  for (i = 0; i < nfixed; i++)
   {
     int row = pts[i].index - first;
     if (row < 0) row = 0;
@@ -1628,6 +1712,10 @@ static void itermReflowMain(Iterm* t, int cols, int rows)
     t->saved_cy = pts[1].row;
     t->saved_cx = pts[1].new_col;
   }
+
+  if (pts != pts_fixed)
+    free(pts);
+  free(img_places);
 }
 
 void iupTermScreenResize(Iterm* t, int cols, int rows)
@@ -1709,6 +1797,7 @@ void iupTermScreenReset(Iterm* t)
   t->pen.flags = ITERM_FL_FG_DEFAULT | ITERM_FL_BG_DEFAULT;
 
   iupTermScreenSetAltScreen(t, 0, 0, 0);
+  iupTermImageReset(t);
   for (i = 0; i < t->rows; i++)
   {
     itermLineClear(t, &t->lines[i], 0, t->cols - 1);
@@ -1726,7 +1815,7 @@ void iupTermScreenReset(Iterm* t)
   t->alt_saved_cx = t->alt_saved_cy = 0;
   t->alt_saved_pen = t->pen;
 
-  t->modes = ITERM_MODE_AUTOWRAP | ITERM_MODE_CURSORVIS | ITERM_MODE_GRAPHEME;
+  t->modes = ITERM_MODE_AUTOWRAP | ITERM_MODE_CURSORVIS | ITERM_MODE_GRAPHEME | ITERM_MODE_SIXELPRIV;
   t->gc_valid = 0;
   t->cursor_style = ITERM_CURSOR_BLOCK;
   t->charset_gl = 0;
@@ -1757,6 +1846,7 @@ int iupTermScreenInit(Iterm* t, int cols, int rows, int sb_max)
   t->def_fg = 0xE5E5E5;
   t->def_bg = 0x000000;
   t->links_gc_at = 64;
+  iupTermImageInit(t);
 
   t->pen.flags = ITERM_FL_FG_DEFAULT | ITERM_FL_BG_DEFAULT;
 
@@ -1890,6 +1980,7 @@ const char* iupTermLinkUri(Iterm* t, unsigned int link)
 void iupTermScreenRelease(Iterm* t)
 {
   int i;
+  iupTermImageRelease(t);
   iupTermScreenClearScrollback(t);
   for (i = 0; i < t->rows; i++)
     itermLineFree(t, &t->lines[i]);

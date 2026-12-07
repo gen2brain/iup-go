@@ -16,7 +16,11 @@ enum {
   IPSTATE_ESC2,
   IPSTATE_CSI,
   IPSTATE_OSC,
-  IPSTATE_STR
+  IPSTATE_STR,
+  IPSTATE_DCS,
+  IPSTATE_SIXEL,
+  IPSTATE_APC,
+  IPSTATE_KITTY
 };
 
 /* DEC Special Graphics, 0x5F..0x7E */
@@ -109,6 +113,9 @@ static void itermDecMode(Iterm* t, int mode, int set)
   case 2004: itermSetMode(t, ITERM_MODE_BRACKPASTE, set); break;
   case 2026: itermSetMode(t, ITERM_MODE_SYNC, set); break;
   case 2027: itermSetMode(t, ITERM_MODE_GRAPHEME, set); t->gc_valid = 0; break;
+  case 80: itermSetMode(t, ITERM_MODE_SIXELDM, set); break;
+  case 1070: itermSetMode(t, ITERM_MODE_SIXELPRIV, set); break;
+  case 8452: itermSetMode(t, ITERM_MODE_SIXELRIGHT, set); break;
   }
 }
 
@@ -134,6 +141,9 @@ static int itermDecModeState(Iterm* t, int mode)
   case 2004: flag = ITERM_MODE_BRACKPASTE; break;
   case 2026: flag = ITERM_MODE_SYNC; break;
   case 2027: flag = ITERM_MODE_GRAPHEME; break;
+  case 80: flag = ITERM_MODE_SIXELDM; break;
+  case 1070: flag = ITERM_MODE_SIXELPRIV; break;
+  case 8452: flag = ITERM_MODE_SIXELRIGHT; break;
   default: return 0;
   }
   return (t->modes & flag) ? 1 : 2;
@@ -307,6 +317,24 @@ static void itermSgr(Iterm* t)
     t->pen.fg = t->palette[t->pen.fg_index - 1 + ((t->bold_bright && (t->pen.flags & ITERM_FL_BOLD)) ? 8 : 0)];
 }
 
+/* XTSMGRAPHICS: only reads are honored, the limits are fixed */
+static void itermGraphicsAttributes(Iterm* t)
+{
+  char buf[64];
+  int item = itermCsiArg(t, 0, 0);
+  int action = itermCsiArg(t, 1, 0);
+
+  if (!t->graphics || item < 1 || item > 2 || action < 1 || action > 4)
+    sprintf(buf, "\033[?%d;%d;0S", item, (item == 1 || item == 2) && t->graphics ? 2 : 1);
+  else if (item == 1)
+    sprintf(buf, "\033[?1;0;256S");
+  else if (action == 4)
+    sprintf(buf, "\033[?2;0;10000;10000S");
+  else
+    sprintf(buf, "\033[?2;0;%d;%dS", t->cols * (t->cell_w > 0 ? t->cell_w : 8), t->rows * (t->cell_h > 0 ? t->cell_h : 16));
+  itermRespond(t, buf);
+}
+
 static void itermCsiDispatch(Iterm* t, char final)
 {
   char buf[64];
@@ -325,6 +353,8 @@ static void itermCsiDispatch(Iterm* t, char final)
       sprintf(buf, "\033[?%d;%d$y", n, itermDecModeState(t, n));
       itermRespond(t, buf);
     }
+    else if (final == 'S')
+      itermGraphicsAttributes(t);
     return;
   }
   if (t->csi_leader == '>')
@@ -393,7 +423,7 @@ static void itermCsiDispatch(Iterm* t, char final)
     }
     break;
   case 'c':
-    itermRespond(t, "\033[?62;22c");
+    itermRespond(t, t->graphics ? "\033[?62;4;22c" : "\033[?62;22c");
     break;
   case 'd': iupTermScreenSetCursorRow(t, itermCsiArg(t, 0, 1) - 1); break;
   case 'e': iupTermScreenMoveCursor(t, 0, itermCsiArg(t, 0, 1)); break;
@@ -432,7 +462,18 @@ static void itermCsiDispatch(Iterm* t, char final)
   case 's': iupTermScreenSaveCursor(t); break;
   case 'u': iupTermScreenRestoreCursor(t); break;
   case 't':
-    if (itermCsiArg(t, 0, 0) == 18)
+    n = itermCsiArg(t, 0, 0);
+    if (n == 14 && t->cell_w > 0)
+    {
+      sprintf(buf, "\033[4;%d;%dt", t->rows * t->cell_h, t->cols * t->cell_w);
+      itermRespond(t, buf);
+    }
+    else if (n == 16 && t->cell_w > 0)
+    {
+      sprintf(buf, "\033[6;%d;%dt", t->cell_h, t->cell_w);
+      itermRespond(t, buf);
+    }
+    else if (n == 18)
     {
       sprintf(buf, "\033[8;%d;%dt", t->rows, t->cols);
       itermRespond(t, buf);
@@ -854,9 +895,16 @@ static void itermByte(Iterm* t, unsigned char c)
       t->pstate = IPSTATE_OSC;
       break;
     case 'P':
+      itermCsiInit(t);
+      t->osc_esc = 0;
+      t->pstate = IPSTATE_DCS;
+      break;
+    case '_':
+      t->osc_esc = 0;
+      t->pstate = IPSTATE_APC;
+      break;
     case 'X':
     case '^':
-    case '_':
       t->osc_esc = 0;
       t->pstate = IPSTATE_STR;
       break;
@@ -968,6 +1016,116 @@ static void itermByte(Iterm* t, unsigned char c)
     }
     else if (t->osc_len < ITERM_OSC_MAX - 1)
       t->osc_buf[t->osc_len++] = (char)c;
+    break;
+
+  case IPSTATE_DCS:
+    if (c >= '0' && c <= '9')
+    {
+      if (t->csi_argc < ITERM_CSI_MAXARGS)
+      {
+        if (t->csi_args[t->csi_argc] < 0)
+          t->csi_args[t->csi_argc] = 0;
+        if (t->csi_args[t->csi_argc] < 0xFFFF)
+          t->csi_args[t->csi_argc] = t->csi_args[t->csi_argc] * 10 + (c - '0');
+      }
+      t->csi_has_arg = 1;
+    }
+    else if (c == ';')
+    {
+      if (t->csi_argc < ITERM_CSI_MAXARGS - 1)
+        t->csi_args[++t->csi_argc] = -1;
+      t->csi_has_arg = 1;
+    }
+    else if (c >= 0x20 && c <= 0x2F)
+      t->csi_intermed = (char)c;
+    else if (c >= 0x40 && c <= 0x7E)
+    {
+      if (t->csi_has_arg && t->csi_argc < ITERM_CSI_MAXARGS)
+        t->csi_argc++;
+      if (c == 'q' && !t->csi_intermed && t->graphics)
+      {
+        int params[3], i;
+        for (i = 0; i < 3; i++)
+          params[i] = itermCsiArg(t, i, 0);
+        iupTermSixelStart(t, params, 3);
+        t->pstate = IPSTATE_SIXEL;
+      }
+      else
+        t->pstate = IPSTATE_STR;
+    }
+    else
+    {
+      t->pstate = IPSTATE_STR;
+      itermByte(t, c);
+    }
+    break;
+
+  case IPSTATE_SIXEL:
+    if (t->osc_esc)
+    {
+      t->osc_esc = 0;
+      iupTermSixelEnd(t);
+      t->pstate = IPSTATE_GROUND;
+      if (c != '\\')
+      {
+        t->pstate = IPSTATE_ESC;
+        itermByte(t, c);
+      }
+      break;
+    }
+    if (c == 0x1B)
+      t->osc_esc = 1;
+    else if (c == 0x18 || c == 0x1A)
+    {
+      iupTermSixelCancel(t);
+      t->pstate = IPSTATE_GROUND;
+    }
+    else
+      iupTermSixelByte(t, c);
+    break;
+
+  case IPSTATE_APC:
+    if (c == 'G' && t->graphics)
+    {
+      iupTermKittyStart(t);
+      t->pstate = IPSTATE_KITTY;
+    }
+    else
+    {
+      t->pstate = IPSTATE_STR;
+      itermByte(t, c);
+    }
+    break;
+
+  case IPSTATE_KITTY:
+    if (t->osc_esc)
+    {
+      t->osc_esc = 0;
+      t->pstate = IPSTATE_GROUND;
+      if (c == '\\')
+        iupTermKittyEnd(t, 0);
+      else
+      {
+        iupTermKittyEnd(t, 1);
+        t->pstate = IPSTATE_ESC;
+        itermByte(t, c);
+      }
+      break;
+    }
+    if (c == 0x1B)
+      t->osc_esc = 1;
+    else if (c == 0x07)
+    {
+      t->pstate = IPSTATE_GROUND;
+      iupTermKittyEnd(t, 0);
+    }
+    else if (c == 0x18 || c == 0x1A)
+    {
+      t->pstate = IPSTATE_GROUND;
+      iupTermKittyEnd(t, 1);
+    }
+    else
+      iupTermKittyByte(t, c);
     break;
 
   case IPSTATE_STR:

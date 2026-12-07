@@ -54,6 +54,9 @@ extern "C" {
 #define ITERM_MODE_SYNC      0x1000
 #define ITERM_MODE_GRAPHEME  0x2000
 #define ITERM_MODE_KEYPAD    0x4000
+#define ITERM_MODE_SIXELDM   0x8000
+#define ITERM_MODE_SIXELPRIV 0x10000
+#define ITERM_MODE_SIXELRIGHT 0x20000
 
 #define ITERM_CURSOR_BLOCK     0
 #define ITERM_CURSOR_UNDERLINE 1
@@ -93,6 +96,7 @@ typedef struct _ItermLine
   short ncells;
   unsigned char wrapped;
   unsigned char mark;
+  unsigned int image;
 } ItermLine;
 
 typedef struct _ItermPen
@@ -110,6 +114,36 @@ typedef struct _ItermLink
   char* id;
 } ItermLink;
 
+typedef struct _ItermImage
+{
+  unsigned int id, number;
+  int width, height;
+  unsigned char* rgba;
+  unsigned int serial;
+  int refs;
+  int cells;
+  size_t opaque;
+  void* handle;
+} ItermImage;
+
+/* image rows start at the anchor line (tag) minus skip, skip grows when the anchor line scrolls out */
+typedef struct _ItermPlacement
+{
+  ItermImage* image;
+  unsigned int pid;
+  unsigned int tag;
+  int col, skip;
+  int cols, rows;
+  int src_x, src_y, src_w, src_h;
+  int off_x, off_y;
+  int pix_w, pix_h;
+  int cell_w, cell_h;
+  int z;
+} ItermPlacement;
+
+typedef struct _ItermKitty ItermKitty;
+typedef struct _ItermSixel ItermSixel;
+
 typedef struct _ItermCallbacks
 {
   void (*response)(void* user, const char* bytes, int len);
@@ -119,6 +153,8 @@ typedef struct _ItermCallbacks
   void (*clipboard)(void* user, const char* text);
   void (*command)(void* user, int status);
   void (*cwd)(void* user, const char* host, const char* path);
+  unsigned char* (*decode)(void* user, const unsigned char* data, int len, int* width, int* height);
+  void (*image_free)(void* user, void* handle);
 } ItermCallbacks;
 
 typedef struct _Iterm
@@ -170,6 +206,19 @@ typedef struct _Iterm
 
   unsigned char* dirty;
   int all_dirty;
+
+  int graphics;
+  int cell_w, cell_h;
+  double img_quota, img_bytes;
+  ItermImage** images;
+  int images_count, images_alloc;
+  ItermPlacement* places;
+  int places_count, places_alloc;
+  unsigned int img_serial, img_next_id, img_next_tag;
+  int img_cells, img_maxrows;
+  ItermKitty* kitty;
+  ItermSixel* sixel;
+  unsigned int sixel_palette[256];
 
   /* parser */
   int pstate;
@@ -231,6 +280,26 @@ int  iupTermCharWidth(unsigned int cp);
 unsigned int iupTermLinkAdd(Iterm* t, const char* uri, const char* id);
 const char* iupTermLinkUri(Iterm* t, unsigned int link);
 
+/* iup_termimage.c */
+void iupTermImageInit(Iterm* t);
+void iupTermImageRelease(Iterm* t);
+void iupTermImageReset(Iterm* t);
+void iupTermImageDropTag(Iterm* t, unsigned int tag);
+void iupTermImageCarry(Iterm* t, ItermLine* from, ItermLine* to);
+void iupTermImageTouch(Iterm* t, int row, int c0, int c1);
+void iupTermImageClearLines(Iterm* t, ItermLine* lines, int count);
+void iupTermImageClearScreen(Iterm* t);
+unsigned int iupTermImageLineTag(Iterm* t, ItermLine* line);
+void iupTermImageEnforceQuota(Iterm* t, ItermImage* keep);
+void iupTermKittyStart(Iterm* t);
+void iupTermKittyByte(Iterm* t, unsigned char c);
+void iupTermKittyEnd(Iterm* t, int cancel);
+void iupTermSixelStart(Iterm* t, const int* params, int count);
+void iupTermSixelByte(Iterm* t, unsigned char c);
+void iupTermSixelEnd(Iterm* t);
+void iupTermSixelCancel(Iterm* t);
+void iupTermImageClipBottom(Iterm* t);
+
 /* iup_termparse.c */
 void iupTermParseInit(Iterm* t);
 void iupTermParseBytes(Iterm* t, const char* buf, int len);
@@ -239,12 +308,12 @@ void iupTermParseBytes(Iterm* t, const char* buf, int len);
 typedef struct _ItermPty ItermPty;
 
 int  iupTermPtyAvailable(void);
-ItermPty* iupTermPtyStart(const char* cmd, const char* dir, const char* term_name, int cols, int rows, int shell_integration, char* error, int error_size);
+ItermPty* iupTermPtyStart(const char* cmd, const char* dir, const char* term_name, int cols, int rows, int width, int height, int shell_integration, char* error, int error_size);
 void iupTermPtyClose(ItermPty* pty);
 int  iupTermPtyRead(ItermPty* pty, char* buf, int max);
 int  iupTermPtyFd(ItermPty* pty);
 int  iupTermPtyWrite(ItermPty* pty, const char* buf, int len);
-void iupTermPtyResize(ItermPty* pty, int cols, int rows);
+void iupTermPtyResize(ItermPty* pty, int cols, int rows, int width, int height);
 int  iupTermPtyCheckExit(ItermPty* pty, int* status);
 long iupTermPtyGetPid(ItermPty* pty);
 int  iupTermPtyHostIsLocal(const char* host);
