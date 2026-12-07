@@ -50,74 +50,188 @@ IUP_SDK_API int iupdrvTabsGetCurrentTab(Ihandle* ih)
   return gtk_notebook_get_current_page((GtkNotebook*)ih->handle);
 }
 
+typedef struct _Igtk4TabsMetrics
+{
+  int measured, along_pad, along_min, header, cross_pad, cross_min, tab_cross_pad;
+} Igtk4TabsMetrics;
+
+static void gtk4TabsMeasureNotebook(GtkPositionType pos, int count, int size, int* along, int* cross, int* tab_cross)
+{
+  GtkWidget* notebook = gtk_notebook_new();
+  GtkWidget* first = NULL;
+  int i, width, height;
+
+  g_object_ref_sink(notebook);
+  gtk_notebook_set_tab_pos((GtkNotebook*)notebook, pos);
+  for (i = 0; i < count; i++)
+  {
+    GtkWidget* label = gtk_drawing_area_new();
+    gtk_widget_set_size_request(label, size, size);
+    gtk_notebook_append_page((GtkNotebook*)notebook, gtk_box_new(GTK_ORIENTATION_VERTICAL, 0), label);
+    if (!first)
+      first = label;
+  }
+
+  gtk_widget_measure(notebook, GTK_ORIENTATION_HORIZONTAL, -1, NULL, &width, NULL, NULL);
+  gtk_widget_measure(notebook, GTK_ORIENTATION_VERTICAL, -1, NULL, &height, NULL, NULL);
+  if (pos == GTK_POS_TOP)
+  {
+    *along = width;
+    *cross = height;
+  }
+  else
+  {
+    *along = height;
+    *cross = width;
+  }
+
+  if (tab_cross && first && gtk_widget_get_parent(first))
+  {
+    gtk_widget_measure(gtk_widget_get_parent(first), pos == GTK_POS_TOP ? GTK_ORIENTATION_VERTICAL : GTK_ORIENTATION_HORIZONTAL, -1, NULL, tab_cross, NULL, NULL);
+    *tab_cross -= size;
+  }
+
+  g_object_unref(notebook);
+}
+
+static Igtk4TabsMetrics* gtk4TabsGetMetrics(int vertical_row)
+{
+  static Igtk4TabsMetrics metrics[2];
+  Igtk4TabsMetrics* m = &metrics[vertical_row];
+
+  if (!m->measured)
+  {
+    GtkPositionType pos = vertical_row ? GTK_POS_LEFT : GTK_POS_TOP;
+    int along1, along2, cross, unused;
+
+    gtk4TabsMeasureNotebook(pos, 1, 200, &along1, &cross, &m->tab_cross_pad);
+    gtk4TabsMeasureNotebook(pos, 2, 200, &along2, &unused, NULL);
+    m->along_pad = along2 - along1 - 200;
+    m->header = along1 - (along2 - along1);
+    m->cross_pad = cross - 200;
+
+    gtk4TabsMeasureNotebook(pos, 1, 1, &along1, &m->cross_min, NULL);
+    gtk4TabsMeasureNotebook(pos, 2, 1, &along2, &unused, NULL);
+    m->along_min = along2 - along1;
+
+    m->measured = 1;
+  }
+
+  return m;
+}
+
+static int gtk4TabsGetCloseButtonSize(Ihandle* ih)
+{
+  Ihandle* child;
+  for (child = ih->firstchild; child; child = child->brother)
+  {
+    GtkWidget* tab_close = (GtkWidget*)iupAttribGet(child, "_IUPGTK4_TABCLOSE");
+    if (tab_close)
+    {
+      int width;
+      gtk_widget_measure(tab_close, GTK_ORIENTATION_HORIZONTAL, -1, NULL, &width, NULL, NULL);
+      return width + 2;
+    }
+  }
+  return 0;
+}
+
+static GtkWidget* gtk4TabsFindTabBox(Ihandle* ih, const char* tab_title, const char* tab_image)
+{
+  Ihandle* child;
+  int pos;
+
+  for (pos = 0, child = ih->firstchild; child; child = child->brother, pos++)
+  {
+    char* ct = iupAttribGet(child, "TABTITLE");
+    char* ci = iupAttribGet(child, "TABIMAGE");
+    if (!ct) ct = iupAttribGetId(ih, "TABTITLE", pos);
+    if (!ci) ci = iupAttribGetId(ih, "TABIMAGE", pos);
+    if (!ct && !ci)
+      ct = "     ";
+
+    if (iupStrEqual(ct, tab_title) && iupStrEqual(ci, tab_image))
+      return (GtkWidget*)iupAttribGet(child, "_IUPGTK4_TABBOX");
+  }
+
+  return NULL;
+}
+
+static int gtk4TabsKeyCount(Ihandle* ih, const char* tab_title, const char* tab_image, int* first_pos)
+{
+  Ihandle* child;
+  int pos, count = 0;
+
+  *first_pos = -1;
+  for (pos = 0, child = ih->firstchild; child; child = child->brother, pos++)
+  {
+    char* ct = iupAttribGet(child, "TABTITLE");
+    char* ci = iupAttribGet(child, "TABIMAGE");
+    if (!ct) ct = iupAttribGetId(ih, "TABTITLE", pos);
+    if (!ci) ci = iupAttribGetId(ih, "TABIMAGE", pos);
+    if (!ct && !ci)
+      ct = "     ";
+
+    if (iupStrEqual(ct, tab_title) && iupStrEqual(ci, tab_image))
+    {
+      if (*first_pos < 0)
+        *first_pos = pos;
+      count++;
+    }
+  }
+
+  return count;
+}
+
+static int gtk4TabsHeaderShare(Ihandle* ih, const char* tab_title, const char* tab_image, int header)
+{
+  Ihandle* child;
+  int pos, count = 0, this_pos;
+
+  gtk4TabsKeyCount(ih, tab_title, tab_image, &this_pos);
+
+  for (pos = 0, child = ih->firstchild; child; child = child->brother, pos++)
+  {
+    char* ct = iupAttribGet(child, "TABTITLE");
+    char* ci = iupAttribGet(child, "TABIMAGE");
+    int first;
+    if (!ct) ct = iupAttribGetId(ih, "TABTITLE", pos);
+    if (!ci) ci = iupAttribGetId(ih, "TABIMAGE", pos);
+    if (!ct && !ci)
+      ct = "     ";
+
+    if (gtk4TabsKeyCount(ih, ct, ci, &first) == 1)
+      return this_pos == pos ? header : 0;
+    count++;
+  }
+
+  if (count == 0)
+    return header;
+  if (header >= 0)
+    return (header + count - 1) / count;
+  return -((-header) / count);
+}
+
 IUP_SDK_API void iupdrvTabsGetTabSize(Ihandle* ih, const char* tab_title, const char* tab_image, int* tab_width, int* tab_height)
 {
   int width = 0;
   int height = 0;
+  GtkWidget* box = ih->handle ? gtk4TabsFindTabBox(ih, tab_title, tab_image) : NULL;
+  GtkWidget* gizmo = NULL;
 
-  if (ih->handle)
+  if (box)
   {
-    /* Measure the tab gizmo (parent of tab_label), includes CSS padding */
-    GtkNotebook* notebook = (GtkNotebook*)ih->handle;
-    int n_pages = gtk_notebook_get_n_pages(notebook);
-    int i;
-
-    for (i = 0; i < n_pages; i++)
-    {
-      GtkWidget* page = gtk_notebook_get_nth_page(notebook, i);
-      GtkWidget* label = gtk_notebook_get_tab_label(notebook, page);
-      GtkWidget* tab_gizmo;
-      Ihandle* child;
-      char* ct;
-      char* ci;
-
-      if (!label)
-        continue;
-
-      tab_gizmo = gtk_widget_get_parent(label);
-      if (!tab_gizmo)
-        continue;
-
-      child = IupGetChild(ih, i);
-      if (!child)
-        continue;
-
-      ct = iupAttribGet(child, "TABTITLE");
-      if (!ct) ct = iupAttribGetId(ih, "TABTITLE", i);
-      ci = iupAttribGet(child, "TABIMAGE");
-      if (!ci) ci = iupAttribGetId(ih, "TABIMAGE", i);
-      if (!ct && !ci)
-        ct = "     ";
-
-      if (!((tab_title && ct && strcmp(tab_title, ct) == 0) ||
-            (tab_image && ci && strcmp(tab_image, ci) == 0) ||
-            (!tab_title && !ct && !tab_image && !ci)))
-        continue;
-
-      gtk_widget_measure(tab_gizmo, GTK_ORIENTATION_HORIZONTAL, -1, &width, NULL, NULL, NULL);
-      gtk_widget_measure(tab_gizmo, GTK_ORIENTATION_VERTICAL, width, &height, NULL, NULL, NULL);
-
-      /* LEFT/RIGHT tabs have per-tab vertical margin not included in measure */
-      if (ih->data->type == ITABS_LEFT || ih->data->type == ITABS_RIGHT)
-        height += 8;
-
-      if (tab_width) *tab_width = width;
-      if (tab_height) *tab_height = height;
-      return;
-    }
+    gizmo = gtk_widget_get_parent(box);
+    if (gizmo && ih->data->orientation == ITABS_VERTICAL)
+      gizmo = gtk_widget_get_parent(gizmo);
   }
 
-  /* Not mapped fallback, only used before IupShow */
+  if (!gizmo)
   {
-    int text_width = 0;
-    int text_height = 0;
-
     if (tab_title)
     {
-      text_width = iupdrvFontGetStringWidth(ih, tab_title);
-      iupdrvFontGetCharSize(ih, NULL, &text_height);
-      width = text_width;
-      height = text_height;
+      width = iupdrvFontGetStringWidth(ih, tab_title);
+      iupdrvFontGetCharSize(ih, NULL, &height);
     }
 
     if (tab_image)
@@ -136,12 +250,50 @@ IUP_SDK_API void iupdrvTabsGetTabSize(Ihandle* ih, const char* tab_title, const 
       }
     }
 
-    /* Tab CSS */
-    width += 26;
-    height += 8;
+    if (ih->data->show_close && ih->handle)
+      width += gtk4TabsGetCloseButtonSize(ih);
   }
 
-  if (ih->data->orientation == ITABS_VERTICAL)
+  {
+    int vertical_row = (ih->data->type == ITABS_LEFT || ih->data->type == ITABS_RIGHT);
+    int vertical_text = (ih->data->orientation == ITABS_VERTICAL);
+    Igtk4TabsMetrics* metrics = gtk4TabsGetMetrics(vertical_row);
+    int e = iupdrvTabsExtraMargin();
+    int m = 4 + e, s = 2 + 2 * e;
+    int phys_w = vertical_text ? height : width;
+    int phys_h = vertical_text ? width : height;
+    int along, cross;
+
+    if (gizmo)
+    {
+      gtk_widget_measure(gizmo, GTK_ORIENTATION_HORIZONTAL, -1, NULL, &phys_w, NULL, NULL);
+      gtk_widget_measure(gizmo, GTK_ORIENTATION_VERTICAL, phys_w, NULL, &phys_h, NULL, NULL);
+      along = vertical_row ? phys_h : phys_w;
+      cross = (vertical_row ? phys_w : phys_h) - metrics->tab_cross_pad;
+    }
+    else
+    {
+      along = iupMAX((vertical_row ? phys_h : phys_w) + metrics->along_pad, metrics->along_min);
+      cross = vertical_row ? phys_w : phys_h;
+    }
+
+    if (vertical_row && vertical_text)
+      along += gtk4TabsHeaderShare(ih, tab_title, tab_image, metrics->header - 2 * m);
+    else
+      along += gtk4TabsHeaderShare(ih, tab_title, tab_image, metrics->header - (2 * m - s)) - s;
+
+    cross = iupMAX(cross + metrics->cross_pad, metrics->cross_min) - (2 * m + s);
+    if (!vertical_row)
+      cross -= 6;
+
+    phys_w = vertical_row ? cross : along;
+    phys_h = vertical_row ? along : cross;
+    width = vertical_text ? phys_h : phys_w;
+    height = vertical_text ? phys_w : phys_h;
+  }
+
+  if (ih->data->orientation == ITABS_VERTICAL &&
+      (ih->data->type == ITABS_LEFT || ih->data->type == ITABS_RIGHT))
   {
     if (tab_width) *tab_width = height;
     if (tab_height) *tab_height = width;
