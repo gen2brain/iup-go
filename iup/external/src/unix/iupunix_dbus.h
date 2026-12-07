@@ -160,6 +160,8 @@ static DBusConnection* (*iupdbus_bus_get_private)(DBusBusType, DBusError*);
 static dbus_bool_t (*iupdbus_connection_get_unix_fd)(DBusConnection*, int*);
 static void (*iupdbus_connection_set_exit_on_disconnect)(DBusConnection*, dbus_bool_t);
 static dbus_bool_t (*iupdbus_connection_get_is_connected)(DBusConnection*);
+static DBusMessage* (*iupdbus_connection_pop_message)(DBusConnection*);
+static const char* (*iupdbus_message_get_sender)(DBusMessage*);
 
 #define dbus_error_init iupdbus_error_init
 #define dbus_error_is_set iupdbus_error_is_set
@@ -208,6 +210,8 @@ static dbus_bool_t (*iupdbus_connection_get_is_connected)(DBusConnection*);
 #define dbus_connection_get_unix_fd iupdbus_connection_get_unix_fd
 #define dbus_connection_set_exit_on_disconnect iupdbus_connection_set_exit_on_disconnect
 #define dbus_connection_get_is_connected iupdbus_connection_get_is_connected
+#define dbus_connection_pop_message iupdbus_connection_pop_message
+#define dbus_message_get_sender iupdbus_message_get_sender
 
 static inline int iupDBusOpen(void)
 {
@@ -268,6 +272,8 @@ static inline int iupDBusOpen(void)
   iupdbus_connection_get_unix_fd = dlsym(iupdbus_handle, "dbus_connection_get_unix_fd");
   iupdbus_connection_set_exit_on_disconnect = dlsym(iupdbus_handle, "dbus_connection_set_exit_on_disconnect");
   iupdbus_connection_get_is_connected = dlsym(iupdbus_handle, "dbus_connection_get_is_connected");
+  iupdbus_connection_pop_message = dlsym(iupdbus_handle, "dbus_connection_pop_message");
+  iupdbus_message_get_sender = dlsym(iupdbus_handle, "dbus_message_get_sender");
 
   if (!iupdbus_error_init || !iupdbus_bus_get || !iupdbus_connection_send)
   {

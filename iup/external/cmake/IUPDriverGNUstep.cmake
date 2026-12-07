@@ -39,7 +39,7 @@ list(JOIN _GS_OBJC_OPTIONS " " _GS_OBJC_OPTIONS_STR)
 string(APPEND CMAKE_OBJC_FLAGS " ${_GS_OBJC_OPTIONS_STR} -Wno-import -Wno-protocol")
 
 file(GLOB _GS_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/src/cocoa/iupcocoa_*.m")
-list(FILTER _GS_SOURCES EXCLUDE REGEX "iupcocoa_(fdwatch|help|keepawake|location|notify|sensor|sharedlg|singleinstance|tray)\\.m$")
+list(FILTER _GS_SOURCES EXCLUDE REGEX "iupcocoa_(fdwatch|help|keepawake|location|notify|secret|sensor|sharedlg|singleinstance|tray)\\.m$")
 list(APPEND _GS_SOURCES
   "${CMAKE_CURRENT_SOURCE_DIR}/src/cocoa/IupCocoaTabBarView.m"
 )
@@ -55,6 +55,7 @@ list(APPEND _GS_SOURCES
   "${CMAKE_CURRENT_SOURCE_DIR}/src/unix/iupunix_sensor.c"
   "${CMAKE_CURRENT_SOURCE_DIR}/src/unix/iupunix_sharedlg.c"
   "${CMAKE_CURRENT_SOURCE_DIR}/src/unix/iupunix_singleinstance.c"
+  "${CMAKE_CURRENT_SOURCE_DIR}/src/unix/iupunix_secret.c"
   "${CMAKE_CURRENT_SOURCE_DIR}/src/unix/iupunix_sni.c"
 )
 

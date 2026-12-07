@@ -250,6 +250,8 @@ func SetCallback(ih Ihandle, name string, fn interface{}) {
 		setLocationFunc(ih, fn.(LocationFunc))
 	case "SENSOR_CB":
 		setSensorFunc(ih, fn.(SensorFunc))
+	case "SECRET_CB":
+		setSecretFunc(ih, fn.(SecretFunc))
 	case "PERMISSION_CB":
 		setPermissionFunc(ih, fn.(PermissionFunc))
 	case "OPENCLOSE_CB":
@@ -1868,6 +1870,22 @@ var sensorCB = sync.OnceValue(func() uintptr {
 func setSensorFunc(ih Ihandle, f SensorFunc) {
 	storeCallback(ih, "_IUPGO_SENSOR_CB", f)
 	iupSetCallback(uintptr(ih), "SENSOR_CB", sensorCB())
+}
+
+var secretCB = purego.NewCallback(func(ih, request, status, data uintptr, size int32) int {
+	if f, ok := loadCallback(Ihandle(ih), "_IUPGO_SECRET_CB").(SecretFunc); ok {
+		var b []byte
+		if data != 0 {
+			b = unsafe.Slice((*byte)(goPtr(data)), int(size))
+		}
+		return f(Ihandle(ih), goString(request), goString(status), b)
+	}
+	return 0
+})
+
+func setSecretFunc(ih Ihandle, f SecretFunc) {
+	storeCallback(ih, "_IUPGO_SECRET_CB", f)
+	iupSetCallback(uintptr(ih), "SECRET_CB", secretCB)
 }
 
 var permissionCB = purego.NewCallback(func(ih uintptr, granted int32) int {

@@ -407,6 +407,13 @@ namespace Iup
     Sensor(Ihandle* _ih) : Element(_ih) {}
     Sensor(const Element& elem) : Element(elem.GetHandle()) {}
   };
+  class Secret : public Element
+  {
+  public:
+    Secret() : Element(IupSecret()) {}
+    Secret(Ihandle* _ih) : Element(_ih) {}
+    Secret(const Element& elem) : Element(elem.GetHandle()) {}
+  };
   class MenuSeparator : public Control
   {
   public:

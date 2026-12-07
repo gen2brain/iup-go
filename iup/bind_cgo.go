@@ -88,7 +88,7 @@ package iup
 #cgo winui LDFLAGS: -lwindowsapp -lruntimeobject -ld2d1 -ldwrite -luuid -loleaut32 -lole32 -luser32 -lshell32 -lgdi32 -ladvapi32 -Wl,-Bstatic -lc++ -lc++abi -Wl,-Bdynamic -static-libgcc
 
 #cgo darwin,!ios CFLAGS: -Iexternal/src/cocoa -x objective-c
-#cgo darwin,!ios LDFLAGS: -framework SystemConfiguration -framework QuartzCore -framework AppKit -framework UserNotifications -framework CoreLocation
+#cgo darwin,!ios LDFLAGS: -framework SystemConfiguration -framework QuartzCore -framework AppKit -framework UserNotifications -framework CoreLocation -framework Security
 #cgo darwin,!ios,gl LDFLAGS: -framework OpenGL
 #cgo darwin,!ios,!gtk3,!gtk4,!qt6,!qt5,!qml,!fltk,web LDFLAGS: -framework WebKit
 #cgo darwin,!ios,media LDFLAGS: -framework CoreFoundation -framework CoreAudio -framework AudioToolbox -framework AVFoundation -framework CoreMedia -framework CoreVideo -framework CoreImage
@@ -102,7 +102,7 @@ package iup
 #cgo darwin,!ios,gtk4,web LDFLAGS: -framework WebKit
 
 #cgo ios CFLAGS: -Iexternal/src/cocoatouch -x objective-c -DIUP_USE_COCOATOUCH
-#cgo ios LDFLAGS: -framework Foundation -framework UIKit -framework CoreGraphics -framework CoreText -framework QuartzCore -framework ImageIO -framework UserNotifications -framework UniformTypeIdentifiers -framework CoreLocation -framework CoreMotion -framework Network
+#cgo ios LDFLAGS: -framework Foundation -framework UIKit -framework CoreGraphics -framework CoreText -framework QuartzCore -framework ImageIO -framework UserNotifications -framework UniformTypeIdentifiers -framework CoreLocation -framework CoreMotion -framework Network -framework Security
 #cgo ios,web LDFLAGS: -framework WebKit
 #cgo ios,media LDFLAGS: -framework CoreFoundation -framework CoreAudio -framework AudioToolbox -framework AVFoundation -framework CoreMedia -framework CoreVideo -framework CoreImage
 #cgo ios,gl LDFLAGS: -framework OpenGLES

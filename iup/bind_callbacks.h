@@ -730,6 +730,11 @@ static void goIupSetSensorFunc(Ihandle *ih) {
 	IupSetCallback(ih, "SENSOR_CB", (Icallback) goIupSensorCB);
 }
 
+CGO_EXPORT extern int goIupSecretCB(void *, char *request, char *status, void *data, int size);
+static void goIupSetSecretFunc(Ihandle *ih) {
+	IupSetCallback(ih, "SECRET_CB", (Icallback) goIupSecretCB);
+}
+
 CGO_EXPORT extern int goIupPermissionCB(void *, int granted);
 static void goIupSetPermissionFunc(Ihandle *ih) {
 	IupSetCallback(ih, "PERMISSION_CB", (Icallback) goIupPermissionCB);

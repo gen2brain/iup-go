@@ -284,6 +284,8 @@ func dispatch2s(ih Ihandle, name, s1, s2 string) int {
 		return f(ih, s1, s2)
 	case PlotPropertiesValidateFunc:
 		return f(ih, s1, s2)
+	case SecretFunc:
+		return f(ih, s1, s2, nil)
 	}
 	return DEFAULT
 }

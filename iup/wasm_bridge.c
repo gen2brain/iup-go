@@ -345,6 +345,7 @@ EM_JS(char*, iupwasmGoDispatchStrS, (Ihandle* ih, const char* name, int i1, int 
 })
 
 static int wasmCbFile(Ihandle* ih, char* filename, char* status) { return iupwasmGoDispatch2s(ih, "FILE_CB", filename, status); }
+static int wasmCbSecret(Ihandle* ih, char* request, char* status, void* data, int size) { (void)data; (void)size; return iupwasmGoDispatch2s(ih, "SECRET_CB", request, status); }
 static int wasmCbPlotPropsValidate(Ihandle* ih, char* name, char* value) { return iupwasmGoDispatch2s(ih, "PROPERTIESVALIDATE_CB", name, value); }
 static int wasmCbPostMessage(Ihandle* ih, char* s, int i, double d, void* p) { (void)d; (void)p; return iupwasmGoDispatch(ih, "POSTMESSAGE_CB", i, 0, 0, 0, s); }
 
@@ -804,6 +805,8 @@ EMSCRIPTEN_KEEPALIVE void iupwasmGoSetCallback(Ihandle* ih, const char* name)
     IupSetCallback(ih, name, (Icallback)wasmCbPlotDSPropsChanged);
   else if (strcmp(name, "FILE_CB") == 0)
     IupSetCallback(ih, name, (Icallback)wasmCbFile);
+  else if (strcmp(name, "SECRET_CB") == 0)
+    IupSetCallback(ih, name, (Icallback)wasmCbSecret);
   else if (strcmp(name, "PROPERTIESVALIDATE_CB") == 0)
     IupSetCallback(ih, name, (Icallback)wasmCbPlotPropsValidate);
   else if (strcmp(name, "POSTMESSAGE_CB") == 0)

@@ -255,6 +255,7 @@ var (
 	ScrollCB                      = newCallback[ScrollFunc]("SCROLL_CB")
 	ScrollTopCB                   = newCallback[ScrollTopFunc]("SCROLLTOP_CB")
 	ScrollingCB                   = newCallback[ScrollingFunc]("SCROLLING_CB")
+	SecretCB                      = newCallback[SecretFunc]("SECRET_CB")
 	SelectCB                      = newCallback[SelectFunc]("SELECT_CB")
 	SelectionCB                   = newCallback[SelectionFunc]("SELECTION_CB")
 	SensorCB                      = newCallback[SensorFunc]("SENSOR_CB")

@@ -2350,6 +2350,28 @@ func setSensorFunc(ih Ihandle, f SensorFunc) {
 
 //--------------------
 
+//export goIupSecretCB
+func goIupSecretCB(ih unsafe.Pointer, request, status *C.char, data unsafe.Pointer, size C.int) C.int {
+	ch := loadCallback((Ihandle)(ih), "_IUPGO_SECRET_CB")
+	if ch == 0 {
+		return C.int(DEFAULT)
+	}
+	f := ch.Value().(SecretFunc)
+	var b []byte
+	if data != nil {
+		b = unsafe.Slice((*byte)(data), int(size))
+	}
+	return C.int(f((Ihandle)(ih), C.GoString(request), C.GoString(status), b))
+}
+
+// setSecretFunc for SECRET_CB.
+func setSecretFunc(ih Ihandle, f SecretFunc) {
+	storeCallback(ih, "_IUPGO_SECRET_CB", f)
+	C.goIupSetSecretFunc(ih.ptr())
+}
+
+//--------------------
+
 //export goIupPermissionCB
 func goIupPermissionCB(ih unsafe.Pointer, granted C.int) C.int {
 	ch := loadCallback((Ihandle)(ih), "_IUPGO_PERMISSION_CB")

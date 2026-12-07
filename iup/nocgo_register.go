@@ -326,6 +326,7 @@ var (
 	iupNotify                   func() uintptr
 	iupLocation                 func() uintptr
 	iupSensor                   func() uintptr
+	iupSecret                   func() uintptr
 	iupGetAllNames              func(names *uintptr, n int32) int32
 	iupGetAllDialogs            func(names *uintptr, n int32) int32
 	iupGetAllFunctions          func(names *uintptr, max int32) int32
@@ -683,6 +684,7 @@ func ensureBase() {
 		reg(&iupNotify, "IupNotify")
 		reg(&iupLocation, "IupLocation")
 		reg(&iupSensor, "IupSensor")
+		reg(&iupSecret, "IupSecret")
 		reg(&iupGetAllNames, "IupGetAllNames")
 		reg(&iupGetAllDialogs, "IupGetAllDialogs")
 		reg(&iupGetAllFunctions, "IupGetAllFunctions")

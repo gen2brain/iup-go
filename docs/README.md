@@ -245,6 +245,7 @@ API reference for IUP (Portable User Interface).
 | [IupNotify](elem/iup_notify.md)       | Desktop / system notification                          |
 | [IupLocation](elem/iup_location.md)   | Geolocation source                                     |
 | [IupSensor](elem/iup_sensor.md)       | Motion sensor source                                   |
+| [IupSecret](elem/iup_secret.md)       | Secrets in the system keyring, master secret           |
 | [IupTimer](elem/iup_timer.md)         | Periodic timer firing on the main thread               |
 | [IupFdWatch](elem/iup_fdwatch.md)     | Main loop watch on a file descriptor or socket         |
 | [IupThread](elem/iup_thread.md)       | Background thread element                              |

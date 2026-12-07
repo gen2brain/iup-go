@@ -282,6 +282,8 @@ func SetCallback(ih Ihandle, name string, fn interface{}) {
 		setLocationFunc(ih, fn.(LocationFunc))
 	case "SENSOR_CB":
 		setSensorFunc(ih, fn.(SensorFunc))
+	case "SECRET_CB":
+		setSecretFunc(ih, fn.(SecretFunc))
 	case "PERMISSION_CB":
 		setPermissionFunc(ih, fn.(PermissionFunc))
 	case "TABCLOSE_CB":

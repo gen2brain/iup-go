@@ -115,6 +115,7 @@ void iupRegisterInternalClasses(void)
   iupRegisterClassInternal(iupNotifyNewClass());
   iupRegisterClassInternal(iupLocationNewClass());
   iupRegisterClassInternal(iupSensorNewClass());
+  iupRegisterClassInternal(iupSecretNewClass());
   iupRegisterClassInternal(iupImageNewClass());
   iupRegisterClassInternal(iupImageRGBNewClass());
   iupRegisterClassInternal(iupImageRGBANewClass());

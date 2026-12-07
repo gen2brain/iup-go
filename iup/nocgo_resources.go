@@ -151,6 +151,8 @@ func Location() Ihandle { return mkih(iupLocation()) }
 
 func Sensor() Ihandle { return mkih(iupSensor()) }
 
+func Secret() Ihandle { return mkih(iupSecret()) }
+
 func SetLanguage(lng string) { iupSetLanguage(lng) }
 
 func GetLanguage() string { return iupGetLanguage() }

@@ -604,6 +604,10 @@ type LocationFunc func(ih Ihandle, latitude, longitude float64) int
 // Called on every reading of an IupSensor element.
 type SensorFunc func(ih Ihandle, x, y, z float64) int
 
+// SecretFunc for SECRET_CB callback.
+// Called when a request of an IupSecret element completes; data is valid only during the call.
+type SecretFunc func(ih Ihandle, request, status string, data []byte) int
+
 // PermissionFunc for PERMISSION_CB callback.
 // Called when the user answers a permission request; granted is 1 or 0.
 type PermissionFunc func(ih Ihandle, granted int) int

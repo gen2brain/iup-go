@@ -176,6 +176,23 @@ func SetBytes(ih Ihandle, name string, data []byte) {
 	runtime.KeepAlive(data)
 }
 
+// SecretStore stores data with an IupSecret element (STORESIZE and STORE).
+//
+// https://gen2brain.github.io/iup-go/elem/iup_secret.html
+func SecretStore(ih Ihandle, data []byte) {
+	checkUIThread()
+
+	iupSetInt(uintptr(ih), "STORESIZE", int32(len(data)))
+
+	if len(data) == 0 {
+		iupSetAttribute(uintptr(ih), "STORE", 0)
+		return
+	}
+
+	iupSetAttribute(uintptr(ih), "STORE", uintptr(unsafe.Pointer(&data[0])))
+	runtime.KeepAlive(data)
+}
+
 // attribIsNotString reports whether name is registered IUPAF_NO_STRING for the
 // class of ih, meaning its value is a native handle and not a C string.
 func attribIsNotString(ih Ihandle, name string) bool {

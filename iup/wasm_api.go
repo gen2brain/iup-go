@@ -633,6 +633,21 @@ func Sensor() Ihandle {
 	return ccallHandle("IupSensor", nil, nil)
 }
 
+// Secret creates a source of secrets kept in the keyring of the system.
+//
+// https://gen2brain.github.io/iup-go/elem/iup_secret.html
+func Secret() Ihandle {
+	return ccallHandle("IupSecret", nil, nil)
+}
+
+// SecretStore stores data with an IupSecret element (STORESIZE and STORE).
+//
+// https://gen2brain.github.io/iup-go/elem/iup_secret.html
+func SecretStore(ih Ihandle, data []byte) {
+	SetAttribute(ih, "STORESIZE", len(data))
+	SetAttribute(ih, "STORE", string(data))
+}
+
 // Clipboard creates a clipboard access element.
 //
 // https://gen2brain.github.io/iup-go/elem/iup_clipboard.html

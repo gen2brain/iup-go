@@ -80,6 +80,7 @@ Iclass* iupTrayNewClass(void);
 Iclass* iupNotifyNewClass(void);
 Iclass* iupLocationNewClass(void);
 Iclass* iupSensorNewClass(void);
+Iclass* iupSecretNewClass(void);
 Iclass* iupImageNewClass(void);
 Iclass* iupImageRGBNewClass(void);
 Iclass* iupImageRGBANewClass(void);
