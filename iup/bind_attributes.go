@@ -22,7 +22,8 @@ import (
 static unsigned long long iupgoThreadSelf(void) { return (unsigned long long)GetCurrentThreadId(); }
 #else
 #include <pthread.h>
-static unsigned long long iupgoThreadSelf(void) { return (unsigned long long)pthread_self(); }
+#include <stdint.h>
+static unsigned long long iupgoThreadSelf(void) { return (unsigned long long)(uintptr_t)pthread_self(); }
 #endif
 */
 import "C"
