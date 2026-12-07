@@ -272,6 +272,7 @@ Options:
 | `webengine`   | QtWebEngine for `WebBrowser` on Windows and macOS (used with `qt6`/`qt5`/`qml`)    |
 | `nomanifest`  | Do not include manifest in Windows build                                           |
 | `nopkgconfig` | Do not use pkg-config for compile and link flags                                   |
+| `nocgo`       | Use the bundled library even when cgo is enabled                                   |
 | `extlib`      | Load the system IUP library instead of the bundled one (used with `CGO_ENABLED=0`) |
 
 ### Compiler flags

@@ -1,3 +1,3 @@
-//go:build qt6 || qt5
+//go:build (qt6 || qt5) && !nocgo
 
 #include "external/src/qt/iupqt_scrollbar.cpp"

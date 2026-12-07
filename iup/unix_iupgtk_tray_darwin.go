@@ -1,4 +1,4 @@
-//go:build gtk3 && darwin
+//go:build gtk3 && darwin && !nocgo
 
 package iup
 

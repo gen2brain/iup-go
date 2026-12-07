@@ -1,3 +1,3 @@
-//go:build qml
+//go:build qml && !nocgo
 
 #include "external/src/qml/iupqml_loop.cpp"

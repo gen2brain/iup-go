@@ -1,4 +1,4 @@
-//go:build (aix || dragonfly || freebsd || linux || netbsd || openbsd || solaris || illumos) && gl && !motif && !gtk2 && !gnustep && !android
+//go:build (aix || dragonfly || freebsd || linux || netbsd || openbsd || solaris || illumos) && gl && !motif && !gtk2 && !gnustep && !android && !nocgo
 
 package iup
 

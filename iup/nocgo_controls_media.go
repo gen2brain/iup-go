@@ -1,4 +1,4 @@
-//go:build !cgo && !js && media
+//go:build (!cgo || nocgo) && !js && media
 
 package iup
 

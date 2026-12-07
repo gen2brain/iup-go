@@ -1,4 +1,4 @@
-//go:build (windows || (darwin && !ios)) && gtk4 && web
+//go:build (windows || (darwin && !ios)) && gtk4 && web && !nocgo
 
 package iup
 

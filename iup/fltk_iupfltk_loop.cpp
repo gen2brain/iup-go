@@ -1,3 +1,3 @@
-//go:build fltk
+//go:build fltk && !nocgo
 
 #include "external/src/fltk/iupfltk_loop.cpp"

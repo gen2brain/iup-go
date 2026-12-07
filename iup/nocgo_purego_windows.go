@@ -1,4 +1,4 @@
-//go:build !cgo && !js && windows
+//go:build (!cgo || nocgo) && !js && windows
 
 package iup
 

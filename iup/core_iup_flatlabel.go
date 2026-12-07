@@ -1,4 +1,4 @@
-//go:build ctrl && !js
+//go:build ctrl && !js && !nocgo
 
 package iup
 

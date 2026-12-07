@@ -1,4 +1,4 @@
-//go:build qml && (aix || dragonfly || freebsd || linux || netbsd || openbsd || solaris || illumos) && !android
+//go:build qml && (aix || dragonfly || freebsd || linux || netbsd || openbsd || solaris || illumos) && !android && !nocgo
 
 package iup
 

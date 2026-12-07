@@ -1,4 +1,4 @@
-//go:build !cgo && !js && !extlib && !qt6 && linux && amd64
+//go:build (!cgo || nocgo) && !js && !extlib && !qt6 && linux && amd64
 
 package iup
 

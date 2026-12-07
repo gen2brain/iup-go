@@ -1,4 +1,4 @@
-//go:build efl && windows
+//go:build efl && windows && !nocgo
 
 package iup
 

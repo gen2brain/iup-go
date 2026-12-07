@@ -1,4 +1,4 @@
-//go:build windows && !winui
+//go:build windows && !winui && !nocgo
 
 package iup
 

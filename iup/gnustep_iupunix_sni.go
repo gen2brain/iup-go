@@ -1,4 +1,4 @@
-//go:build gnustep && !xembed
+//go:build gnustep && !xembed && !nocgo
 
 package iup
 

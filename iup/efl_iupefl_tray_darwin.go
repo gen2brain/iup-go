@@ -1,4 +1,4 @@
-//go:build efl && darwin
+//go:build efl && darwin && !nocgo
 
 package iup
 

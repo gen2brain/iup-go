@@ -1,4 +1,4 @@
-//go:build gnustep && web
+//go:build gnustep && web && !nocgo
 
 package iup
 

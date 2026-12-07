@@ -1,4 +1,4 @@
-//go:build plot && !js
+//go:build plot && !js && !nocgo
 
 #include "external/srcplot/iupPlot.cpp"
 #include "external/srcplot/iupPlotAxis.cpp"

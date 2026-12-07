@@ -1,4 +1,4 @@
-//go:build !cgo && !js && !extlib && !winui && web && windows && amd64
+//go:build (!cgo || nocgo) && !js && !extlib && !winui && web && windows && amd64
 
 package iup
 

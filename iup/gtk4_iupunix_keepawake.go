@@ -1,4 +1,4 @@
-//go:build gtk4 && !windows && !darwin && !android
+//go:build gtk4 && !windows && !darwin && !android && !nocgo
 
 package iup
 

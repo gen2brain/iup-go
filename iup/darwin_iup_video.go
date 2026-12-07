@@ -1,4 +1,4 @@
-//go:build darwin && !ios && media
+//go:build darwin && !ios && media && !nocgo
 
 package iup
 

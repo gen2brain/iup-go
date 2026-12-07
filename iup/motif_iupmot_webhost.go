@@ -1,4 +1,4 @@
-//go:build motif && web && !darwin
+//go:build motif && web && !darwin && !nocgo
 
 package iup
 

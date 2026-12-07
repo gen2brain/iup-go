@@ -1,4 +1,4 @@
-//go:build media && !haiku && !android && !js
+//go:build media && !haiku && !android && !js && !nocgo
 
 package iup
 

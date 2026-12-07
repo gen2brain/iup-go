@@ -1,4 +1,4 @@
-//go:build efl && web && !windows && !darwin && !android
+//go:build efl && web && !windows && !darwin && !android && !nocgo
 
 package iup
 

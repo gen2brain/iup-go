@@ -1,3 +1,3 @@
-//go:build haiku && !qt6 && !qt5
+//go:build haiku && !qt6 && !qt5 && !nocgo
 
 #include "external/src/haiku/iuphaiku_open.cpp"

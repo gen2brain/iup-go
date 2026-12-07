@@ -1,4 +1,4 @@
-//go:build media && !android && !darwin && !ios && !windows && !js
+//go:build media && !android && !darwin && !ios && !windows && !js && !nocgo
 
 package iup
 

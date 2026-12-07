@@ -1,4 +1,4 @@
-//go:build !cgo && !js && web
+//go:build (!cgo || nocgo) && !js && web
 
 package iup
 

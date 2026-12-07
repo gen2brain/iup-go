@@ -1,3 +1,3 @@
-//go:build winui
+//go:build winui && !nocgo
 
 #include "external/src/win/iupwin_keyboardgrab.c"

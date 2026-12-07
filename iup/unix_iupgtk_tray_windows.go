@@ -1,4 +1,4 @@
-//go:build gtk3 && windows
+//go:build gtk3 && windows && !nocgo
 
 package iup
 

@@ -1,4 +1,4 @@
-//go:build windows && media
+//go:build windows && media && !nocgo
 
 package iup
 

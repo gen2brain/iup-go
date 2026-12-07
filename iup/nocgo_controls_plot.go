@@ -1,4 +1,4 @@
-//go:build !cgo && !js && plot
+//go:build (!cgo || nocgo) && !js && plot
 
 package iup
 

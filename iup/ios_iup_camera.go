@@ -1,4 +1,4 @@
-//go:build ios && media
+//go:build ios && media && !nocgo
 
 package iup
 

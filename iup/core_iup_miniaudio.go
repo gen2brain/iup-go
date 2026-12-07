@@ -1,4 +1,4 @@
-//go:build media && !ios && !js
+//go:build media && !ios && !js && !nocgo
 
 package iup
 

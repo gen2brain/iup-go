@@ -1,4 +1,4 @@
-//go:build fltk && !windows && !darwin && !android
+//go:build fltk && !windows && !darwin && !android && !nocgo
 
 package iup
 

@@ -1,4 +1,4 @@
-//go:build (darwin && !ios && !gtk3 && !gtk4 && !qt6 && !qt5 && !qml && !efl) || gnustep
+//go:build ((darwin && !ios && !gtk3 && !gtk4 && !qt6 && !qt5 && !qml && !efl) || gnustep) && !nocgo
 
 package iup
 

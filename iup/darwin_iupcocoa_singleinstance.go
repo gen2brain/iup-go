@@ -1,4 +1,4 @@
-//go:build darwin && !ios && !motif
+//go:build darwin && !ios && !motif && !nocgo
 
 package iup
 

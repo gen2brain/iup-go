@@ -1,4 +1,4 @@
-//go:build motif && xembed
+//go:build motif && xembed && !nocgo
 
 package iup
 

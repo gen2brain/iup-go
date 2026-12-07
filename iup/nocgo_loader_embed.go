@@ -1,4 +1,4 @@
-//go:build !cgo && !js && !extlib
+//go:build (!cgo || nocgo) && !js && !extlib
 
 package iup
 

@@ -1,4 +1,4 @@
-//go:build android && gl
+//go:build android && gl && !nocgo
 
 package iup
 

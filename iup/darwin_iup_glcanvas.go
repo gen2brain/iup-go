@@ -1,4 +1,4 @@
-//go:build (darwin && !ios && gl) || (gnustep && gl)
+//go:build ((darwin && !ios && gl) || (gnustep && gl)) && !nocgo
 
 package iup
 

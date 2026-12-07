@@ -1,4 +1,4 @@
-//go:build fltk && !windows
+//go:build fltk && !windows && !nocgo
 
 package iup
 

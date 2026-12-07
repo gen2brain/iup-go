@@ -1,4 +1,4 @@
-//go:build gl && !js
+//go:build gl && !js && !nocgo
 
 package iup
 

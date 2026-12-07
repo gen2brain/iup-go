@@ -1,4 +1,4 @@
-//go:build !cgo && !js && gl
+//go:build (!cgo || nocgo) && !js && gl
 
 package iup
 

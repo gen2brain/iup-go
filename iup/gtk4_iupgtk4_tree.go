@@ -1,4 +1,4 @@
-//go:build gtk4
+//go:build gtk4 && !nocgo
 
 package iup
 

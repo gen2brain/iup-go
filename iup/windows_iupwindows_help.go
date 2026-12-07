@@ -1,4 +1,4 @@
-//go:build windows && !qt6 && !qt5 && !qml && !winui
+//go:build windows && !qt6 && !qt5 && !qml && !winui && !nocgo
 
 package iup
 

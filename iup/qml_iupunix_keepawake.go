@@ -1,4 +1,4 @@
-//go:build qml && !windows && !darwin && !android && !haiku
+//go:build qml && !windows && !darwin && !android && !haiku && !nocgo
 
 package iup
 

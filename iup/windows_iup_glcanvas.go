@@ -1,4 +1,4 @@
-//go:build windows && gl
+//go:build windows && gl && !nocgo
 
 package iup
 

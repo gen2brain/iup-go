@@ -1,4 +1,4 @@
-//go:build !android && !ios && !js
+//go:build !android && !ios && !js && !nocgo
 
 package iup
 

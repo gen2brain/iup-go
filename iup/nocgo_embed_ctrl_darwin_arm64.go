@@ -1,4 +1,4 @@
-//go:build !cgo && !js && !extlib && ctrl && darwin && arm64
+//go:build (!cgo || nocgo) && !js && !extlib && ctrl && darwin && arm64
 
 package iup
 
