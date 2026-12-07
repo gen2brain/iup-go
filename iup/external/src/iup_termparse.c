@@ -98,10 +98,16 @@ static void itermDecMode(Iterm* t, int mode, int set)
   case 1049:
     iupTermScreenSetAltScreen(t, set, 1, set);
     break;
-  case 1000: itermSetMode(t, ITERM_MODE_MOUSE_CLK, set); break;
+  case 1000:
+    itermSetMode(t, ITERM_MODE_MOUSE_CLK, set);
+    if (set)
+      t->modes &= ~(ITERM_MODE_MOUSE_DRAG | ITERM_MODE_MOUSE_ANY);
+    break;
   case 1002:
     itermSetMode(t, ITERM_MODE_MOUSE_CLK, set);
     itermSetMode(t, ITERM_MODE_MOUSE_DRAG, set);
+    if (set)
+      t->modes &= ~ITERM_MODE_MOUSE_ANY;
     break;
   case 1003:
     itermSetMode(t, ITERM_MODE_MOUSE_CLK, set);
@@ -180,7 +186,7 @@ static int itermSgrExtColor(Iterm* t, int i, unsigned int* color)
   if (kind == 5)
   {
     *color = iterm256Color(t, itermCsiArg(t, i + 2, 0));
-    return 2;
+    return subs > 0 ? subs : 2;
   }
   if (kind == 2)
   {
@@ -189,7 +195,7 @@ static int itermSgrExtColor(Iterm* t, int i, unsigned int* color)
     unsigned int g = (unsigned int)itermCsiArg(t, k + 1, 0) & 0xFF;
     unsigned int b = (unsigned int)itermCsiArg(t, k + 2, 0) & 0xFF;
     *color = (r << 16) | (g << 8) | b;
-    return k + 2 - i;
+    return subs > 0 ? subs : k + 2 - i;
   }
   return 0;
 }

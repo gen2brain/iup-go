@@ -123,7 +123,8 @@ released. Can be YES or NO. Default: "NO".
 **CLIPBOARD** (write-only) (non-inheritable): clipboard operations. "COPY" copies the selection to the clipboard; "PASTE" sends the clipboard text to the application as if it were typed.
 
 **INSERT** (write-only) (non-inheritable): sends the text to the application as if it were pasted.
-When the application enabled bracketed paste, pasted and inserted text is wrapped in the paste markers.
+When the application enabled bracketed paste, pasted and inserted text is wrapped in the paste markers, and its control
+characters other than tab, line feed and carriage return are removed.
 
 **INPUT** (write-only) (non-inheritable): sends the bytes to the application as if they were typed, without paste
 markers. They go to INPUT_CB and then to the EXEC command, like typed keys.

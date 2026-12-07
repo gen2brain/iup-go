@@ -1734,9 +1734,24 @@ static void itermPasteText(Ihandle* ih, const char* text)
   len = (int)strlen(text);
   if (t->modes & ITERM_MODE_BRACKPASTE)
   {
+    char* clean = (char*)malloc(len + 1);
+    int i, n = 0;
+    if (!clean)
+      return;
+    for (i = 0; i < len; i++)
+    {
+      unsigned char c = (unsigned char)text[i];
+      if (c >= 0x20 || c == '\t' || c == '\n' || c == '\r')
+        clean[n++] = (char)c;
+    }
     itermSendInputFrom(ih, "PASTE", "\033[200~", 6);
-    itermSendInputFrom(ih, "PASTE", text, len);
-    itermSendInputFrom(ih, "PASTE", "\033[201~", 6);
+    if (iupObjectCheck(ih))
+      itermSendInputFrom(ih, "PASTE", clean, n);
+    if (iupObjectCheck(ih))
+      itermSendInputFrom(ih, "PASTE", "\033[201~", 6);
+    free(clean);
+    if (!iupObjectCheck(ih))
+      return;
   }
   else
     itermSendInputFrom(ih, "PASTE", text, len);
