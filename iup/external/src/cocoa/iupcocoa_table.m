@@ -65,7 +65,7 @@ typedef struct _IcocoaTableData {
   int previous_selected_row;            /* Previously selected row (0-based, -1=none) for redraw */
   int previous_focused_row;             /* Previously focused row (1-based, 0=none) for focus rectangle redraw */
   int previous_focused_col;             /* Previously focused column (1-based, 0=none) for focus rectangle redraw */
-  BOOL autosize_pending;
+  Ihandle** autosize_ticket;            /* The queued auto-size block's view of the table; NULL when none is queued */
 } IcocoaTableData;
 
 #define ICOCOA_TABLE_DATA(ih) ((IcocoaTableData*)((ih)->data->native_data))
@@ -413,6 +413,9 @@ static void cocoaTableFreeData(Ihandle* ih)
     [table_data->data_array release];
     [table_data->column_info release];
     [table_data->cell_attributes release];
+    /* A queued auto-size block outlives the data: it finds no table and frees the ticket. */
+    if (table_data->autosize_ticket)
+      *table_data->autosize_ticket = NULL;
     free(table_data);
     ih->data->native_data = NULL;
   }
@@ -2740,15 +2743,27 @@ static void cocoaTableQueueAutoSize(Ihandle* ih)
 {
   IcocoaTableData* table_data = cocoaTableGetData(ih);
 
-  if (!table_data || !ih->handle || table_data->autosize_pending)
+  Ihandle** ticket;
+
+  if (!table_data || !ih->handle || table_data->autosize_ticket)
     return;
 
-  table_data->autosize_pending = YES;
+  ticket = malloc(sizeof(Ihandle*));
+  if (!ticket)
+    return;
+
+  /* The block must not trust ih: the table may be unmapped or destroyed before
+     the main queue runs, and its address reused by another element. The ticket
+     is cleared when the table's data is freed. */
+  *ticket = ih;
+  table_data->autosize_ticket = ticket;
   dispatch_async(dispatch_get_main_queue(), ^{
-    if (iupObjectCheck(ih))
+    Ihandle* table = *ticket;
+    free(ticket);
+    if (table)
     {
-      cocoaTableGetData(ih)->autosize_pending = NO;
-      cocoaTableAutoSizeColumns(ih);
+      cocoaTableGetData(table)->autosize_ticket = NULL;
+      cocoaTableAutoSizeColumns(table);
     }
   });
 }
