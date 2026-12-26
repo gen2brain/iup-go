@@ -1101,6 +1101,10 @@ static void cocoaTableBeginEdit(NSTableView* tableView, NSInteger col, NSInteger
 
 - (BOOL)performKeyEquivalent:(NSEvent*)event
 {
+  /* AppKit offers key equivalents to every view of the window, not only to the focused one */
+  if ([[self window] firstResponder] != self)
+    return [super performKeyEquivalent:event];
+
   NSString* chars = [event charactersIgnoringModifiers];
   if ([chars length] == 0)
     return [super performKeyEquivalent:event];
