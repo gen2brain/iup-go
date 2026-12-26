@@ -1352,6 +1352,12 @@ static void cocoaTabsUnMapMethod(Ihandle* ih)
     iupAttribSet(ih, "_IUPCOCOA_VISIBLEARRAY", NULL);
   }
 
+  /* The page containers go with root_view. Mapped again, the first page to be
+     added walks all the children and must not find the old containers. */
+  Ihandle* child;
+  for (child = ih->firstchild; child; child = child->brother)
+    iupAttribSet(child, "_IUPTAB_CONTAINER", NULL);
+
   iupcocoaRemoveFromParent(ih);
   iupcocoaSetAssociatedViews(ih, nil, nil);
   [root_view release];
